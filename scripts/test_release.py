@@ -8,6 +8,33 @@ from pathlib import Path
 import release
 
 
+class RuntimeBundleTests(unittest.TestCase):
+    def test_bundle_requires_embedded_server_and_current_notices(self):
+        import shutil
+        with tempfile.TemporaryDirectory(prefix='hub bundle with spaces ') as temporary:
+            app = Path(temporary) / 'Android Hub.app'
+            binary = app / 'Contents/MacOS/android-hub'
+            resources = app / 'Contents/Resources'
+            binary.parent.mkdir(parents=True)
+            resources.mkdir()
+            assets = release.ROOT / 'crates/infrastructure/assets/scrcpy'
+            binary.write_bytes(b'fixture' + (assets / 'server-v5.0.1').read_bytes())
+            for source, name in [
+                (assets / 'LICENSE', 'SCRCPY-LICENSE.txt'),
+                (assets / 'README.md', 'SCRCPY-PROVENANCE.md'),
+                (release.ROOT / 'crates/desktop/assets/THIRD-PARTY-NOTICES.txt', 'THIRD-PARTY-NOTICES.txt'),
+            ]:
+                shutil.copyfile(source, resources / name)
+            release.verify_runtime_resources(app)
+            binary.write_bytes(b'no embedded runtime')
+            with self.assertRaises(ValueError):
+                release.verify_runtime_resources(app)
+            binary.write_bytes((assets / 'server-v5.0.1').read_bytes())
+            (resources / 'SCRCPY-PROVENANCE.md').write_text('stale')
+            with self.assertRaises(ValueError):
+                release.verify_runtime_resources(app)
+
+
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix='android-hub-release-test-')

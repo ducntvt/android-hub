@@ -52,8 +52,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
-if [[ "$profile" = release ]]; then
-    python3 - "$root" "$app" <<'NOTICES'
+python3 - "$root" "$app" <<'NOTICES'
 import hashlib, sys
 from pathlib import Path
 root, app = map(Path, sys.argv[1:])
@@ -65,6 +64,7 @@ if expected not in notices.read_text().splitlines()[:3]:
 for source_name, bundle_name in [('LICENSE', 'SCRCPY-LICENSE.txt'), ('README.md', 'SCRCPY-PROVENANCE.md')]:
     (app / 'Contents/Resources' / bundle_name).write_bytes((root / 'crates/infrastructure/assets/scrcpy' / source_name).read_bytes())
 NOTICES
+if [[ "$profile" = release ]]; then
     /usr/libexec/PlistBuddy -c 'Add :LSMinimumSystemVersion string 15.0' "$app/Contents/Info.plist"
 fi
 codesign --force --deep --sign - "$app"

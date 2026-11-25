@@ -84,3 +84,13 @@ backup and restores through production gates, asserting unchanged profile/image
 identity. Boot the restored guest and verify the fixture before removing the QA
 backup/previous-data directories printed by that command. These commands operate
 only on disposable data; they are not user-data maintenance shortcuts.
+
+## Bounded animation benchmark
+
+Start the fixture activity with `--ez benchmark true` for deterministic moving
+content. `--ei benchmark_seconds 660` extends the default 130 seconds for a
+600-second soak plus warm-up; the accepted duration is clamped to 1–660 seconds.
+Restart the activity before each trial. Only benchmark mode holds
+`FLAG_KEEP_SCREEN_ON` while its window is visible; no device lock setting changes.
+Do not count a run after the animation expires as a movement benchmark.
+Physical-device installation requires consent and an identified test device.

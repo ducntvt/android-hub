@@ -183,11 +183,14 @@ impl Hub {
         }))
     }
     pub(super) fn displayed_phone(&self) -> Option<&Phone> {
-        self.physical
-            .preview
-            .as_ref()
-            .and_then(|p| self.physical.phones.get(p.token.device()))
-            .or_else(|| self.selected_phone())
+        if self.split {
+            self.slots
+                .phone
+                .as_ref()
+                .and_then(|id| self.physical.phones.get(id))
+        } else {
+            self.selected_phone()
+        }
     }
     pub(super) fn selected_phone(&self) -> Option<&Phone> {
         let DeviceId::Physical(id) = self.selected.as_ref()? else {
@@ -257,11 +260,15 @@ impl Hub {
         }
     }
     pub(super) fn start_physical_preview(&mut self) -> Task<Message> {
-        if self.quit_requested || self.busy || self.modal_open() || self.physical.preview.is_some()
+        if self.quit_requested
+            || self.busy
+            || self.modal_open()
+            || self.physical.preview.is_some()
+            || self.physical.stopping
         {
             return Task::none();
         }
-        let Some(phone) = self.selected_phone() else {
+        let Some(phone) = self.displayed_phone() else {
             return Task::none();
         };
         if phone.device.state != ConnectionState::Ready
@@ -294,7 +301,7 @@ impl Hub {
             hardware: false,
             error: None,
         });
-        self.physical.completions.retain(|c| !c.finished());
+        self.physical.completions.retain(|c| !c.succeeded());
         self.physical
             .completions
             .push(self.physical.preview.as_ref().unwrap().session.completion());
@@ -303,27 +310,33 @@ impl Hub {
     }
     pub(super) fn stop_physical_sessions(&mut self) -> Task<Message> {
         self.physical.invalidate();
-        let completions = std::mem::take(&mut self.physical.completions);
-        if completions.iter().all(|completion| completion.finished()) {
+        let completions = self.physical.completions.clone();
+        if completions.is_empty() {
             self.physical.stopping = false;
             return Task::none();
         }
         self.physical.stopping = true;
         Task::perform(
             async move {
+                let mut result = Ok(());
                 for completion in completions {
-                    completion.wait().await;
+                    let finished = completion.wait().await;
+                    if result.is_ok() {
+                        result = finished;
+                    }
                 }
+                result
             },
-            |_| Message::PhysicalStopped,
+            Message::PhysicalStopped,
         )
     }
     pub(super) fn reconcile_physical_preview(&mut self) {
         if self.physical.preview.as_ref().is_some_and(|p| {
             self.quit_requested
                 || !self.physical.sessions.is_current(&p.token)
-                || (self.selected.as_ref() != Some(&DeviceId::Physical(p.token.device().clone()))
-                    && !(self.split && self.selected_avd_id().is_some()))
+                || self
+                    .displayed_phone()
+                    .is_none_or(|phone| &phone.device.id != p.token.device())
         }) {
             self.physical.focused = false;
             self.physical.preview = None;
@@ -450,6 +463,24 @@ mod tests {
         assert!(hub.physical.preview.as_ref().unwrap().image.is_none());
         hub.physical_frame(report(7, 1));
         assert!(hub.physical.preview.as_ref().unwrap().image.is_some());
+        hub.detail_id = Some(1);
+        let input_epoch = hub.physical.input_epoch;
+        hub.physical_input(
+            7,
+            input_epoch,
+            1,
+            Input::Mouse {
+                x: 0,
+                y: 0,
+                down: true,
+            },
+        );
+        assert_eq!(
+            hub.physical.input_epoch, input_epoch,
+            "modal must reject input before touching the control channel"
+        );
+        assert!(!hub.physical.focused);
+        hub.detail_id = None;
         hub.physical_frame(FrameReport {
             epoch: 7,
             capture: 2,
@@ -476,6 +507,79 @@ mod tests {
         hub.physical_frame(report(7, 2));
         assert!(hub.physical.preview.is_none());
     }
+    #[test]
+    fn mixed_workspace_keeps_phone_identity_without_a_stream_and_across_reconnect() {
+        let (mut hub, _) = Hub::new();
+        hub.busy = false;
+        let token = hub.physical.apply(Ok(rows())).pop().unwrap();
+        hub.choose_device(DeviceId::Physical(token.device().clone()));
+        hub.split = true;
+        hub.choose("hub-qa".into());
+        assert!(hub.physical.preview.is_none());
+        assert_eq!(hub.displayed_phone().unwrap().device.id, *token.device());
+        hub.physical.apply(Ok(vec![]));
+        hub.reconcile_physical_preview();
+        assert_eq!(
+            hub.displayed_phone().unwrap().device.state,
+            ConnectionState::Disconnected
+        );
+        hub.physical.apply(Ok(
+            parse_devices("other device usb:2 transport_id:8").unwrap()
+        ));
+        assert_eq!(hub.displayed_phone().unwrap().device.id, *token.device());
+        let next = hub.physical.apply(Ok(rows())).pop().unwrap();
+        assert_ne!(token, next);
+        assert_eq!(hub.displayed_phone().unwrap().device.id, *token.device());
+        assert!(
+            hub.physical.preview.is_none(),
+            "reconnect never starts a stream automatically"
+        );
+        let _ = hub.update(Message::ClearPhysicalSlot);
+        assert!(hub.slots.phone.is_none());
+        assert!(
+            hub.physical.phones.contains_key(token.device()),
+            "removing a slot never removes a phone"
+        );
+    }
+
+    #[test]
+    fn incomplete_physical_cleanup_blocks_successful_quit() {
+        let (mut hub, _) = Hub::new();
+        hub.busy = false;
+        hub.quit_requested = true;
+        hub.physical.stopping = true;
+        let _ = hub.update(Message::PhysicalStopped(Err(
+            "decoder shutdown timed out".into()
+        )));
+        assert!(!hub.physical.stopping);
+        assert!(!hub.quitting);
+        assert_eq!(
+            hub.quit_error.as_deref(),
+            Some("decoder shutdown timed out")
+        );
+    }
+
+    #[test]
+    fn host_power_change_invalidates_session_without_reassigning_workspace() {
+        let (mut hub, _) = Hub::new();
+        hub.busy = false;
+        let old = hub.physical.apply(Ok(rows())).pop().unwrap();
+        hub.choose_device(DeviceId::Physical(old.device().clone()));
+        hub.split = true;
+        hub.choose("hub-qa".into());
+        let discovery = hub.physical.epoch;
+        let input = hub.physical.input_epoch;
+        let _ = hub.update(Message::PhysicalHostPowerChanged);
+        assert_ne!(hub.physical.epoch, discovery);
+        assert_ne!(hub.physical.input_epoch, input);
+        assert!(!hub.physical.sessions.is_current(&old));
+        assert_eq!(hub.slots.phone.as_ref(), Some(old.device()));
+        assert!(hub.physical.preview.is_none());
+        let epoch = hub.physical.epoch;
+        let _ = hub.physical_update(epoch, Ok(rows()));
+        assert!(hub.physical.preview.is_none(), "wake never resumes capture");
+    }
+
     #[test]
     fn multiple_usb_devices_keep_metadata_and_disconnects_separate() {
         let mut d = Discovery::default();
@@ -532,6 +636,23 @@ mod tests {
             ConnectionState::Ready
         );
     }
+    #[test]
+    fn unavailable_emulator_backend_does_not_block_phone_workspace() {
+        let (mut hub, _) = Hub::new();
+        let _ = hub.update(Message::Loaded(
+            Err("SDK unavailable".into()),
+            Work::Initialize,
+        ));
+        assert!(hub.stale);
+        let epoch = hub.physical.epoch;
+        let _ = hub.physical_update(epoch, Ok(rows()));
+        assert!(matches!(hub.selected, Some(DeviceId::Physical(_))));
+        assert!(hub.draft.is_none());
+        assert!(!hub.selected_allows(DeviceOperation::ConfigureAvd));
+        assert!(!hub.selected_allows(DeviceOperation::DeleteAvd));
+        let _ = hub.view();
+    }
+
     #[test]
     fn repeated_updates_cache_metadata_but_server_restart_invalidates_tokens() {
         let mut d = Discovery::default();

@@ -67,8 +67,32 @@ impl Hub {
                 self.notice = "Sẵn sàng".into();
                 return self.begin_shutdown_if_ready();
             }
-            Message::PhysicalStopped => {
+            Message::PhysicalHostPowerChanged => {
+                let had_preview = self.physical.preview.is_some();
+                self.release_inputs();
+                let task = self.stop_physical_sessions();
+                self.physical.epoch = self.physical.epoch.wrapping_add(1);
+                if had_preview && !self.quit_requested {
+                    self.notify(feedback::Kind::Info, "Đã đóng màn hình điện thoại khi Mac ngủ/thức. Bấm Xem màn hình để kết nối lại.", None);
+                }
+                return task;
+            }
+            Message::PhysicalStopped(result) => {
                 self.physical.stopping = false;
+                if let Err(error) = result {
+                    if self
+                        .uninstall
+                        .as_ref()
+                        .is_some_and(|dialog| dialog.confirmed)
+                    {
+                        self.uninstall_failed(error);
+                        return Task::none();
+                    }
+                    self.quit_error = Some(error.clone());
+                    self.error("Chưa đóng xong phiên điện thoại", error);
+                    return Task::none();
+                }
+                self.physical.completions.retain(|c| !c.succeeded());
                 return self.begin_shutdown_if_ready();
             }
             Message::PhysicalInput(stream, epoch, capture, input) => {
@@ -76,6 +100,20 @@ impl Hub {
                 return Task::none();
             }
             Message::StartPhysicalPreview => return self.start_physical_preview(),
+            Message::ClearPhysicalSlot if !self.busy && !self.modal_open() => {
+                self.release_inputs();
+                self.physical.preview = None;
+                self.slots.phone = None;
+                if matches!(self.selected, Some(DeviceId::Physical(_))) {
+                    if let Some(id) = self.slots.ids[self.slots.active].clone() {
+                        self.choose(id);
+                    } else {
+                        self.selected = None;
+                    }
+                }
+                self.sync_displays();
+                return Task::none();
+            }
             Message::StopPhysicalPreview => {
                 self.release_inputs();
                 self.physical.preview = None;
@@ -934,6 +972,7 @@ impl Hub {
                         self.slots.ids[other] = Some(profile.id.clone());
                     }
                 }
+                self.reconcile_physical_preview();
                 self.sync_displays();
             }
             Message::FrameReady(id, pid) => {

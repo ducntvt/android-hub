@@ -9,6 +9,14 @@ without a standalone file use their source header or declared SPDX license text.
 Re-review this snapshot when Cargo.lock changes. Android SDK/Java/images are external.
 
 
+Embedded Android runtime component (not a Cargo package):
+scrcpy server 5.0.1, copyright Genymobile and contributors, Apache-2.0.
+Source: https://github.com/Genymobile/scrcpy/tree/v5.0.1/server
+SHA-256: 764eb6f79811d5211fe9df341120882ba9994c7a61b897d7bf3fb662e53bc536
+The unmodified server is embedded in the executable. Full license and provenance
+are included as SCRCPY-LICENSE.txt and SCRCPY-PROVENANCE.md beside these notices.
+
+
 ==============================================================================
 adler2 2.0.1
 Declared license: 0BSD OR MIT OR Apache-2.0

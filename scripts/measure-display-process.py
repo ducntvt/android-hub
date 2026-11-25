@@ -46,8 +46,8 @@ def identity(process):
 def collect(pids, seconds, output, read=read_process, clock=time.monotonic, sleep=time.sleep):
     if not pids or len(set(pids)) != len(pids) or any(p <= 0 for p in pids):
         raise ValueError('Choose distinct positive process IDs')
-    if not 1 <= seconds <= 120:
-        raise ValueError('Duration must be 1–120 seconds')
+    if not 1 <= seconds <= 600:
+        raise ValueError('Duration must be 1–600 seconds')
     initial = [read(pid) for pid in pids]
     identities = [identity(p) for p in initial]
     # Exclusive creation: never overwrite evidence from a prior run.

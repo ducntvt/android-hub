@@ -51,9 +51,11 @@ pub(super) fn name(phone: &Phone) -> &str {
 }
 pub(super) fn sidebar(hub: &Hub) -> Element<'_, Message> {
     let lang = hub.language;
-    let mut rows = column![muted(lang.tr("THIẾT BỊ KẾT NỐI"))].spacing(8);
+    let mut rows = column![muted(lang.tr("THIẾT BỊ THẬT"))].spacing(8);
     if let Some(err) = &hub.physical.error {
-        rows = rows.push(muted(lang.tr(error(err))));
+        rows = rows
+            .push(muted(lang.tr(error(err))))
+            .push(tool(lang.tr("Thiết lập ADB"), Message::OpenPreferences));
     }
     let query = hub.search.trim().to_lowercase();
     for phone in hub.physical.phones.values().filter(|p| {
@@ -66,12 +68,22 @@ pub(super) fn sidebar(hub: &Hub) -> Element<'_, Message> {
         rows = rows.push(
             container(
                 button(
-                    column![
-                        text(name(phone)).size(BODY),
-                        muted(lang.tr(status(phone))),
-                        muted(lang.tr(kind(phone)))
+                    row![
+                        container(icon(Icon::Device))
+                            .center_x(38)
+                            .center_y(44)
+                            .style(|theme| surface(theme, Surface::Raised, 12.)),
+                        column![
+                            text(name(phone))
+                                .size(BODY)
+                                .wrapping(text::Wrapping::WordOrGlyph),
+                            muted(lang.tr(status(phone))),
+                            muted(lang.tr(kind(phone)))
+                        ]
+                        .spacing(5)
                     ]
-                    .spacing(5),
+                    .spacing(12)
+                    .align_y(Alignment::Center),
                 )
                 .padding(12)
                 .width(Length::Fill)
@@ -128,13 +140,35 @@ fn phone_workspace(hub: &Hub, size: iced::Size) -> Element<'_, Message> {
     let mut body = column![].spacing(12).align_x(Alignment::Center);
     let mut content_width = size.width;
     if let Some(phone) = hub.displayed_phone() {
-        body =
-            body.push(text(name(phone)).size(20))
-                .push(muted(lang.tr(if hub.physical.focused {
-                    "Đang điều khiển"
-                } else {
-                    status(phone)
-                })));
+        if hub.split {
+            body = body.push(
+                row![
+                    text(name(phone)).size(BODY).width(Length::Fill),
+                    hint(
+                        icon_tool(Icon::Close, Message::ClearPhysicalSlot)
+                            .style(quiet)
+                            .on_press_maybe((!hub.busy).then_some(Message::ClearPhysicalSlot)),
+                        lang.tr("Bỏ điện thoại khỏi workspace"),
+                        tooltip::Position::Bottom
+                    )
+                ]
+                .align_y(Alignment::Center)
+                .width((size.width - 40.).max(1.)),
+            );
+        }
+        let details = phone
+            .metadata
+            .as_ref()
+            .and_then(|m| m.as_ref().ok())
+            .map(|m| format!("Android {} · {}", m.android, lang.tr(kind(phone))))
+            .unwrap_or_else(|| lang.tr(kind(phone)).to_owned());
+        body = body
+            .push(text(details).size(CAPTION).style(secondary_text))
+            .push(muted(lang.tr(if hub.physical.focused {
+                "Đang điều khiển"
+            } else {
+                status(phone)
+            })));
         let ready = phone.device.state == ConnectionState::Ready
             && phone.device.kind == TransportKind::Usb
             && phone
@@ -183,7 +217,8 @@ fn phone_workspace(hub: &Hub, size: iced::Size) -> Element<'_, Message> {
                     .width(width as f32 * scale)
                     .height(height as f32 * scale),
                 );
-                let mut navigation = row![].spacing(8);
+                let navigation_padding = crate::app::workspace::navigation_padding(size.width);
+                let mut navigation = row![].spacing(2);
                 for (symbol, label, key) in [
                     (Icon::Back, "Quay lại", "GoBack"),
                     (Icon::Home, "Màn hình chính", "GoHome"),
@@ -195,7 +230,7 @@ fn phone_workspace(hub: &Hub, size: iced::Size) -> Element<'_, Message> {
                                 .center_x(20)
                                 .center_y(20),
                         )
-                        .padding([8, 12])
+                        .padding([8., navigation_padding])
                         .style(quiet)
                         .on_press_maybe(enabled.then(|| {
                             Message::PhysicalInput(
@@ -216,7 +251,7 @@ fn phone_workspace(hub: &Hub, size: iced::Size) -> Element<'_, Message> {
                             .center_x(20)
                             .center_y(20),
                     )
-                    .padding([8, 12])
+                    .padding([8., navigation_padding])
                     .style(quiet)
                     .on_press_maybe(clipboard_enabled.then_some(Message::SendPhysicalClipboard)),
                     lang.tr("Gửi clipboard tới điện thoại"),
@@ -228,7 +263,7 @@ fn phone_workspace(hub: &Hub, size: iced::Size) -> Element<'_, Message> {
                             .center_x(20)
                             .center_y(20),
                     )
-                    .padding([8, 12])
+                    .padding([8., navigation_padding])
                     .style(quiet)
                     .on_press_maybe(
                         enabled
@@ -272,24 +307,31 @@ fn phone_workspace(hub: &Hub, size: iced::Size) -> Element<'_, Message> {
                     ),
                 );
             }
-            let mut sizes = row![muted(lang.tr("Cạnh dài"))]
-                .spacing(6)
-                .align_y(Alignment::Center);
-            for value in Options::SIZES {
-                sizes = sizes.push(
-                    tool(format!("{value}px"), Message::PhysicalStreamSize(value)).style(
-                        if hub.physical.stream_options.max_size == value {
-                            primary
-                        } else {
-                            pill
-                        },
-                    ),
-                );
-            }
-            body = body.push(fps).push(sizes)
+            let choices = Options::SIZES.map(|value| {
+                tool(format!("{value}px"), Message::PhysicalStreamSize(value))
+                    .padding([8, 6])
+                    .width(68)
+                    .style(if hub.physical.stream_options.max_size == value {
+                        primary
+                    } else {
+                        pill
+                    })
+            });
+            let sizes: Element<'_, Message> = if size.width < 280. {
+                choices
+                    .into_iter()
+                    .fold(column![].spacing(6), |items, choice| items.push(choice))
+                    .into()
+            } else {
+                choices
+                    .into_iter()
+                    .fold(row![].spacing(6), |items, choice| items.push(choice))
+                    .into()
+            };
+            body = body.push(fps).push(muted(lang.tr("Cạnh dài"))).push(sizes)
                 .push(muted(lang.tr("Giới hạn stream yêu cầu; không đổi độ phân giải điện thoại hay cam kết FPS thực.")))
                 .push(tool(lang.tr("Xem màn hình"), Message::StartPhysicalPreview).style(primary)
-                    .on_press_maybe(ready.then_some(Message::StartPhysicalPreview)));
+                    .on_press_maybe((ready && !hub.physical.stopping && !hub.quit_requested).then_some(Message::StartPhysicalPreview)));
         }
         if phone.device.state == ConnectionState::Unauthorized {
             body = body.push(text(lang.tr("Mở khóa điện thoại, bật USB debugging trong Tùy chọn nhà phát triển và tự chấp nhận hộp thoại RSA trên điện thoại.")));

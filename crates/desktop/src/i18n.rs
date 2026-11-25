@@ -122,6 +122,14 @@ impl Language {
                 "ADB disconnected or returned an invalid response. Check ADB and try again."
             }
             "THIẾT BỊ KẾT NỐI" => "CONNECTED DEVICES",
+            "Đã đóng màn hình điện thoại khi Mac ngủ/thức. Bấm Xem màn hình để kết nối lại." => {
+                "Phone display closed after Mac sleep/wake. Choose View display to reconnect."
+            }
+            "Chưa đóng xong phiên điện thoại" => "Phone session cleanup did not finish",
+            "THIẾT BỊ THẬT" => "PHYSICAL DEVICES",
+            "MÁY ẢO" => "EMULATORS",
+            "Thiết lập ADB" => "Set up ADB",
+            "Bỏ điện thoại khỏi workspace" => "Remove phone from workspace",
             "Cắm điện thoại bằng cáp USB để bắt đầu." => {
                 "Connect a phone with a USB cable to begin."
             }

@@ -65,3 +65,11 @@ form actions cannot sit under the rail. Rails have no painted background and
 only appear on overflow; do not use Iced 0.13 `Scrollbar::spacing`, which forces
 empty rails. Workspace scrollbars share the style while retaining the existing
 zoom, stage padding and guest pointer coordinate mapping.
+
+The mixed workspace groups the sidebar into Emulators and Physical devices,
+using the same search field and device icon treatment. One remembered USB phone
+occupies the left card beside the active emulator in split mode. Closing its
+stream or losing USB keeps that card and its disconnected state. The card close
+icon only removes it from the workspace; it never deletes a phone. Reopening
+capture after reconnect requires an explicit action. Phone cards show model,
+Android version and transport, and never expose AVD configuration or deletion.

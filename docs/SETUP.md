@@ -218,7 +218,7 @@ leaves `uninstall-pending.json`, normal mutations remain blocked for inspection;
 do not delete unrelated paths or restart the helper blindly. Deleting the app in
 Finder does not trigger this workflow and leaves its data behind.
 
-## USB phones (feature branch, US-058–061)
+## USB phones (feature branch, US-058–063)
 
 Available in source on `feature/physical-devices`; not yet released.
 USB discovery needs an existing Android SDK Platform-Tools installation, not Java,
@@ -228,7 +228,7 @@ Emulator or an Android system image.
 2. In **Hub settings → Phones via USB**, enter the absolute path to `platform-tools/adb` and choose **Verify and save ADB**.
 3. If the shared server is not running, run the displayed `'<absolute adb path>' start-server` command in Terminal. Hub reads the default loopback server on port 5037. It never stops/replaces the server or supports custom server endpoints in this version.
 4. Connect a data-capable USB cable. Unlock the phone, enable **Developer options → USB debugging**, and accept its RSA authorization prompt yourself.
-5. Select the phone under **Connected devices**. Hub shows model, Android version and authorization/connection state. Unplugging and reconnecting updates automatically. **Refresh USB devices** retries failed metadata/discovery.
+5. Select the phone under **PHYSICAL DEVICES**. Hub shows model, Android version and authorization/connection state. Unplugging and reconnecting updates automatically. **Refresh USB devices** retries failed metadata/discovery.
 
 Network and unidentified transports are labeled separately; known external
 emulators are not imported as phones. Discovery does not start a stream or change
@@ -236,6 +236,13 @@ phone settings. To view an authorized USB phone, choose 30/60 FPS and a maximum
 long edge (720/1280/1920px), then **View display**. Stop before changing stream
 caps. Fit/zoom and rotation preserve the image aspect ratio. The caps do not
 guarantee delivered FPS or change the phone's system resolution.
+
+Choose **2 devices** to keep the selected phone beside the active emulator. The
+phone card stays in place when its display is stopped or USB is disconnected.
+After reconnecting, choose **View display** explicitly. The card's close icon removes
+it from the workspace without deleting anything on the phone; select it in the
+sidebar to add it again. **1 device** with an emulator selected closes the hidden
+phone stream. The sidebar search covers both groups; **+** still creates an emulator.
 
 The bundled scrcpy 5.0.1 server is uploaded to a unique temporary phone path for
 this session and cleaned on stop/quit. VideoToolbox hardware H.264 decode
@@ -263,6 +270,26 @@ sent this way even though direct keyboard input is ASCII-only. Reconnecting or
 switching the target invalidates the pending action; send again explicitly if needed.
 Viewing must be restarted explicitly after a connection failure; queued input is
 never replayed into a new connection.
+Mac sleep/wake closes the current phone session; after wake, select **View display**
+again. Unplugging, an ADB server restart or a stream failure never retries an APK
+or clipboard write automatically. Locked/protected screens follow the phone's policy;
+unlock on the phone itself. Hub neither unlocks nor powers off the phone.
+
+Quit and uninstall wait for owned stream workers before continuing. Hub does not
+kill the shared ADB server or another scrcpy viewer and creates no shared ADB
+forward/reverse mapping. Only the session's random temporary JAR is removed on the
+same authorized transport. If USB disappears or Hub is force-killed/crashes, that
+cleanup cannot be guaranteed; Hub does not reconnect later just to delete files.
+A stuck native decoder is reported as incomplete cleanup rather than successful
+shutdown. Uninstall removes owned host data, not phone storage or external exports.
+
 Only the ADB executable path is saved; phone metadata stays in memory. On version
 conflicts, coordinate Platform-Tools versions with other ADB applications instead
 of stopping their server from Hub.
+
+Qualification note (US-064): functional checks used Samsung SM-G996B / Android 15
+on a direct USB connection to an M2 Mac. Diagnostic CPU averaged about 35% of one
+core for Hub plus its decoder, versus 27% for native scrcpy; this is not a completed
+performance qualification. Actual displayed FPS and optical latency remain
+unverified. Repeated performance trials and the 10-minute soak are tracked in
+[US-069](stories/epics/E02-physical-devices/US-069-physical-rendering-performance.md).

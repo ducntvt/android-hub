@@ -1,10 +1,13 @@
 //! Presentation-only slot ordering and viewport geometry. Never starts a guest.
-use android_hub_domain::Profile;
+use android_hub_domain::{PhysicalId, Profile};
 use iced::Size;
 
 #[derive(Default)]
 pub(super) struct Slots {
     pub ids: [Option<String>; 2],
+    // MVP shows one USB phone beside the active AVD slot. Keep identity even
+    // when no stream exists, so stopping/unplugging never substitutes a device.
+    pub phone: Option<PhysicalId>,
     pub active: usize,
 }
 impl Slots {

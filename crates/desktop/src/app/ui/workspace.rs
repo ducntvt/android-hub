@@ -25,7 +25,7 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     if matches!(
         hub.selected,
         Some(android_hub_domain::DeviceId::Physical(_))
-    ) || (hub.split && hub.physical.preview.is_some())
+    ) || (hub.split && hub.slots.phone.is_some())
     {
         return super::physical::workspace(hub);
     }

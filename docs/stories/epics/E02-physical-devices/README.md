@@ -61,6 +61,7 @@ Tách device identity khỏi transport/session generation; xác minh lại đíc
 | [US-066](US-066-physical-device-audio.md) | Nghe âm thanh từ điện thoại | US-064; transport có hỗ trợ audio | Future |
 | [US-067](US-067-physical-screen-capture.md) | Chụp ảnh và ghi màn hình điện thoại | US-064; audio ghi kèm phụ thuộc US-066 | Future |
 | [US-068](US-068-physical-file-transfer.md) | Truyền file có xác nhận với điện thoại | US-064 | Future |
+| [US-069](US-069-physical-rendering-performance.md) | Tối ưu renderer và nghiệm thu hiệu năng | US-064 | Follow-up |
 
 Thứ tự MVP: 056 → 057 → 058 → 059 → 060/061 → 062 → 063 → 064.
 Có thể viết test/model độc lập, nhưng không chốt implementation stream trước kết
@@ -77,8 +78,8 @@ khảo sát/code/test thuần có ích, ghi rõ thiếu bằng chứng phần c�
 ## Definition of done — MVP
 
 US-056–064 implemented, có một điện thoại thật đã nghiệm thu, cặp physical/emulator
-đạt và emulator-only không hồi quy. Ngân sách hiệu năng chốt từ 056 được kiểm lại
-trong 064; ca chưa đo không được gọi là pass. QA giới hạn bài đo ngắn và soak 10 phút,
+đạt và emulator-only không hồi quy. Ngân sách hiệu năng từ 056 chuyển sang US-069 theo quyết định chốt chức năng
+US-064 ngày 2026-11-20; ca chưa đo không được gọi là pass. QA giới hạn bài đo ngắn và soak 10 phút,
 không tự mở rộng thành benchmark hàng giờ. Đóng app/helper QA, dọn build/cache/temp
 mỗi lượt; giữ dữ liệu cá nhân và bằng chứng nhỏ cần thiết. Nâng version/publish cần
 lệnh riêng của người dùng.
@@ -109,4 +110,6 @@ US-060 implemented: touch/scroll/navigation/ASCII, focus riêng và hủy gestur
 đã kiểm thử native Samsung Android 15. US-061 implemented: picker/drop APK đúng đích,
 chặn ghi đè ứng dụng điện thoại, clipboard ACK/read-back, EN/VI, reconnect và
 ngắt kết nối trong lúc cài đã qua kiểm thử Samsung Android 15 và emulator QA.
-US-062–068 vẫn planned; MVP và nghiệm thu hiệu năng chưa hoàn tất.
+US-062 và US-063 đã hoàn tất workspace hỗn hợp và vòng đời phiên/đóng gói;
+US-064 chốt chức năng theo phạm vi người dùng duyệt; giới hạn CPU/FPS và camera
+chưa được nghiệm thu. US-065–069 planned; US-069 tách riêng tối ưu/đo hiệu năng.

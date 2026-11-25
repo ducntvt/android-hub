@@ -43,8 +43,8 @@ impl Hub {
         self.modal_return_focus = None;
         self.release_inputs();
         self.displays.clear();
-        // update() begins the existing, observed engine-shutdown flow.
-        Task::none()
+        // Physical cleanup must complete before engine shutdown and helper handoff.
+        self.stop_physical_sessions()
     }
     pub(super) fn handoff_uninstall(&mut self) -> Task<Message> {
         let dialog = self.uninstall.as_ref().unwrap();
@@ -108,6 +108,30 @@ mod tests {
         let _ = hub.update(Message::CancelModal);
         assert!(hub.uninstall.is_none() && !hub.quit_requested);
     }
+    #[test]
+    fn uninstall_invalidates_phone_sessions_and_surfaces_cleanup_failure() {
+        let (mut hub, _) = Hub::new();
+        hub.busy = false;
+        hub.stale = false;
+        let devices = android_hub_infrastructure::physical::parse_devices(
+            "phone device usb:1 transport_id:1",
+        )
+        .unwrap();
+        let token = hub.physical.apply(Ok(devices)).pop().unwrap();
+        let mut confirmation = dialog();
+        confirmation.confirmation = "DELETE".into();
+        hub.uninstall = Some(confirmation);
+        let _ = hub.confirm_uninstall();
+        assert!(hub.physical.phones[token.device()].session.is_none());
+        let _ = hub.update(Message::PhysicalStopped(Err("cleanup incomplete".into())));
+        assert!(!hub.quit_requested && !hub.quitting);
+        assert_eq!(
+            hub.uninstall.as_ref().unwrap().error.as_deref(),
+            Some("cleanup incomplete")
+        );
+        assert!(!hub.uninstall.as_ref().unwrap().confirmed);
+    }
+
     #[test]
     fn confirmed_uninstall_routes_shutdown_errors_back_to_the_dialog() {
         let (mut hub, _) = Hub::new();

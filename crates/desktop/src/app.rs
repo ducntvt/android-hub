@@ -483,6 +483,10 @@ impl Hub {
                 .cloned();
             self.draft_base = self.draft.clone();
         }
+        if let DeviceId::Physical(id) = &target {
+            self.settings_open = false;
+            self.slots.phone = Some(id.clone());
+        }
         self.selected = Some(target);
         self.reconcile_physical_preview();
         self.pending_stop = None;
@@ -557,7 +561,7 @@ impl Hub {
         if let Some(state) = &self.state {
             self.slots.retain(&state.profiles);
         }
-        let visible = if self.split && self.physical.preview.is_some() {
+        let visible = if self.split && self.slots.phone.is_some() {
             self.slots.ids[self.slots.active]
                 .iter()
                 .cloned()

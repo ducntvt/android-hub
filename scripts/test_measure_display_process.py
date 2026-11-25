@@ -55,7 +55,19 @@ class DisplayMeasurementTests(unittest.TestCase):
     def test_invalid_scope_never_creates_output(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'run.jsonl'
-            for pids, seconds in [([], 1), ([42, 42], 1), ([0], 1), ([42], 121)]:
+            for pids, seconds in [([], 1), ([42, 42], 1), ([0], 1), ([42], 601)]:
                 with self.assertRaises(ValueError):
                     measure.collect(pids, seconds, path)
                 self.assertFalse(path.exists())
+
+    def test_ten_minute_soak_has_complete_bounded_samples(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'soak.jsonl'
+            now = [0.0]
+            def sleep(delay):
+                now[0] += delay
+            measure.collect([42], 600, path, lambda _: self.record(), lambda: now[0], sleep)
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+            self.assertEqual(rows[-1]['samples'], 600)
+            self.assertEqual(rows[-1]['elapsed_seconds'], 600)
+            self.assertTrue(rows[-1]['complete'])

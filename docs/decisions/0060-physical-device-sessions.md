@@ -126,6 +126,39 @@ Do not expose phone system rotation without a verified capability. OEM input
 restrictions receive guidance, never a security bypass. US-060 native verification
 status remains recorded in its story; these decisions do not imply every test passed.
 
+## US-062 mixed workspace assignment
+
+Keep one remembered physical identity separately from the stream session. In split
+mode it occupies the phone card beside the active emulator slot; the previous
+emulator pair remains available after explicitly removing the phone card. This
+MVP supports one phone plus one emulator, not two simultaneous phone streams.
+Closing a stream, metadata retries or cable loss do not change the assignment.
+Returning USB creates a new session token but never automatically starts capture
+or replays input. Removing the card disconnects only Hub's stream and leaves the
+phone in discovery. Switching to one-device mode retains the assignment but closes
+a phone stream when the visible device is an emulator.
+
+## US-063 lifecycle ownership
+
+Each physical stream supervises its control, log and decoder workers. Cancellation
+closes control first to attempt touch release while video is alive, then drops
+capture sockets/senders, cancels idle readers and joins owned workers before the
+completion signal. A bounded native-decoder failure is surfaced to Hub shutdown;
+it is not silently reported as successful cleanup. A thread stuck in native code
+cannot be forcibly killed safely; abnormal exit cannot guarantee cleanup.
+
+Observe NSWorkspace sleep/wake notifications without requesting host power changes.
+Invalidate physical input/session state and retrack discovery, retaining workspace
+identity but requiring explicit capture restart. No queued write migrates to the
+new session. Phone lock/protected capture follows device policy; no unlock or power
+command is sent. No host scrcpy child, adb forward/reverse mapping or Homebrew
+runtime is needed: sockets go through the existing local ADB server.
+
+The pinned server remains embedded in the executable. Bundle verification checks
+the embedded bytes and exact license/provenance/notices, in addition to signature,
+architecture and system-only dynamic linkage. Platform-Tools remain an explicit
+external prerequisite; physical use does not require an emulator SDK or Java.
+
 ## Consequences
 
 - Shared workspace can represent both device kinds without fake emulator fields.

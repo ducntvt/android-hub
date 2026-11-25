@@ -155,7 +155,7 @@ bundle dở. Nếu crash để lại `uninstall-pending.json`, các thao tác gh
 kiểm tra; không chạy lại helper hoặc xóa thư mục khác một cách tùy tiện. Kéo app
 vào Trash không kích hoạt luồng này và vẫn để lại dữ liệu.
 
-## Điện thoại USB (nhánh feature, US-058–061)
+## Điện thoại USB (nhánh feature, US-058–063)
 
 Có trong source nhánh `feature/physical-devices`, chưa phát hành. Chỉ cần Platform-Tools; không bắt cài Java/Emulator/system image.
 
@@ -163,13 +163,19 @@ Có trong source nhánh `feature/physical-devices`, chưa phát hành. Chỉ c�
 2. Trong **Cài đặt Hub → Điện thoại qua USB**, nhập đường dẫn tuyệt đối đến file `platform-tools/adb`, bấm **Kiểm tra và lưu ADB**.
 3. Nếu server chưa chạy, chạy lệnh `'<đường dẫn adb>' start-server` được hiển thị trong Terminal. Hub đọc server loopback mặc định cổng 5037, không tự dừng/thay server dùng chung và chưa hỗ trợ endpoint tùy biến.
 4. Cắm cáp USB có truyền dữ liệu, mở khóa điện thoại, bật **Tùy chọn nhà phát triển → USB debugging**, tự chấp nhận hộp thoại RSA.
-5. Chọn điện thoại trong **THIẾT BỊ KẾT NỐI**. Hub hiện model/Android và trạng thái cấp quyền/kết nối. Cắm/rút tự cập nhật; **Kiểm tra lại USB** thử lại khi đọc thông tin hoặc kết nối lỗi.
+5. Chọn điện thoại trong **THIẾT BỊ THẬT**. Hub hiện model/Android và trạng thái cấp quyền/kết nối. Cắm/rút tự cập nhật; **Kiểm tra lại USB** thử lại khi đọc thông tin hoặc kết nối lỗi.
 
 Transport mạng/chưa xác định có nhãn riêng; emulator ngoài Hub không được nhập như
 điện thoại. Nhận diện không tự mở stream hay đổi settings. Chọn 30/60 FPS và cạnh
 dài tối đa 720/1280/1920px rồi bấm **Xem màn hình**. Dừng xem trước khi đổi giới hạn.
 Vừa khung/zoom và xoay giữ đúng tỉ lệ. Đây là giới hạn yêu cầu, không cam kết FPS
 thực hoặc thay độ phân giải hệ thống điện thoại.
+
+Chọn **2 máy** để giữ điện thoại cạnh máy ảo đang chọn. Dừng xem hoặc rút cáp vẫn
+giữ nguyên ô điện thoại. Cắm lại cần bấm **Xem màn hình** chủ động. Nút đóng trên
+ô chỉ bỏ điện thoại khỏi workspace, không xóa dữ liệu; chọn lại ở sidebar để thêm
+vào. Chuyển về **1 máy** khi đang chọn máy ảo sẽ đóng stream điện thoại ẩn. Tìm kiếm
+sidebar áp dụng cả hai nhóm; nút **+** vẫn tạo máy ảo.
 
 Server scrcpy 5.0.1 đi kèm được đưa vào đường dẫn tạm riêng trên điện thoại và dọn
 khi dừng/thoát. Cần giải mã H.264 phần cứng VideoToolbox. Nội dung khóa/bảo vệ có
@@ -198,3 +204,24 @@ Sau lỗi kết nối cần chủ động mở lại stream; input cũ không
 được phát lại vào kết nối mới.
 Chỉ lưu đường dẫn ADB, metadata điện thoại ở bộ nhớ. Khi xung đột phiên bản,
 đồng bộ Platform-Tools với các app ADB khác; Hub không tự kill-server.
+
+### Vòng đời phiên điện thoại (US-063)
+
+Mac ngủ/thức sẽ đóng phiên điện thoại hiện tại; sau khi thức, bấm **Xem màn hình**
+để mở lại. Rút cáp, ADB server khởi động lại hoặc stream lỗi không tự gửi lại APK
+hay clipboard. Màn hình khóa/nội dung được bảo vệ theo chính sách điện thoại;
+tự mở khóa trên điện thoại, Hub không mở khóa hoặc tắt nguồn máy.
+
+Quit và gỡ cài đặt chờ worker thuộc phiên kết thúc. Hub không dừng ADB server dùng
+chung, scrcpy khác hoặc tạo mapping ADB forward/reverse dùng chung. Chỉ file JAR
+tạm có tên ngẫu nhiên của phiên được dọn trên đúng transport còn được cấp quyền.
+Mất USB, Force Quit hoặc crash không bảo đảm dọn được file này; Hub không tự kết
+nối lại chỉ để xóa file. Nếu native decoder không kết thúc đúng hạn, Hub báo cleanup
+chưa hoàn tất. Gỡ app chỉ xóa dữ liệu host thuộc Hub, không xóa bộ nhớ điện thoại
+hoặc file đã export ra ngoài thư mục dữ liệu Hub.
+
+Ghi chú nghiệm thu US-064: đã kiểm tra chức năng trên Samsung SM-G996B / Android 15,
+USB trực tiếp với Mac M2. CPU chẩn đoán trung bình khoảng 35% một lõi cho Hub và
+decoder, đối chứng scrcpy khoảng 27%; chưa phải nghiệm thu hiệu năng đầy đủ.
+FPS thực trên màn hình và độ trễ quang học chưa kiểm chứng. Các lượt đo lặp và
+soak 10 phút chuyển sang [US-069](stories/epics/E02-physical-devices/US-069-physical-rendering-performance.md).

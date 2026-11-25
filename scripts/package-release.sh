@@ -44,7 +44,12 @@ This personal build is ad-hoc signed, NOT Developer ID signed or notarized.
 Gatekeeper may block a downloaded copy. Building from the repository is also
 supported; no system-wide security changes are required by this package.
 
-The app contains no Android SDK, engine, images, devices or Google accounts.
+The app embeds the pinned scrcpy Android server and native video decoder; its
+license/provenance are in Contents/Resources. USB phones need Platform-Tools,
+USB debugging and authorization on the phone; no Emulator, Java or image is needed.
+Hub uses an existing local ADB server and never silently installs Homebrew tools.
+
+The app contains no Android SDK, emulator engine, images, devices or Google accounts.
 Configure a compatible Android SDK and Java in Hub settings before creating a
 device. See the repository's README and docs/SETUP.md (or docs/SETUP.vi.md).
 The complete fresh-machine SDK installation flow is not yet qualified.

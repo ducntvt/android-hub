@@ -30,6 +30,7 @@ pub(super) fn frame_interval(fps: u32) -> Duration {
 
 pub(crate) fn run() -> iced::Result {
     quit::install();
+    let _power_observer = crate::power::install();
     iced::application("Android Hub", Hub::update, Hub::view)
         .theme(|hub: &Hub| appearance::theme(hub.appearance.is_dark(hub.system_dark)))
         .subscription(|hub: &Hub| {
@@ -67,6 +68,13 @@ pub(crate) fn run() -> iced::Result {
             });
             Subscription::batch(displays.chain(boots).chain([
                 hub.connectivity_subscription(),
+                Subscription::run_with_id(
+                    "host-power",
+                    iced::futures::stream::unfold(crate::power::changes(), |changes| async move {
+                        changes.notified().await;
+                        Some((Message::PhysicalHostPowerChanged, changes))
+                    }),
+                ),
                 hub.physical_subscription(),
                 hub.physical_frame_subscription(),
                 iced::time::every(Duration::from_secs(3)).map(|_| Message::Tick),

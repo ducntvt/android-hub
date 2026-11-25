@@ -4,6 +4,7 @@ mod control;
 mod decoder;
 mod protocol;
 mod server;
+mod workers;
 use crate::display::{Frame, Input};
 use android_hub_domain::PhysicalSession;
 use std::{
@@ -86,19 +87,23 @@ impl Frames {
     }
 }
 #[derive(Clone)]
-pub struct Completion(watch::Receiver<bool>);
+pub struct Completion(watch::Receiver<Option<Result<(), String>>>);
 impl Completion {
-    pub fn finished(&self) -> bool {
-        *self.0.borrow()
+    pub fn succeeded(&self) -> bool {
+        matches!(&*self.0.borrow(), Some(Ok(())))
     }
-    pub async fn wait(mut self) {
-        while !*self.0.borrow_and_update() {
+    pub async fn wait(mut self) -> Result<(), String> {
+        loop {
+            if let Some(result) = self.0.borrow_and_update().clone() {
+                return result;
+            }
             if self.0.changed().await.is_err() {
-                break;
+                return Err("Phone stream supervisor stopped before cleanup completed".into());
             }
         }
     }
 }
+
 pub struct Session {
     completion: Completion,
     frames: Frames,
@@ -109,29 +114,43 @@ impl Session {
     pub fn open(token: PhysicalSession, options: Options) -> Self {
         let shared = Arc::new(Mutex::new(Shared::default()));
         let (cancel, mut canceled) = watch::channel(false);
-        let (done, completed) = watch::channel(false);
+        let (done, completed) = watch::channel(None);
         let output = shared.clone();
         let control = control::Control::default();
         let controller = control.clone();
         runtime().spawn(async move {
+            let mut shutdown = Ok(());
             let result = async {
                 options.validate()?;
                 let owner = server::Owner::new()?;
-                let capture = capture(&token, &owner, options, output.clone(), controller.clone());
-                tokio::pin!(capture);
-                let result = tokio::select! {
-                    _=canceled.changed()=>Ok(()),
-                    result=&mut capture=>result,
-                };
-                // Keep video/server alive until the control worker releases touch.
-                controller.close();
-                controller.wait_closed().await;
-                {
-                    let mut state = output.lock().unwrap();
-                    state.stopped = true;
-                    state.reader = None;
-                    state.error = result.clone().err();
-                }
+                let mut workers = workers::Workers::default();
+                let result = {
+                    let capture = capture(
+                        &token,
+                        &owner,
+                        options,
+                        output.clone(),
+                        controller.clone(),
+                        &mut workers,
+                    );
+                    tokio::pin!(capture);
+                    let result = tokio::select! {
+                        _=canceled.changed()=>Ok(()),
+                        result=&mut capture=>result,
+                    };
+                    // Keep video/server alive until the control worker releases touch.
+                    controller.close();
+                    controller.wait_closed().await;
+                    {
+                        let mut state = output.lock().unwrap();
+                        state.stopped = true;
+                        state.reader = None;
+                        state.error = result.clone().err();
+                    }
+                    result
+                }; // Drop capture's sockets and decoder sender before joining workers.
+                shutdown = workers.finish().await;
+                let result = result.and(shutdown.clone());
                 server::cleanup(&token, &owner).await;
                 result
             }
@@ -142,7 +161,7 @@ impl Session {
             if let Err(error) = result {
                 state.error = Some(error);
             }
-            let _ = done.send(true);
+            let _ = done.send(Some(shutdown));
         });
         Self {
             completion: Completion(completed),
@@ -197,6 +216,7 @@ async fn capture(
     options: Options,
     shared: Arc<Mutex<Shared>>,
     control: control::Control,
+    workers: &mut workers::Workers,
 ) -> Result<(), String> {
     tokio::time::timeout(Duration::from_secs(8), async {
         server::validate(token).await?;
@@ -216,7 +236,7 @@ async fn capture(
     let mut socket = server::video(token, owner).await?;
     let controller = control.clone();
     let error_state = shared.clone();
-    let mut control_worker = tokio::spawn(async move {
+    let mut control_worker = workers.spawn(async move {
         let result = controller.run(&mut socket).await;
         if let Err(error) = &result {
             error_state.lock().unwrap().error = Some(format!("Phone control failed: {error}"));
@@ -228,7 +248,7 @@ async fn capture(
         .map_err(|_| "scrcpy handshake timed out; check version or OEM capture support")??;
     // Drain bounded log chunks without retaining phone contents or growing a buffer.
     let mut shell = shell;
-    let log = tokio::spawn(async move {
+    let _log = workers.spawn(async move {
         use tokio::io::AsyncReadExt;
         let mut buffer = [0; 2048];
         while let Ok(size) = shell.read(&mut buffer).await {
@@ -237,16 +257,9 @@ async fn capture(
             }
         }
     });
-    struct StopLog(tokio::task::JoinHandle<()>);
-    impl Drop for StopLog {
-        fn drop(&mut self) {
-            self.0.abort();
-        }
-    }
-    let _log = StopLog(log);
     let (send, mut receive) = mpsc::channel(2);
     let output = shared.clone();
-    let decoder = tokio::task::spawn_blocking(move || -> Result<(), String> {
+    let decoder = workers.blocking(move || -> Result<(), String> {
         let mut decoder = decoder::Decoder::default();
         while let Some(packet) = receive.blocking_recv() {
             if output.lock().unwrap().stopped {
@@ -286,6 +299,27 @@ async fn capture(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn completion_distinguishes_join_failure_and_lost_supervisor() {
+        let (done, receiver) = watch::channel(None);
+        let completion = Completion(receiver);
+        assert!(!completion.succeeded());
+        done.send(Some(Err("decoder timeout".into()))).unwrap();
+        assert_eq!(
+            completion.clone().wait().await,
+            Err("decoder timeout".into())
+        );
+        assert!(!completion.succeeded());
+        let (done, receiver) = watch::channel(None);
+        drop(done);
+        assert!(Completion(receiver).wait().await.is_err());
+        let (done, receiver) = watch::channel(Some(Ok(())));
+        drop(done);
+        let completion = Completion(receiver);
+        assert!(completion.succeeded());
+        completion.wait().await.unwrap();
+    }
+
     #[test]
     fn stream_options_only_allow_requested_initial_caps() {
         for fps in Options::FPS {

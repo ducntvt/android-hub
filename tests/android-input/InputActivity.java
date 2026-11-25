@@ -15,6 +15,10 @@ import android.view.View;
 public final class InputActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if (getIntent().getBooleanExtra("benchmark", false)) {
+            // Keep only this benchmark window awake; never change device settings.
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
         setContentView(new Surface());
     }
     final class Surface extends View {
@@ -27,6 +31,8 @@ public final class InputActivity extends Activity {
         String clipboard = "pending";
         String touchEvent = "NONE";
         final boolean benchmark = getIntent().getBooleanExtra("benchmark", false);
+        final long benchmarkDuration = 1000L * Math.max(1, Math.min(660,
+            getIntent().getIntExtra("benchmark_seconds", 130)));
         final long benchmarkStart = android.os.SystemClock.uptimeMillis();
         int renderedFrames = 0;
         Surface() {
@@ -75,7 +81,7 @@ public final class InputActivity extends Activity {
                 label(canvas, "QA frames " + renderedFrames + " elapsed " + elapsed + "ms",
                     20, getHeight() - 110, 22);
                 // Opt-in, bounded workload; default input QA remains event-driven.
-                if (elapsed < 130000) postInvalidateOnAnimation();
+                if (elapsed < benchmarkDuration) postInvalidateOnAnimation();
             }
         }
         @Override public boolean onGenericMotionEvent(MotionEvent e) {

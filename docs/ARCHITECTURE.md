@@ -6,7 +6,8 @@ Theo [ADR 0051](decisions/0051-data-catalog-and-usage-presentation.md), catalog 
 
 Đang triển khai: [Epic E02 — thiết bị thật](stories/epics/E02-physical-devices/README.md)
 trên nhánh `feature/physical-devices`. [ADR 0060](decisions/0060-physical-device-sessions.md)
-đã Accepted: scrcpy v5.0.1 được chọn sau spike; chưa tích hợp vào app chính.
+đã Accepted: scrcpy v5.0.1 đã tích hợp video, điều khiển và clipboard trên nhánh
+feature; chưa phát hành vào bản Latest.
 Độ trễ chưa đo theo quyết định miễn camera của người dùng. Phần dưới mô tả bản đã có.
 
 Rust workspace với Iced 0.13.1 (wgpu/Metal) cho Android Hub trên macOS Apple Silicon. Android Emulator dùng chung cho Google Play ARM64 Android 12–16 (API 31/33/34/35/36); game trước đây đã chạy trên Android 16; không có dependency hoặc checkout AVO trong source đang dùng. Nghiên cứu engine trước đây chỉ còn trong báo cáo lịch sử. Không có HTTP backend riêng.
@@ -76,6 +77,15 @@ trong bộ nhớ; ACK riêng lẻ không chứng minh Android đã ghi clipboard
 64 KiB và timeout hữu hạn, không autosync hoặc log nội dung; Debug che text.
 Thay capture/đóng session hủy tác vụ còn trong hàng đợi. Phản hồi lỗi đóng control
 để không dùng tiếp stream có thể lệch giao thức.
+
+## Workspace hỗn hợp (US-062)
+
+Desktop giữ một `PhysicalId` cho ô điện thoại độc lập với stream và hai lựa chọn
+AVD hiện có. Chế độ hai máy hiển thị điện thoại cạnh AVD đang chọn; dừng stream
+hoặc rút cáp giữ nguyên ô, reconnect không tự mở màn hình. Bỏ ô điện thoại trả lại
+bố cục AVD, không xóa thiết bị hay dữ liệu điện thoại. Chuyển sang một máy với AVD
+đang chọn đóng stream điện thoại ẩn. Metadata physical vẫn chỉ ở bộ nhớ; không đổi
+registry hoặc yêu cầu SDK emulator cho luồng chỉ dùng điện thoại.
 
 ## Dữ liệu và vòng đời
 
@@ -200,7 +210,7 @@ tự tiếp tục xóa sau crash. Backup có thể giữ nguyên đường dẫn
 không thuộc phạm vi xóa. Lỗi sau khi thoát mở báo cáo văn bản; dữ liệu đã xóa không
 rollback được. Không dùng trình gỡ để kiểm thử trên app/dữ liệu chính.
 
-## Physical display (US-059, feature branch)
+## Physical display and lifecycle (US-059–063, feature branch)
 
 `infrastructure::physical::stream` owns pinned scrcpy video transport, bounded
 packet decoding and the in-process VideoToolbox/Accelerate shim. Desktop owns
@@ -209,4 +219,25 @@ Frames are copied off the UI thread; no zero-copy or latency qualification is
 claimed. See [ADR 0060](decisions/0060-physical-device-sessions.md) for resource
 ownership and limitations. The server binary under `infrastructure/assets/scrcpy`
 is a required runtime asset, not disposable build cache. Bundle scripts carry its
-license and provenance. Physical input/audio remain separate stories.
+license, provenance and third-party notices. Physical control and explicit
+clipboard transfer share the session; audio is not implemented.
+
+The session supervisor owns control, log-reader and decoder worker handles. Stop
+closes control first, drops capture sockets and packet senders, then cancels and
+joins workers with a bounded timeout. Desktop waits for completion before quit
+or uninstall; failed worker cleanup is reported instead of treated as success.
+Native decoder code cannot be forcibly interrupted safely.
+
+On macOS, NSWorkspace sleep/wake notifications invalidate physical sessions and
+queued input while preserving device identity in the workspace. Viewing must be
+started explicitly again. Hub neither requests host sleep nor changes phone power
+or lock settings. Sessions use direct ADB smart sockets, not shared forward/reverse
+rules, and never stop the shared ADB server. Remote cleanup targets only the
+session's randomized temporary JAR on the original validated transport; loss of
+that transport or abnormal host termination limits what cleanup can guarantee.
+
+US-064 closes functional qualification by explicit user scope decision. The
+production physical path still copies decoded RGBA into Iced image uploads; an
+experimental reusable texture/timer change was removed because qualification
+benefits were not established. CPU/FPS optimization and repeated/soak measurement
+are tracked separately in [US-069](stories/epics/E02-physical-devices/US-069-physical-rendering-performance.md).

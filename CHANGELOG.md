@@ -7,6 +7,17 @@ see [Releasing](docs/RELEASING.md).
 
 ### In development — physical device feature branch
 
+- USB/mixed-workspace functional qualification on Samsung SM-G996B / Android 15
+  and isolated Android 16 emulators (US-064). Performance remains unqualified;
+  CPU/FPS optimization and repeated/soak trials are deferred to US-069 by user decision.
+
+- Mixed workspace keeps the phone card when its stream stops or USB disconnects;
+  explicit card removal leaves the phone in discovery. Separate sidebar groups,
+  shared search and compact phone controls (US-062).
+- Physical session worker supervision and host sleep/wake invalidation; explicit
+  reconnect after wake. Bundles verify the embedded scrcpy server and ship its
+  notices in development and release builds (US-063).
+
 - USB phone discovery and embedded VideoToolbox video with explicit start/stop.
 - Phone touch, swipe, two-axis wheel, navigation and ASCII keyboard control,
   with separate focus beside an emulator and cancellation on capture/session changes. IME/Unicode, audio and game key mapping are not supported.

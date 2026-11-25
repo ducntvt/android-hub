@@ -25,8 +25,8 @@ tonic-build = "0.12"
 protoc-bin-vendored = "3"
 iced = { version = "=0.13.1", default-features = false, features = ["wgpu", "tokio", "fira-sans", "canvas", "image", "svg", "lazy", "advanced"] }
 objc2 = "=0.6.5"
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSArray", "NSString"] }
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSAppearance", "NSApplication", "NSResponder"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSArray", "NSString", "NSNotification"] }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSAppearance", "NSApplication", "NSResponder", "NSWorkspace"] }
 rfd = { version = "=0.17.2", default-features = false }
 
 # Keep software rendering responsive in local debug builds.

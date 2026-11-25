@@ -2,6 +2,7 @@ mod app;
 mod appearance;
 mod data_root;
 mod i18n;
+mod power;
 mod quit;
 
 fn main() -> iced::Result {

@@ -48,6 +48,7 @@ def package(destination, source, window_size=None):
     server_assets = Path(__file__).resolve().parents[1] / 'crates/infrastructure/assets/scrcpy'
     for source_name, bundle_name in [('LICENSE', 'SCRCPY-LICENSE.txt'), ('README.md', 'SCRCPY-PROVENANCE.md')]:
         shutil.copy2(server_assets / source_name, resources / bundle_name)
+    shutil.copy2(Path(__file__).resolve().parents[1] / 'crates/desktop/assets/THIRD-PARTY-NOTICES.txt', resources / 'THIRD-PARTY-NOTICES.txt')
     launcher = binary_dir / 'qa'
     launcher.write_text(launcher_text)
     launcher.chmod(0o755)

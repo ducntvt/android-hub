@@ -8,8 +8,11 @@
 
 The Rust client is pinned to the same version. The checksum is checked before
 upload. Only a user-started authorized USB session uploads a unique temporary JAR
-and starts its server; no Android SDK/image is bundled. No audio, control,
-clipboard autosync, wake lock or display-power change is requested by US-059.
+and starts its server; no Android SDK/image is bundled. Control is enabled for
+explicit input and clipboard actions (US-060/061). Audio, clipboard autosync,
+wake lock and display-power changes are disabled. No Homebrew scrcpy executable
+or adb forward/reverse mapping is used; transport sockets connect directly through
+the existing loopback ADB server.
 The unmodified server includes its normal self-cleanup; Hub only removes its own
 random JAR path on cleanup, never shared files or another viewer's resources.
 

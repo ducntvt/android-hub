@@ -2,6 +2,7 @@
 """Read product metadata and validate releases; never publish or modify Git."""
 import argparse
 import datetime
+import hashlib
 import plistlib
 import re
 import subprocess
@@ -63,6 +64,24 @@ def validate_release(tag, root=ROOT):
     return release_notes((root / 'CHANGELOG.md').read_text(), version)
 
 
+def verify_runtime_resources(app, root=ROOT):
+    assets = root / 'crates/infrastructure/assets/scrcpy'
+    server = (assets / 'server-v5.0.1').read_bytes()
+    expected = '764eb6f79811d5211fe9df341120882ba9994c7a61b897d7bf3fb662e53bc536'
+    if hashlib.sha256(server).hexdigest() != expected:
+        raise ValueError('Pinned scrcpy server checksum mismatch')
+    if server not in (app / 'Contents/MacOS/android-hub').read_bytes():
+        raise ValueError('Bundle executable is missing the pinned scrcpy server')
+    resources = app / 'Contents/Resources'
+    for source, name in [
+        (assets / 'LICENSE', 'SCRCPY-LICENSE.txt'),
+        (assets / 'README.md', 'SCRCPY-PROVENANCE.md'),
+        (root / 'crates/desktop/assets/THIRD-PARTY-NOTICES.txt', 'THIRD-PARTY-NOTICES.txt'),
+    ]:
+        if (resources / name).read_bytes() != source.read_bytes():
+            raise ValueError(f'Bundle resource is missing or stale: {name}')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
@@ -86,7 +105,8 @@ def main():
             for key in ('CFBundleShortVersionString', 'CFBundleVersion'):
                 if metadata.get(key) != expected:
                     raise ValueError(f'{key} must equal {expected}')
-            print(f'Bundle version matches Cargo: {expected}')
+            verify_runtime_resources(args.plist.parent.parent)
+            print(f'Bundle version and embedded runtime verified: {expected}')
         else:
             notes = validate_release(args.tag)
             if args.notes:

@@ -270,7 +270,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
                 .on_input(Message::Search)
                 .padding([9, 12])
                 .size(BODY),
-            muted(lang.tr("THIẾT BỊ")),
+            muted(lang.tr("MÁY ẢO")),
             scroll::vertical(devices.push(physical::sidebar(hub))).height(Length::Fill),
             button(
                 row![
