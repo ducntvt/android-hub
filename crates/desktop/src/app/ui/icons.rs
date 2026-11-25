@@ -19,10 +19,12 @@ pub(super) enum Icon {
     Settings,
     Clipboard,
     InstallApk,
+    Info,
+    Stop,
 }
 
 impl Icon {
-    const ALL: [Self; 13] = [
+    const ALL: [Self; 15] = [
         Self::Plus,
         Self::Minus,
         Self::Sidebar,
@@ -36,10 +38,18 @@ impl Icon {
         Self::Settings,
         Self::Clipboard,
         Self::InstallApk,
+        Self::Info,
+        Self::Stop,
     ];
 
     fn source(self) -> String {
         let shape = match self {
+            Self::Info => {
+                r#"<circle cx="10" cy="10" r="8"/><path d="M10 9v5"/><circle cx="10" cy="6" r=".7" fill="black" stroke="none"/>"#
+            }
+            Self::Stop => {
+                r#"<circle cx="10" cy="10" r="8"/><rect x="7" y="7" width="6" height="6" rx=".6" fill="black" stroke="none"/>"#
+            }
             Self::Plus => r#"<path d="M4 10h12M10 4v12"/>"#,
             Self::Minus => r#"<path d="M4 10h12"/>"#,
             Self::Sidebar => {
@@ -81,7 +91,7 @@ pub(super) fn icon(symbol: Icon) -> Element<'static, Message> {
 }
 
 pub(super) fn enabled_icon(symbol: Icon, enabled: bool) -> Element<'static, Message> {
-    static HANDLES: OnceLock<[svg::Handle; 13]> = OnceLock::new();
+    static HANDLES: OnceLock<[svg::Handle; 15]> = OnceLock::new();
     let handles = HANDLES
         .get_or_init(|| Icon::ALL.map(|icon| svg::Handle::from_memory(icon.source().into_bytes())));
     svg(handles[symbol as usize].clone())

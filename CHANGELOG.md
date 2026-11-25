@@ -7,6 +7,13 @@ see [Releasing](docs/RELEASING.md).
 
 ### In development — physical device feature branch
 
+- Native-resolution USB capture option and 16 Mbps H.264 for Native/1920px;
+  default remains 1280px / 30 FPS. Actual decoded dimensions are available in
+  stream information; sharper downscaling and performance remain unqualified.
+- Compact USB workspace: connection status in the header, side controls for wide
+  single-device viewing and horizontal controls for split/narrow views. Stream
+  information appears on hover; Stop is an icon separated from navigation.
+
 - USB/mixed-workspace functional qualification on Samsung SM-G996B / Android 15
   and isolated Android 16 emulators (US-064). Performance remains unqualified;
   CPU/FPS optimization and repeated/soak trials are deferred to US-069 by user decision.

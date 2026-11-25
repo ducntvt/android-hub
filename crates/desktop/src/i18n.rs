@@ -91,6 +91,12 @@ impl Language {
             }
             "Dừng xem màn hình" => "Stop viewing",
             "Cạnh dài" => "Long edge",
+            "Nguyên bản" => "Native",
+            "Thông tin stream" => "Stream information",
+            "Giới hạn yêu cầu" => "Requested limits",
+            "1920px / Nguyên bản: 16 Mbps. Nguyên bản giữ độ phân giải chụp của điện thoại, có thể tốn tài nguyên hơn." => {
+                "1920px / Native: 16 Mbps. Native retains the phone capture resolution and may use more resources."
+            }
             "Giới hạn stream yêu cầu; không đổi độ phân giải điện thoại hay cam kết FPS thực." => {
                 "Requested stream limits; does not change phone resolution or guarantee actual FPS."
             }

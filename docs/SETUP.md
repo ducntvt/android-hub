@@ -233,7 +233,7 @@ Emulator or an Android system image.
 Network and unidentified transports are labeled separately; known external
 emulators are not imported as phones. Discovery does not start a stream or change
 phone settings. To view an authorized USB phone, choose 30/60 FPS and a maximum
-long edge (720/1280/1920px), then **View display**. Stop before changing stream
+long edge (720/1280/1920px or **Native**), then **View display**. Stop before changing stream
 caps. Fit/zoom and rotation preserve the image aspect ratio. The caps do not
 guarantee delivered FPS or change the phone's system resolution.
 
@@ -293,3 +293,27 @@ core for Hub plus its decoder, versus 27% for native scrcpy; this is not a compl
 performance qualification. Actual displayed FPS and optical latency remain
 unverified. Repeated performance trials and the 10-minute soak are tracked in
 [US-069](stories/epics/E02-physical-devices/US-069-physical-rendering-performance.md).
+
+### USB display clarity
+
+**Native** requests the phone capture resolution, without changing Android display
+settings. The encoder may fall back to a smaller resolution if necessary; Hub shows
+the actual decoded width × height. 1920px and Native request 16 Mbps H.264; smaller
+sizes retain 8 Mbps. Higher resolution can increase CPU/GPU and USB usage. FPS is
+independent of spatial clarity. The default remains 1280px / 30 FPS.
+
+**Fit** keeps the whole phone visible in the available workspace. Use the normal
+zoom controls for larger text when needed. Native capture improves the source
+resolution, but a tall phone image still needs downscaling on a 1080p monitor.
+The experimental 1:1 mode was removed after user feedback: requiring scrolling
+made normal phone use impractical. Image-filter improvements remain unverified.
+
+### USB viewing controls
+
+In a wide single-device workspace, controls sit vertically beside the phone;
+connection status is in the header (hover the status dot/details for the label).
+Back, Home, Recents, clipboard and APK controls retain their existing behavior.
+Hover the information icon for actual decoded resolution, codec and requested
+FPS/bitrate; these limits are not measured FPS or throughput. The separated Stop
+icon ends viewing, without powering off the phone. Split view or a narrow/short
+workspace puts the controls below the image. Controls never cover phone content.

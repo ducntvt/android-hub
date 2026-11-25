@@ -167,7 +167,7 @@ Có trong source nhánh `feature/physical-devices`, chưa phát hành. Chỉ c�
 
 Transport mạng/chưa xác định có nhãn riêng; emulator ngoài Hub không được nhập như
 điện thoại. Nhận diện không tự mở stream hay đổi settings. Chọn 30/60 FPS và cạnh
-dài tối đa 720/1280/1920px rồi bấm **Xem màn hình**. Dừng xem trước khi đổi giới hạn.
+dài tối đa 720/1280/1920px hoặc **Nguyên bản** rồi bấm **Xem màn hình**. Dừng xem trước khi đổi giới hạn.
 Vừa khung/zoom và xoay giữ đúng tỉ lệ. Đây là giới hạn yêu cầu, không cam kết FPS
 thực hoặc thay độ phân giải hệ thống điện thoại.
 
@@ -225,3 +225,27 @@ USB trực tiếp với Mac M2. CPU chẩn đoán trung bình khoảng 35% một
 decoder, đối chứng scrcpy khoảng 27%; chưa phải nghiệm thu hiệu năng đầy đủ.
 FPS thực trên màn hình và độ trễ quang học chưa kiểm chứng. Các lượt đo lặp và
 soak 10 phút chuyển sang [US-069](stories/epics/E02-physical-devices/US-069-physical-rendering-performance.md).
+
+### Độ rõ của màn hình điện thoại USB
+
+**Nguyên bản** yêu cầu độ phân giải chụp của điện thoại, không đổi cài đặt màn hình
+Android. Encoder có thể giảm độ phân giải khi cần; Hub hiện kích thước ảnh giải mã
+thực tế. Mức 1920px và Nguyên bản yêu cầu H.264 16 Mbps; các mức thấp hơn giữ 8 Mbps.
+Độ phân giải cao có thể tốn CPU/GPU và băng thông USB hơn. FPS không quyết định độ
+nét không gian. Mặc định vẫn là 1280px / 30 FPS.
+
+**Vừa khung** giữ toàn bộ ảnh điện thoại trong vùng xem. Có thể dùng các nút zoom
+thông thường để tăng cỡ chữ. Nguyên bản tăng độ phân giải nguồn, nhưng ảnh điện
+thoại dọc vẫn phải thu nhỏ trên màn hình 1080p. Đã bỏ chế độ thử nghiệm 1:1 theo
+phản hồi người dùng vì phải cuộn ảnh gây bất tiện. Cải thiện bộ lọc thu nhỏ vẫn
+chưa được kiểm chứng.
+
+### Thanh điều khiển điện thoại USB
+
+Khi xem một máy trong cửa sổ rộng, thanh điều khiển nằm dọc cạnh điện thoại;
+trạng thái kết nối nằm trên header (trỏ vào phần trạng thái để xem chú thích).
+Các nút Back, Home, Recent, clipboard và cài APK giữ hành vi cũ. Trỏ vào ⓘ để xem
+độ phân giải giải mã thực, codec và giới hạn FPS/bitrate yêu cầu; đây không phải
+FPS hay băng thông đo được. Nút Dừng được ngăn riêng, chỉ dừng xem, không tắt điện
+thoại. Chế độ Hai máy hoặc vùng xem hẹp/thấp đặt thanh nút dưới ảnh. Các nút không
+che nội dung điện thoại.

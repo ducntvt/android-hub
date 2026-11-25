@@ -28,7 +28,15 @@ impl Default for Options {
 }
 impl Options {
     pub const FPS: [u32; 2] = [30, 60];
-    pub const SIZES: [u32; 3] = [720, 1280, 1920];
+    /// Zero asks scrcpy to retain the device capture resolution.
+    pub const SIZES: [u32; 4] = [720, 1280, 1920, 0];
+    pub fn video_bit_rate(self) -> u32 {
+        if self.max_size == 0 || self.max_size >= 1920 {
+            16_000_000
+        } else {
+            8_000_000
+        }
+    }
     pub fn validate(self) -> Result<(), String> {
         if !Self::FPS.contains(&self.fps) || !Self::SIZES.contains(&self.max_size) {
             return Err("Unsupported physical stream settings".into());

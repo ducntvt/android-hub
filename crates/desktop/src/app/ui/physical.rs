@@ -132,6 +132,35 @@ pub(super) fn workspace(hub: &Hub) -> Element<'_, Message> {
     .into()
 }
 
+pub(super) fn subtitle<'a>(hub: &'a Hub, phone: &'a Phone) -> Element<'a, Message> {
+    let details = phone
+        .metadata
+        .as_ref()
+        .and_then(|m| m.as_ref().ok())
+        .map(|m| format!("Android {} · {}", m.android, hub.language.tr(kind(phone))))
+        .unwrap_or_else(|| hub.language.tr(kind(phone)).to_owned());
+    let ready = phone.device.state == ConnectionState::Ready;
+    row![
+        text("●")
+            .size(8)
+            .style(move |theme: &Theme| iced::widget::text::Style {
+                color: Some(if ready {
+                    theme.palette().success
+                } else {
+                    theme.extended_palette().secondary.base.text
+                }),
+            }),
+        hint(
+            text(details).size(CAPTION).style(secondary_text),
+            hub.language.tr(status(phone)),
+            iced::widget::tooltip::Position::Bottom
+        ),
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center)
+    .into()
+}
+
 fn phone_workspace(hub: &Hub, size: iced::Size) -> Element<'_, Message> {
     use crate::app::{physical_screen::PhysicalScreen, screen::Screen};
     use android_hub_infrastructure::physical::stream::Options;
@@ -156,19 +185,9 @@ fn phone_workspace(hub: &Hub, size: iced::Size) -> Element<'_, Message> {
                 .width((size.width - 40.).max(1.)),
             );
         }
-        let details = phone
-            .metadata
-            .as_ref()
-            .and_then(|m| m.as_ref().ok())
-            .map(|m| format!("Android {} · {}", m.android, lang.tr(kind(phone))))
-            .unwrap_or_else(|| lang.tr(kind(phone)).to_owned());
-        body = body
-            .push(text(details).size(CAPTION).style(secondary_text))
-            .push(muted(lang.tr(if hub.physical.focused {
-                "Đang điều khiển"
-            } else {
-                status(phone)
-            })));
+        if hub.split || hub.physical.preview.is_none() {
+            body = body.push(subtitle(hub, phone));
+        }
         let ready = phone.device.state == ConnectionState::Ready
             && phone.device.kind == TransportKind::Usb
             && phone
@@ -195,88 +214,160 @@ fn phone_workspace(hub: &Hub, size: iced::Size) -> Element<'_, Message> {
         if let Some(preview) = &hub.physical.preview {
             if let Some(handle) = &preview.image {
                 let (width, height) = preview.size;
-                let scale = ((size.width - 48.).max(1.) / width as f32)
-                    .min((size.height - 300.).max(1.) / height as f32)
+                let vertical = !hub.split && size.width >= 600. && size.height >= 400.;
+                let reserved_width = if vertical { 104. } else { 48. };
+                let reserved_height = if vertical {
+                    40.
+                } else if hub.split {
+                    172.
+                } else {
+                    96.
+                };
+                let scale = ((size.width - reserved_width).max(1.) / width as f32)
+                    .min((size.height - reserved_height).max(1.) / height as f32)
                     * hub.zoom;
-                content_width = (width as f32 * scale + 40.).max(size.width);
+                content_width = (width as f32 * scale + reserved_width).max(size.width);
                 let enabled = !hub.modal_open() && !hub.busy;
-                body = body.push(
-                    canvas(PhysicalScreen {
-                        screen: Screen {
-                            focused: hub.physical.focused && enabled,
-                            epoch: hub.physical.input_epoch,
-                            generation: enabled.then_some(preview.capture),
-                            id: "physical-preview",
-                            image: handle,
-                            width,
-                            height,
-                            rotation: 0,
-                        },
-                        stream_epoch: preview.epoch,
-                    })
-                    .width(width as f32 * scale)
-                    .height(height as f32 * scale),
-                );
-                let navigation_padding = crate::app::workspace::navigation_padding(size.width);
-                let mut navigation = row![].spacing(2);
+                let display: Element<'_, Message> = canvas(PhysicalScreen {
+                    screen: Screen {
+                        focused: hub.physical.focused && enabled,
+                        epoch: hub.physical.input_epoch,
+                        generation: enabled.then_some(preview.capture),
+                        id: "physical-preview",
+                        image: handle,
+                        width,
+                        height,
+                        rotation: 0,
+                    },
+                    stream_epoch: preview.epoch,
+                })
+                .width(width as f32 * scale)
+                .height(height as f32 * scale)
+                .into();
+                let navigation_padding = if vertical { 8. } else { 4. };
+                let tooltip_position = if vertical {
+                    tooltip::Position::Right
+                } else {
+                    tooltip::Position::Top
+                };
+                let mut navigation: Vec<Element<'_, Message>> = Vec::new();
                 for (symbol, label, key) in [
                     (Icon::Back, "Quay lại", "GoBack"),
                     (Icon::Home, "Màn hình chính", "GoHome"),
                     (Icon::Recent, "Ứng dụng gần đây", "AppSwitch"),
                 ] {
-                    navigation = navigation.push(hint(
+                    navigation.push(
+                        hint(
+                            button(
+                                container(icons::enabled_icon(symbol, enabled))
+                                    .center_x(20)
+                                    .center_y(20),
+                            )
+                            .padding([8., navigation_padding])
+                            .style(quiet)
+                            .on_press_maybe(enabled.then(|| {
+                                Message::PhysicalInput(
+                                    preview.epoch,
+                                    hub.physical.input_epoch,
+                                    preview.capture,
+                                    Input::Key(key.into()),
+                                )
+                            })),
+                            lang.tr(label),
+                            tooltip_position,
+                        )
+                        .into(),
+                    );
+                }
+                let clipboard_enabled = enabled && !hub.physical.clipboard_pending;
+                navigation.push(
+                    hint(
                         button(
-                            container(icons::enabled_icon(symbol, enabled))
+                            container(icons::enabled_icon(Icon::Clipboard, clipboard_enabled))
                                 .center_x(20)
                                 .center_y(20),
                         )
                         .padding([8., navigation_padding])
                         .style(quiet)
-                        .on_press_maybe(enabled.then(|| {
-                            Message::PhysicalInput(
-                                preview.epoch,
-                                hub.physical.input_epoch,
-                                preview.capture,
-                                Input::Key(key.into()),
-                            )
-                        })),
-                        lang.tr(label),
-                        tooltip::Position::Top,
-                    ));
-                }
-                let clipboard_enabled = enabled && !hub.physical.clipboard_pending;
-                navigation = navigation.push(hint(
-                    button(
-                        container(icons::enabled_icon(Icon::Clipboard, clipboard_enabled))
-                            .center_x(20)
-                            .center_y(20),
+                        .on_press_maybe(
+                            clipboard_enabled.then_some(Message::SendPhysicalClipboard),
+                        ),
+                        lang.tr("Gửi clipboard tới điện thoại"),
+                        tooltip_position,
                     )
-                    .padding([8., navigation_padding])
-                    .style(quiet)
-                    .on_press_maybe(clipboard_enabled.then_some(Message::SendPhysicalClipboard)),
-                    lang.tr("Gửi clipboard tới điện thoại"),
-                    tooltip::Position::Top,
-                ));
-                navigation = navigation.push(hint(
-                    button(
-                        container(icons::enabled_icon(Icon::InstallApk, enabled))
-                            .center_x(20)
-                            .center_y(20),
-                    )
-                    .padding([8., navigation_padding])
-                    .style(quiet)
-                    .on_press_maybe(
-                        enabled
-                            .then(|| Message::PickApk(DeviceId::Physical(phone.device.id.clone()))),
-                    ),
-                    lang.tr("Cài APK"),
-                    tooltip::Position::Top,
-                ));
-                body = body.push(
-                    container(navigation)
-                        .padding(4)
-                        .style(|theme| surface(theme, Surface::Panel, 16.)),
+                    .into(),
                 );
+                navigation.push(
+                    hint(
+                        button(
+                            container(icons::enabled_icon(Icon::InstallApk, enabled))
+                                .center_x(20)
+                                .center_y(20),
+                        )
+                        .padding([8., navigation_padding])
+                        .style(quiet)
+                        .on_press_maybe(
+                            enabled.then(|| {
+                                Message::PickApk(DeviceId::Physical(phone.device.id.clone()))
+                            }),
+                        ),
+                        lang.tr("Cài APK"),
+                        tooltip_position,
+                    )
+                    .into(),
+                );
+                let info = format!(
+                    "{}\n{width} × {height} · H.264\n{}: {} FPS · {} Mbps",
+                    lang.tr("Thông tin stream"),
+                    lang.tr("Giới hạn yêu cầu"),
+                    hub.physical.stream_options.fps,
+                    hub.physical.stream_options.video_bit_rate() / 1_000_000
+                );
+                navigation.push(
+                    hint(
+                        container(icon(Icon::Info)).padding([8., navigation_padding]),
+                        &info,
+                        tooltip_position,
+                    )
+                    .into(),
+                );
+                navigation.push(if vertical {
+                    horizontal_rule(1).into()
+                } else {
+                    container(iced::widget::vertical_rule(1)).height(24).into()
+                });
+                navigation.push(
+                    hint(
+                        button(container(icon(Icon::Stop)).center_x(20).center_y(20))
+                            .padding([8., navigation_padding])
+                            .style(quiet)
+                            .on_press(Message::StopPhysicalPreview),
+                        lang.tr("Dừng xem màn hình"),
+                        tooltip_position,
+                    )
+                    .into(),
+                );
+                let controls: Element<'_, Message> = if vertical {
+                    container(column(navigation).spacing(2))
+                        .padding(4)
+                        .width(44)
+                        .style(|theme| surface(theme, Surface::Panel, 16.))
+                        .into()
+                } else {
+                    container(row(navigation).spacing(2).align_y(Alignment::Center))
+                        .padding(4)
+                        .style(|theme| surface(theme, Surface::Panel, 16.))
+                        .into()
+                };
+                body = if vertical {
+                    body.push(
+                        row![display, controls]
+                            .spacing(12)
+                            .align_y(Alignment::Center),
+                    )
+                } else {
+                    body.push(display).push(controls)
+                };
             } else if preview.error.is_none() {
                 body = body.push(text(lang.tr("Đang mở màn hình điện thoại…")));
             }
@@ -287,13 +378,12 @@ fn phone_workspace(hub: &Hub, size: iced::Size) -> Element<'_, Message> {
                     )))
                     .push(text(error).size(CAPTION));
             }
-            if preview.hardware {
-                body = body.push(muted(lang.tr("VideoToolbox · H.264 · Phần cứng")));
+            if preview.image.is_none() {
+                body = body.push(tool(
+                    lang.tr("Dừng xem màn hình"),
+                    Message::StopPhysicalPreview,
+                ));
             }
-            body = body.push(tool(
-                lang.tr("Dừng xem màn hình"),
-                Message::StopPhysicalPreview,
-            ));
         } else {
             let mut fps = row![muted("FPS")].spacing(6).align_y(Alignment::Center);
             for value in Options::FPS {
@@ -308,16 +398,23 @@ fn phone_workspace(hub: &Hub, size: iced::Size) -> Element<'_, Message> {
                 );
             }
             let choices = Options::SIZES.map(|value| {
-                tool(format!("{value}px"), Message::PhysicalStreamSize(value))
-                    .padding([8, 6])
-                    .width(68)
-                    .style(if hub.physical.stream_options.max_size == value {
-                        primary
+                tool(
+                    if value == 0 {
+                        lang.tr("Nguyên bản").to_owned()
                     } else {
-                        pill
-                    })
+                        format!("{value}px")
+                    },
+                    Message::PhysicalStreamSize(value),
+                )
+                .padding([8, 6])
+                .width(82)
+                .style(if hub.physical.stream_options.max_size == value {
+                    primary
+                } else {
+                    pill
+                })
             });
-            let sizes: Element<'_, Message> = if size.width < 280. {
+            let sizes: Element<'_, Message> = if size.width < 400. {
                 choices
                     .into_iter()
                     .fold(column![].spacing(6), |items, choice| items.push(choice))
@@ -329,6 +426,7 @@ fn phone_workspace(hub: &Hub, size: iced::Size) -> Element<'_, Message> {
                     .into()
             };
             body = body.push(fps).push(muted(lang.tr("Cạnh dài"))).push(sizes)
+                .push(muted(lang.tr("1920px / Nguyên bản: 16 Mbps. Nguyên bản giữ độ phân giải chụp của điện thoại, có thể tốn tài nguyên hơn.")))
                 .push(muted(lang.tr("Giới hạn stream yêu cầu; không đổi độ phân giải điện thoại hay cam kết FPS thực.")))
                 .push(tool(lang.tr("Xem màn hình"), Message::StartPhysicalPreview).style(primary)
                     .on_press_maybe((ready && !hub.physical.stopping && !hub.quit_requested).then_some(Message::StartPhysicalPreview)));
@@ -337,17 +435,19 @@ fn phone_workspace(hub: &Hub, size: iced::Size) -> Element<'_, Message> {
             body = body.push(text(lang.tr("Mở khóa điện thoại, bật USB debugging trong Tùy chọn nhà phát triển và tự chấp nhận hộp thoại RSA trên điện thoại.")));
         }
     }
-    for label in [
-        "Bấm vào màn hình để điều khiển. Bàn phím hỗ trợ ASCII; chưa hỗ trợ IME/Unicode. Nội dung được bảo vệ có thể trống.",
-        "Nếu xem được nhưng không điều khiển được, kiểm tra quyền điều khiển USB theo hướng dẫn của hãng. Hub không vượt chính sách thiết bị.",
-    ] {
-        body = body.push(
-            text(lang.tr(label))
-                .size(CAPTION)
-                .style(secondary_text)
-                .width((size.width - 48.).max(1.))
-                .align_x(Alignment::Center),
-        );
+    if hub.physical.preview.is_none() {
+        for label in [
+            "Bấm vào màn hình để điều khiển. Bàn phím hỗ trợ ASCII; chưa hỗ trợ IME/Unicode. Nội dung được bảo vệ có thể trống.",
+            "Nếu xem được nhưng không điều khiển được, kiểm tra quyền điều khiển USB theo hướng dẫn của hãng. Hub không vượt chính sách thiết bị.",
+        ] {
+            body = body.push(
+                text(lang.tr(label))
+                    .size(CAPTION)
+                    .style(secondary_text)
+                    .width((size.width - 48.).max(1.))
+                    .align_x(Alignment::Center),
+            );
+        }
     }
     if let Some(err) = &hub.physical.error {
         body = body.push(text(lang.tr(error(err))));

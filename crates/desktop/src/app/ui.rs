@@ -316,20 +316,14 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             ),
             column![
                 text(title).size(20),
-                text(
-                    hub.selected_phone()
-                        .map(|phone| {
-                            phone
-                                .metadata
-                                .as_ref()
-                                .and_then(|m| m.as_ref().ok())
-                                .map(|m| format!("Android {} · USB", m.android))
-                                .unwrap_or_else(|| hub.language.tr("Thiết bị kết nối").into())
-                        })
-                        .unwrap_or_else(|| compact_device_version(hub, hub.selected_avd_id()))
-                )
-                .size(CAPTION)
-                .style(secondary_text)
+                if let Some(phone) = hub.selected_phone() {
+                    physical::subtitle(hub, phone)
+                } else {
+                    text(compact_device_version(hub, hub.selected_avd_id()))
+                        .size(CAPTION)
+                        .style(secondary_text)
+                        .into()
+                }
             ]
             .spacing(4)
             .width(Length::Fill),
