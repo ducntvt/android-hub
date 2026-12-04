@@ -5,6 +5,9 @@ see [Releasing](docs/RELEASING.md).
 
 ## Unreleased
 
+- Rename workspace modes to Single view / Split view (Đơn / Chia đôi in
+  Vietnamese), with tooltips explaining each layout.
+
 ## [0.2.0] - 2026-11-19
 
 ### Added
