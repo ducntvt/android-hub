@@ -603,8 +603,10 @@ impl Language {
             "Chưa xác minh được Android" => "Android status unavailable",
             "Thao tác máy thất bại" => "Device operation failed",
             "Đang mở engine…" => "Starting engine…",
-            "1 máy" => "1 device",
-            "2 máy" => "2 devices",
+            "Đơn" => "Single view",
+            "Chia đôi" => "Split view",
+            "Hiển thị một thiết bị" => "Show one device",
+            "Hiển thị hai thiết bị cạnh nhau" => "Show two devices side by side",
             "Lưu cấu hình trước khi khởi động máy." => {
                 "Save settings before starting the device."
             }
@@ -663,8 +665,6 @@ impl Language {
             "Thử lại" => "Retry",
             "Thiết bị của bạn" => "Your devices",
             "Android · Hai thiết bị" => "Android · Two devices",
-            "Một máy" => "Single view",
-            "Hai máy" => "Dual view",
             "Đóng cấu hình" => "Close settings",
             "Cấu hình" => "Settings",
             "Đang xác minh trạng thái thiết bị" => "Checking device status",

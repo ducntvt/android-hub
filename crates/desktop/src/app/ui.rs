@@ -316,12 +316,24 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             .spacing(4)
             .width(Length::Fill),
             row![
-                tool(lang.tr("1 máy"), Message::SplitView)
-                    .style(if !hub.split { primary } else { pill })
-                    .on_press(Message::SetSplit(false)),
-                tool(lang.tr("2 máy"), Message::SplitView)
-                    .style(if hub.split { primary } else { pill })
-                    .on_press(Message::SetSplit(true))
+                hint(
+                    tool(lang.tr("Đơn"), Message::SetSplit(false)).style(if !hub.split {
+                        primary
+                    } else {
+                        pill
+                    }),
+                    lang.tr("Hiển thị một thiết bị"),
+                    iced::widget::tooltip::Position::Bottom
+                ),
+                hint(
+                    tool(lang.tr("Chia đôi"), Message::SetSplit(true)).style(if hub.split {
+                        primary
+                    } else {
+                        pill
+                    }),
+                    lang.tr("Hiển thị hai thiết bị cạnh nhau"),
+                    iced::widget::tooltip::Position::Bottom
+                )
             ]
             .spacing(3),
             row![
