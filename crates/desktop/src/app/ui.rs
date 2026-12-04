@@ -19,6 +19,7 @@ use panels::{close_button, panel_header, path_field, section, side_panel};
 mod settings;
 mod style;
 mod uninstall;
+mod wireless;
 mod workspace;
 use icons::{Icon, icon};
 use style::*;

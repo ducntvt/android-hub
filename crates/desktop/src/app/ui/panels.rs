@@ -33,7 +33,9 @@ pub(super) fn side_panel<'a>(
         column![
             header.into(),
             horizontal_rule(1),
-            scroll::vertical(body).height(Length::Fill)
+            scroll::vertical(body)
+                .id(iced::widget::scrollable::Id::new("hub-inspector"))
+                .height(Length::Fill)
         ]
         .spacing(14),
     )

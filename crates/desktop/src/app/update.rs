@@ -25,6 +25,31 @@ impl Hub {
             return Task::none();
         }
         match message {
+            Message::Wireless(event) => {
+                let completion = matches!(
+                    event,
+                    wireless::Event::Finished(..)
+                        | wireless::Event::Cancel
+                        | wireless::Event::Close
+                );
+                if !completion && (self.quit_requested || self.busy || self.modal_open()) {
+                    return Task::none();
+                }
+                if matches!(event, wireless::Event::Open) {
+                    let _ = self.update(Message::OpenPreferences);
+                    if !self.preferences_open {
+                        return Task::none();
+                    }
+                    return Task::batch([
+                        self.physical.wireless.handle(event),
+                        iced::widget::scrollable::snap_to(
+                            iced::widget::scrollable::Id::new("hub-inspector"),
+                            iced::widget::scrollable::RelativeOffset::START,
+                        ),
+                    ]);
+                }
+                return self.physical.wireless.handle(event);
+            }
             Message::SendPhysicalClipboard => return self.read_physical_clipboard(),
             Message::PhysicalClipboardRead(binding, text) => {
                 return self.physical_clipboard_read(binding, text);
@@ -68,6 +93,7 @@ impl Hub {
                 return self.begin_shutdown_if_ready();
             }
             Message::PhysicalHostPowerChanged => {
+                self.physical.wireless.close();
                 let had_preview = self.physical.preview.is_some();
                 self.release_inputs();
                 let task = self.stop_physical_sessions();
@@ -196,6 +222,7 @@ impl Hub {
                 if self.quitting || self.uninstall.as_ref().is_some_and(|u| u.confirmed) {
                     return Task::none();
                 }
+                self.physical.wireless.close();
                 self.quit_requested = true;
                 let physical_stop = self.stop_physical_sessions();
                 self.connectivity = None;
@@ -409,7 +436,10 @@ impl Hub {
                 self.removed_open = false;
                 self.clear_backup_selection();
             }
-            Message::ClosePreferences => self.preferences_open = false,
+            Message::ClosePreferences => {
+                self.preferences_open = false;
+                self.physical.wireless.close();
+            }
             Message::AskRestore | Message::AskDelete(_) if self.has_unsaved_settings() => {
                 self.notify(
                     Kind::Error,
@@ -456,6 +486,7 @@ impl Hub {
             }
             Message::OpenHistory => {
                 self.preferences_open = false;
+                self.physical.wireless.close();
                 self.history_open = true;
                 self.history_unread = false;
                 self.release_inputs();
@@ -477,6 +508,7 @@ impl Hub {
             }
             Message::OpenRemoved if !self.busy && !self.stale && !self.removed_loading => {
                 self.preferences_open = false;
+                self.physical.wireless.close();
                 self.history_open = false;
                 self.clear_backup_selection();
                 self.pending_apk = None;
@@ -853,6 +885,7 @@ impl Hub {
             Message::ToggleArchiveDetails => self.archive_details = !self.archive_details,
             Message::MeasureStorage if !self.busy && !self.stale && !self.storage_loading => {
                 self.preferences_open = false;
+                self.physical.wireless.close();
                 self.history_open = false;
                 self.sdk_open = false;
                 self.storage_open = true;
@@ -901,6 +934,7 @@ impl Hub {
                     || self.selected_allows(DeviceOperation::ConfigureAvd) =>
             {
                 self.preferences_open = false;
+                self.physical.wireless.close();
                 self.history_open = false;
                 self.sdk_open = false;
                 self.storage_open = false;

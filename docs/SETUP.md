@@ -218,6 +218,36 @@ leaves `uninstall-pending.json`, normal mutations remain blocked for inspection;
 do not delete unrelated paths or restart the helper blindly. Deleting the app in
 Finder does not trigger this workflow and leaves its data behind.
 
+## Wireless debugging (feature branch, US-065 in progress)
+
+This feature is awaiting physical-device qualification; it is not part of the
+published release. Use Android 11+ and keep the Mac and phone on the same Wi-Fi
+network. An existing compatible ADB installation is still required.
+
+1. On the phone, enable **Developer options → Wireless debugging** yourself.
+2. In Hub, choose **Connect via Wi-Fi…**. On the phone, choose **Pair device with
+   pairing code**. Enter that screen's **IP:port** and six-digit code directly in
+   Hub, then choose **Pair**. Pairing grants this Mac ADB access to the phone.
+3. Return to the phone's main Wireless debugging screen. Enter its **IP:port** in
+   Hub's separate **Connect** section. The connection port is different from the
+   temporary pairing port. Pairing alone does not prove a usable connection.
+4. Alternatively, choose **Find Wi-Fi services** and select the corresponding
+   pairing or connection endpoint. If discovery fails, enter the address manually.
+5. Choose the **Wi-Fi** connection row before starting its display. USB and Wi-Fi
+   remain separate rows even for the same phone; reconnecting does not transfer
+   pending input or APK confirmation between them.
+
+Hub accepts numeric private/link-local IP addresses with an explicit port (IPv6
+uses `[address]:port`). It does not enable legacy `adb tcpip 5555`, change phone
+Wi-Fi settings, or store/log the pairing code. Cancel/timeout after submission can
+leave an unknown result because the shared ADB server may finish the operation;
+check the phone and connection list before retrying.
+
+Stopping a display closes Hub's own stream and control session. It does not remove
+pairing trust or disconnect other tools using the shared ADB connection. Revoke
+the paired Mac on the phone when you want to remove that access. USB/Wi-Fi latency
+comparison and native reconnect qualification remain pending for US-065.
+
 ## USB phones (feature branch, US-058–063)
 
 Available in source on `feature/physical-devices`; not yet released.

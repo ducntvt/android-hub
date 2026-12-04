@@ -36,8 +36,8 @@ impl Language {
             "APK không đọc được hoặc đã thay đổi; chọn lại file" => {
                 "The APK cannot be read or has changed; select it again"
             }
-            "Phiên USB đã thay đổi; chọn lại thiết bị để cài APK" => {
-                "The USB session changed; select the device again to install the APK"
+            "Phiên điện thoại đã thay đổi; chọn lại thiết bị để cài APK" => {
+                "The phone session changed; select the device again to install the APK"
             }
             "Chưa xác định kết quả cài APK; kiểm tra trên điện thoại trước khi thử lại" => {
                 "The installation outcome is unknown; check the phone before trying again"
@@ -92,6 +92,64 @@ impl Language {
             "Dừng xem màn hình" => "Stop viewing",
             "Cạnh dài" => "Long edge",
             "Nguyên bản" => "Native",
+            "Kết nối Wi-Fi…" => "Connect via Wi-Fi…",
+            "Wireless debugging" => "Wireless debugging",
+            "Android 11+: bật Gỡ lỗi không dây và dùng cùng mạng Wi-Fi với Mac. Hub không tự bật cài đặt điện thoại." => {
+                "Android 11+: enable Wireless debugging and use the same Wi-Fi network as your Mac. Hub does not change phone settings."
+            }
+            "Tìm dịch vụ Wi-Fi" => "Find Wi-Fi services",
+            "Ghép đôi" => "Pair",
+            "Kết nối" => "Connect",
+            "Không tìm thấy mDNS? Nhập IP:cổng trên điện thoại. Cổng ghép đôi và cổng kết nối là hai cổng khác nhau." => {
+                "No mDNS results? Enter the IP:port shown on your phone. Pairing and connection ports are different."
+            }
+            "1. Ghép đôi bằng mã" => "1. Pair using a code",
+            "Chọn Ghép đôi thiết bị bằng mã trên điện thoại." => {
+                "Select Pair device with pairing code on your phone."
+            }
+            "Mã 6 chữ số" => "6-digit code",
+            "Mã chỉ dùng lần này; ghép đôi cấp quyền ADB cho máy Mac. Có thể thu hồi quyền trên điện thoại." => {
+                "The code is used once; pairing authorizes this Mac for ADB access. Revoke access on your phone."
+            }
+            "2. Kết nối thiết bị đã ghép đôi" => "2. Connect a paired device",
+            "Dùng IP:cổng ở màn hình Gỡ lỗi không dây chính, không dùng cổng trong hộp mã ghép đôi." => {
+                "Use the IP:port on the main Wireless debugging screen, not the port in the pairing-code dialog."
+            }
+            "Đang chờ ADB…" => "Waiting for ADB…",
+            "Đã tìm dịch vụ. Chọn đúng địa chỉ trên điện thoại." => {
+                "Service search finished. Select the address shown on your phone."
+            }
+            "Đã ghép đôi. Tiếp tục với cổng kết nối; nếu ADB đã tự kết nối, chọn thiết bị trong danh sách." => {
+                "Paired. Continue with the connection port; if ADB connected automatically, select the device in the list."
+            }
+            "ADB đã nhận kết nối. Chọn dòng Wi-Fi trong danh sách rồi bấm Xem màn hình." => {
+                "ADB accepted the connection. Select the Wi-Fi row, then View display."
+            }
+            "Nhập địa chỉ IP nội bộ và cổng hợp lệ, ví dụ 192.168.1.2:40001." => {
+                "Enter a valid LAN IP address and port, for example 192.168.1.2:40001."
+            }
+            "Mã ghép đôi phải có đúng 6 chữ số." => {
+                "The pairing code must contain exactly 6 digits."
+            }
+            "Không truy cập được ADB hoặc mDNS. Kiểm tra ADB; có thể nhập địa chỉ thủ công." => {
+                "ADB or mDNS is unavailable. Check ADB; you can enter an address manually."
+            }
+            "ADB từ chối. Kiểm tra mã mới, đúng cổng, cùng mạng và Wireless debugging." => {
+                "ADB rejected the request. Check the current code, correct port, network and Wireless debugging."
+            }
+            "Phản hồi ADB không hợp lệ. Kiểm tra Platform-Tools hoặc nhập địa chỉ thủ công." => {
+                "Invalid ADB response. Check Platform-Tools or enter an address manually."
+            }
+            "Chưa xác định kết quả. ADB có thể đã xử lý yêu cầu; kiểm tra điện thoại và danh sách thiết bị trước khi thử lại." => {
+                "Outcome unknown. ADB may have processed the request; check the phone and device list before retrying."
+            }
+            "Đã hủy thao tác đang chờ." => "Pending operation canceled.",
+            "Dừng xem chỉ đóng phiên của Hub. ADB dùng chung và quyền ghép đôi vẫn còn; Hub không ngắt kết nối của công cụ khác." => {
+                "Stop viewing closes only the Hub session. Shared ADB and pairing trust remain; Hub does not disconnect other tools."
+            }
+            "Điện thoại qua Wi-Fi" => "Phone over Wi-Fi",
+            "Đã kết nối Wi-Fi" => "Connected via Wi-Fi",
+            "Cần ghép đôi lại qua Wi-Fi" => "Wi-Fi pairing required",
             "Thông tin stream" => "Stream information",
             "Giới hạn yêu cầu" => "Requested limits",
             "1920px / Nguyên bản: 16 Mbps. Nguyên bản giữ độ phân giải chụp của điện thoại, có thể tốn tài nguyên hơn." => {
@@ -121,8 +179,8 @@ impl Language {
             "ADB server khác phiên bản. Đóng công cụ đang dùng ADB và đồng bộ Platform-Tools; Hub không tự khởi động lại server." => {
                 "ADB server version mismatch. Close tools using ADB and align Platform-Tools versions; Hub does not restart the server."
             }
-            "ADB quá thời gian phản hồi. Kiểm tra cáp USB và thử lại." => {
-                "ADB timed out. Check the USB cable and try again."
+            "ADB quá thời gian phản hồi. Kiểm tra kết nối và thử lại." => {
+                "ADB timed out. Check the connection and try again."
             }
             "Mất kết nối hoặc phản hồi ADB không hợp lệ. Kiểm tra ADB và thử lại." => {
                 "ADB disconnected or returned an invalid response. Check ADB and try again."
@@ -136,10 +194,10 @@ impl Language {
             "MÁY ẢO" => "EMULATORS",
             "Thiết lập ADB" => "Set up ADB",
             "Bỏ điện thoại khỏi workspace" => "Remove phone from workspace",
-            "Cắm điện thoại bằng cáp USB để bắt đầu." => {
-                "Connect a phone with a USB cable to begin."
+            "Cắm điện thoại qua USB hoặc chọn Kết nối Wi-Fi để bắt đầu." => {
+                "Connect a phone via USB or choose Connect via Wi-Fi to begin."
             }
-            "Kiểm tra lại USB" => "Refresh USB devices",
+            "Kiểm tra lại ADB" => "Refresh ADB devices",
             "Mở khóa điện thoại, bật USB debugging trong Tùy chọn nhà phát triển và tự chấp nhận hộp thoại RSA trên điện thoại." => {
                 "Unlock your phone, enable USB debugging in Developer options, and accept the RSA prompt on the phone yourself."
             }

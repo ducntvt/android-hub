@@ -7,6 +7,11 @@ see [Releasing](docs/RELEASING.md).
 
 ### In development — physical device feature branch
 
+- Android 11+ Wireless debugging pairing and connection form (US-065, awaiting
+  device qualification): separate pairing/connect ports, masked one-time code,
+  mDNS discovery with manual LAN address fallback, and explicit USB/Wi-Fi rows.
+  Hub never enables legacy TCP debugging or disconnects shared ADB transports.
+
 - Native-resolution USB capture option and 16 Mbps H.264 for Native/1920px;
   default remains 1280px / 30 FPS. Actual decoded dimensions are available in
   stream information; sharper downscaling and performance remain unqualified.

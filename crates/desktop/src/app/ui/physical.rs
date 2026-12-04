@@ -6,14 +6,16 @@ use android_hub_infrastructure::physical::{ConnectionState, DiscoveryError, Tran
 use iced::widget::column;
 fn status(phone: &Phone) -> &'static str {
     match phone.device.state {
-        ConnectionState::Ready if phone.device.kind == TransportKind::Usb => {
-            match &phone.metadata {
-                None => "Đang đọc thông tin…",
-                Some(Err(_)) => "Chưa đọc được thông tin",
-                Some(Ok(_)) => "Đã kết nối USB",
-            }
-        }
+        ConnectionState::Ready if phone.device.supports_physical() => match &phone.metadata {
+            None => "Đang đọc thông tin…",
+            Some(Err(_)) => "Chưa đọc được thông tin",
+            Some(Ok(_)) if phone.device.kind == TransportKind::Network => "Đã kết nối Wi-Fi",
+            Some(Ok(_)) => "Đã kết nối USB",
+        },
         ConnectionState::Ready => "Đã kết nối · chưa hỗ trợ transport này",
+        ConnectionState::Unauthorized if phone.device.kind == TransportKind::Network => {
+            "Cần ghép đôi lại qua Wi-Fi"
+        }
         ConnectionState::Unauthorized => "Chờ cấp quyền USB debugging",
         ConnectionState::Offline => "Ngoại tuyến",
         ConnectionState::Disconnected => "Đã ngắt kết nối",
@@ -23,7 +25,7 @@ fn status(phone: &Phone) -> &'static str {
 fn kind(phone: &Phone) -> &'static str {
     match phone.device.kind {
         TransportKind::Usb => "USB",
-        TransportKind::Network => "Mạng · không phải USB",
+        TransportKind::Network => "Wi-Fi",
         TransportKind::Unknown => "Chưa xác định loại kết nối",
         TransportKind::Emulator => "Máy ảo bên ngoài Hub",
     }
@@ -36,7 +38,7 @@ fn error(error: &DiscoveryError) -> &'static str {
         DiscoveryError::Version => {
             "ADB server khác phiên bản. Đóng công cụ đang dùng ADB và đồng bộ Platform-Tools; Hub không tự khởi động lại server."
         }
-        DiscoveryError::Timeout => "ADB quá thời gian phản hồi. Kiểm tra cáp USB và thử lại.",
+        DiscoveryError::Timeout => "ADB quá thời gian phản hồi. Kiểm tra kết nối và thử lại.",
         _ => "Mất kết nối hoặc phản hồi ADB không hợp lệ. Kiểm tra ADB và thử lại.",
     }
 }
@@ -78,7 +80,13 @@ pub(super) fn sidebar(hub: &Hub) -> Element<'_, Message> {
                                 .size(BODY)
                                 .wrapping(text::Wrapping::WordOrGlyph),
                             muted(lang.tr(status(phone))),
-                            muted(lang.tr(kind(phone)))
+                            text(if phone.device.kind == TransportKind::Network {
+                                format!("Wi-Fi · {}", phone.device.id.adb_serial())
+                            } else {
+                                lang.tr(kind(phone)).into()
+                            })
+                            .size(CAPTION)
+                            .style(secondary_text)
                         ]
                         .spacing(5)
                     ]
@@ -101,10 +109,16 @@ pub(super) fn sidebar(hub: &Hub) -> Element<'_, Message> {
         );
     }
     if hub.physical.phones.is_empty() && hub.physical.error.is_none() {
-        rows = rows.push(muted(lang.tr("Cắm điện thoại bằng cáp USB để bắt đầu.")));
+        rows = rows.push(muted(
+            lang.tr("Cắm điện thoại qua USB hoặc chọn Kết nối Wi-Fi để bắt đầu."),
+        ));
     }
-    rows.push(tool(lang.tr("Kiểm tra lại USB"), Message::RetryPhysical))
-        .into()
+    rows.push(tool(
+        lang.tr("Kết nối Wi-Fi…"),
+        Message::Wireless(crate::app::wireless::Event::Open),
+    ))
+    .push(tool(lang.tr("Kiểm tra lại ADB"), Message::RetryPhysical))
+    .into()
 }
 pub(super) fn workspace(hub: &Hub) -> Element<'_, Message> {
     iced::widget::responsive(move |size| {
@@ -189,7 +203,7 @@ fn phone_workspace(hub: &Hub, size: iced::Size) -> Element<'_, Message> {
             body = body.push(subtitle(hub, phone));
         }
         let ready = phone.device.state == ConnectionState::Ready
-            && phone.device.kind == TransportKind::Usb
+            && phone.device.supports_physical()
             && phone
                 .metadata
                 .as_ref()
@@ -431,7 +445,9 @@ fn phone_workspace(hub: &Hub, size: iced::Size) -> Element<'_, Message> {
                 .push(tool(lang.tr("Xem màn hình"), Message::StartPhysicalPreview).style(primary)
                     .on_press_maybe((ready && !hub.physical.stopping && !hub.quit_requested).then_some(Message::StartPhysicalPreview)));
         }
-        if phone.device.state == ConnectionState::Unauthorized {
+        if phone.device.state == ConnectionState::Unauthorized
+            && phone.device.kind != TransportKind::Network
+        {
             body = body.push(text(lang.tr("Mở khóa điện thoại, bật USB debugging trong Tùy chọn nhà phát triển và tự chấp nhận hộp thoại RSA trên điện thoại.")));
         }
     }
@@ -470,7 +486,7 @@ pub(super) fn setup(hub: &Hub) -> Element<'_, Message> {
         text(lang.tr("Nếu ADB server chưa chạy, mở Terminal và chạy lệnh dưới đây. Hub dùng server tại localhost:5037, không tự dừng server dùng chung.")).size(CAPTION),
         text(format!("'{}' start-server",hub.physical.adb_path.replace('\'',"'\\''"))).size(12).wrapping(text::Wrapping::WordOrGlyph),
         text(lang.tr("Mở khóa điện thoại, bật USB debugging trong Tùy chọn nhà phát triển và tự chấp nhận hộp thoại RSA trên điện thoại.")).size(CAPTION),
-        tool(lang.tr("Kiểm tra lại USB"),Message::RetryPhysical),
+        tool(lang.tr("Kiểm tra lại ADB"),Message::RetryPhysical),
     ].spacing(10);
     if let Some(result) = &hub.physical.setup_result {
         body = body.push(

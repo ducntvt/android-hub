@@ -5,6 +5,7 @@ mod setup;
 #[cfg(target_os = "macos")]
 pub mod stream;
 mod wire;
+pub mod wireless;
 use android_hub_domain::PhysicalId;
 use std::{collections::BTreeSet, num::NonZeroU64, time::Duration};
 
@@ -30,6 +31,14 @@ pub struct AdbDevice {
     pub kind: TransportKind,
     pub state: ConnectionState,
     pub model: Option<String>,
+}
+impl AdbDevice {
+    pub fn supports_physical(&self) -> bool {
+        self.kind == TransportKind::Usb
+            || (self.kind == TransportKind::Network
+                && (wireless::Endpoint::parse(self.id.adb_serial()).is_ok()
+                    || self.id.adb_serial().ends_with("._adb-tls-connect._tcp")))
+    }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PhoneMetadata {

@@ -15,6 +15,7 @@ pub(super) struct Phone {
 }
 #[derive(Default)]
 pub(super) struct Discovery {
+    pub wireless: super::wireless::State,
     pub clipboard_pending: bool,
     pub focused: bool,
     pub input_epoch: u64,
@@ -87,14 +88,13 @@ impl Discovery {
             if let Some(token) = old.and_then(|p| p.session.as_ref()) {
                 self.sessions.disconnect(token);
             }
-            let session =
-                if device.kind == TransportKind::Usb && device.state == ConnectionState::Ready {
-                    self.sessions
-                        .connect(device.id.clone(), device.transport)
-                        .ok()
-                } else {
-                    None
-                };
+            let session = if device.supports_physical() && device.state == ConnectionState::Ready {
+                self.sessions
+                    .connect(device.id.clone(), device.transport)
+                    .ok()
+            } else {
+                None
+            };
             if let Some(token) = &session {
                 reads.push(token.clone());
             }
@@ -166,8 +166,7 @@ impl Hub {
         if self.selected.is_none()
             && self.state.as_ref().is_none_or(|s| s.profiles.is_empty())
             && let Some(phone) = self.physical.phones.values().find(|p| {
-                p.device.kind == TransportKind::Usb
-                    && p.device.state != ConnectionState::Disconnected
+                p.device.supports_physical() && p.device.state != ConnectionState::Disconnected
             })
         {
             self.select_device_metadata(DeviceId::Physical(phone.device.id.clone()));
@@ -272,7 +271,7 @@ impl Hub {
             return Task::none();
         };
         if phone.device.state != ConnectionState::Ready
-            || phone.device.kind != TransportKind::Usb
+            || !phone.device.supports_physical()
             || !phone
                 .metadata
                 .as_ref()
@@ -309,6 +308,7 @@ impl Hub {
         Task::none()
     }
     pub(super) fn stop_physical_sessions(&mut self) -> Task<Message> {
+        self.physical.wireless.close();
         self.physical.invalidate();
         let completions = self.physical.completions.clone();
         if completions.is_empty() {
@@ -425,6 +425,41 @@ impl Hub {
 mod tests {
     use super::*;
     use android_hub_infrastructure::physical::parse_devices;
+    #[test]
+    fn usb_and_wifi_keep_independent_sessions_and_ip_change_never_rebinds() {
+        let mut discovery = Discovery::default();
+        let old = discovery.apply(Ok(parse_devices("phone device usb:1 model:Same transport_id:7\n192.168.1.2:40000 device model:Same transport_id:8\n").unwrap()));
+        assert_eq!(old.len(), 2);
+        let usb = old
+            .iter()
+            .find(|s| s.transport().get() == 7)
+            .unwrap()
+            .clone();
+        let wifi = old
+            .iter()
+            .find(|s| s.transport().get() == 8)
+            .unwrap()
+            .clone();
+        assert_ne!(usb.device(), wifi.device());
+        let fresh = discovery.apply(Ok(parse_devices("phone device usb:1 model:Same transport_id:7\n192.168.1.3:40001 device model:Same transport_id:9\n").unwrap()));
+        assert_eq!(fresh.len(), 1);
+        assert!(discovery.sessions.is_current(&usb));
+        assert!(!discovery.sessions.is_current(&wifi));
+        discovery.metadata(
+            &wifi,
+            Ok(PhoneMetadata {
+                model: "stale".into(),
+                android: "15".into(),
+                emulator: false,
+            }),
+        );
+        assert!(discovery.phones[wifi.device()].metadata.is_none());
+        assert!(discovery.phones[fresh[0].device()].metadata.is_none());
+        assert_eq!(
+            discovery.phones[wifi.device()].device.state,
+            ConnectionState::Disconnected
+        );
+    }
     fn rows() -> Vec<AdbDevice> {
         parse_devices("phone device usb:1 model:Phone transport_id:7").unwrap()
     }

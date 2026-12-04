@@ -20,6 +20,7 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
         );
     }
     let content = column![
+        super::wireless::view(hub),
         super::physical::setup(hub),
         section(lang.tr("Ngôn ngữ"), row![
             tool("Tiếng Việt", Message::SetLanguage(Language::Vi))

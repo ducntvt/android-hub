@@ -1,5 +1,5 @@
 //! Bounded subset of ADB's smart socket protocol. Never sends host:kill.
-use super::{ConnectionState, DiscoveryError, PhoneMetadata, TransportKind, parse_devices};
+use super::{ConnectionState, DiscoveryError, PhoneMetadata, parse_devices};
 use android_hub_domain::PhysicalSession;
 use std::{num::NonZeroU64, time::Duration};
 use tokio::{
@@ -223,11 +223,11 @@ pub(super) async fn validate(token: &PhysicalSession) -> Result<(), String> {
         .any(|d| {
             d.id == *token.device()
                 && d.transport == token.transport()
-                && d.kind == TransportKind::Usb
+                && d.supports_physical()
                 && d.state == ConnectionState::Ready
         })
     {
-        return Err("USB session is no longer authorized/current".into());
+        return Err("Physical session is no longer authorized/current".into());
     }
     Ok(())
 }

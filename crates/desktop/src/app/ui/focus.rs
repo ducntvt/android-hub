@@ -461,6 +461,10 @@ pub(super) fn text_input<'a>(placeholder: &str, value: &str) -> TextInput<'a> {
     )
 }
 impl<'a> TextInput<'a> {
+    pub fn secure(mut self, secure: bool) -> Self {
+        self.0 = self.0.secure(secure);
+        self
+    }
     pub fn id(mut self, id: impl Into<iced::widget::text_input::Id>) -> Self {
         self.0 = self.0.id(id);
         self

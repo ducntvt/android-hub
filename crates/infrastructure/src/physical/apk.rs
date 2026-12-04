@@ -1,4 +1,4 @@
-//! Single APK streaming to one validated USB transport; never retry or uninstall.
+//! Single APK streaming to one validated physical transport; never retry or uninstall.
 use super::wire;
 use android_hub_domain::PhysicalSession;
 use std::{path::Path, time::Duration};
@@ -23,7 +23,7 @@ impl InstallError {
     pub fn message(self) -> &'static str {
         match self {
             Self::File => "APK không đọc được hoặc đã thay đổi; chọn lại file",
-            Self::SessionChanged => "Phiên USB đã thay đổi; chọn lại thiết bị để cài APK",
+            Self::SessionChanged => "Phiên điện thoại đã thay đổi; chọn lại thiết bị để cài APK",
             Self::UnknownOutcome => {
                 "Chưa xác định kết quả cài APK; kiểm tra trên điện thoại trước khi thử lại"
             }

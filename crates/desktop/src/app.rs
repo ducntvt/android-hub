@@ -25,6 +25,7 @@ mod tests;
 mod ui;
 mod uninstall;
 mod update;
+mod wireless;
 mod workspace;
 
 use crate::{appearance, data_root, i18n::Language};

@@ -9,6 +9,7 @@ use std::path::PathBuf;
 
 #[derive(Clone, Debug)]
 pub(super) enum Message {
+    Wireless(super::wireless::Event),
     SendPhysicalClipboard,
     PhysicalClipboardRead(
         super::physical_clipboard::Binding,

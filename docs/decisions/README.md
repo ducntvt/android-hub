@@ -146,3 +146,5 @@ Skip an ADR for: bug fixes, refactors that preserve behavior, dependency bumps w
 - [0059 — Confirmed app uninstall](0059-confirmed-app-uninstall.md) — Accepted
 
 - [0060 — Physical device sessions and ownership](0060-physical-device-sessions.md) — Accepted; scrcpy v5.0.1, production renderer still requires qualification
+
+- [0061 — Wireless debugging sessions](0061-wireless-debugging-sessions.md) — Proposed; US-065 in progress

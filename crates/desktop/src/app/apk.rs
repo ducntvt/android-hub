@@ -83,9 +83,7 @@ impl Hub {
             }));
         }
         targets.extend(self.physical.phones.values().filter_map(|phone| {
-            if phone.device.state != ConnectionState::Ready
-                || phone.device.kind != TransportKind::Usb
-            {
+            if phone.device.state != ConnectionState::Ready || !phone.device.supports_physical() {
                 return None;
             }
             let metadata = phone.metadata.as_ref()?.as_ref().ok()?;
@@ -94,7 +92,15 @@ impl Hub {
             }
             Some(Target {
                 id: DeviceId::Physical(phone.device.id.clone()),
-                name: format!("{} · USB", metadata.model),
+                name: if phone.device.kind == TransportKind::Network {
+                    format!(
+                        "{} · Wi-Fi · {}",
+                        metadata.model,
+                        phone.device.id.adb_serial()
+                    )
+                } else {
+                    format!("{} · USB", metadata.model)
+                },
                 session: Session::Physical(phone.session.clone()?),
             })
         }));
