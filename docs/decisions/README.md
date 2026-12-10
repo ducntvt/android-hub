@@ -144,3 +144,7 @@ Skip an ADR for: bug fixes, refactors that preserve behavior, dependency bumps w
 - [0058 — Optional AVD target with verified image identity](0058-optional-avd-target.md) — Accepted
 
 - [0059 — Confirmed app uninstall](0059-confirmed-app-uninstall.md) — Accepted
+
+- [0060 — Contextual workspace controls](0060-contextual-workspace-controls.md) — Accepted
+
+- [0061 — Start-scoped Android display defaults](0061-start-scoped-android-display-defaults.md)

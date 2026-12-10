@@ -4,6 +4,9 @@ use feedback::Kind;
 
 impl Hub {
     pub(super) fn update(&mut self, message: Message) -> Task<Message> {
+        if matches!(message, Message::LoadingTick) {
+            return Task::none(); // Redraw the spinner without polling device state.
+        }
         // Reuse the existing low-frequency refresh; never spawn a theme helper.
         if matches!(message, Message::Tick | Message::SetAppearance(_))
             && let Some(dark) = appearance::system_dark()
@@ -224,6 +227,7 @@ impl Hub {
             }
             Message::OpenPreferences if !self.busy => {
                 self.release_inputs();
+                self.workspace_focus = false;
                 self.preferences_open = true;
                 self.settings_open = false;
                 self.history_open = false;
@@ -278,6 +282,7 @@ impl Hub {
                 }
             }
             Message::OpenHistory => {
+                self.workspace_focus = false;
                 self.preferences_open = false;
                 self.history_open = true;
                 self.history_unread = false;
@@ -296,6 +301,25 @@ impl Hub {
             Message::RetryBoot(id) => {
                 if let Some(check) = self.boot_checks.get_mut(&id) {
                     check.retry();
+                }
+            }
+            Message::BootPrepared(id, pid, epoch, observation, applied) => {
+                if let Some(check) = self.boot_checks.get_mut(&id)
+                    && check.pid == pid
+                    && check.epoch == epoch
+                    && check.compact_on_ready
+                {
+                    check.compact_on_ready = false;
+                    check.result = Some(Ok(observation));
+                    check.finished = true;
+                    if let Err(error) = applied {
+                        self.notify_subject(
+                            Kind::Error,
+                            "Chưa thu nhỏ giao diện Android",
+                            self.device_name(&id),
+                            Some(error),
+                        );
+                    }
                 }
             }
             Message::OpenRemoved if !self.busy && !self.stale && !self.removed_loading => {
@@ -502,6 +526,7 @@ impl Hub {
                         self.clear_backup_selection();
                         self.notice = "Đang kiểm tra và khôi phục dữ liệu…".into();
                         let backend = self.backend.clone();
+                        let subject = Some(pending.profile.name.clone());
                         return Task::perform(
                             async move {
                                 tokio::task::spawn_blocking(move || {
@@ -514,12 +539,12 @@ impl Hub {
                                 .await
                                 .unwrap_or_else(|e| Err(e.to_string()))
                             },
-                            Message::RestoreFinished,
+                            move |result| Message::RestoreFinished(subject.clone(), result),
                         );
                     }
                 }
             }
-            Message::RestoreFinished(result) => {
+            Message::RestoreFinished(subject, result) => {
                 self.busy = false;
                 match result {
                     Ok(outcome) => {
@@ -530,16 +555,18 @@ impl Hub {
                             self.draft = None;
                             self.choose(id);
                         }
-                        self.notify(
+                        self.notify_subject(
                             Kind::Success,
                             "Đã khôi phục dữ liệu. Bản cũ vẫn được giữ.",
+                            subject,
                             Some(outcome.previous_data.display().to_string()),
                         );
                     }
                     Err(error) => {
-                        self.notify(
+                        self.notify_subject(
                             Kind::Unknown,
                             "Chưa xác nhận khôi phục thành công",
+                            subject,
                             Some(error),
                         );
                         self.stale = true;
@@ -606,25 +633,32 @@ impl Hub {
                     self.pending_apk = None;
                     self.notice = "Đang sao lưu và kiểm tra dữ liệu…".into();
                     let backend = self.backend.clone();
+                    let subject = self.device_name(&id);
                     return Task::perform(
                         async move {
                             tokio::task::spawn_blocking(move || backend.backup(&id))
                                 .await
                                 .unwrap_or_else(|e| Err(format!("Backup thất bại: {e}")))
                         },
-                        Message::BackupFinished,
+                        move |result| Message::BackupFinished(subject.clone(), result),
                     );
                 }
             }
-            Message::BackupFinished(result) => {
+            Message::BackupFinished(subject, result) => {
                 self.busy = false;
                 match result {
-                    Ok(path) => self.notify(
+                    Ok(path) => self.notify_subject(
                         Kind::Success,
                         "Đã sao lưu dữ liệu",
+                        subject,
                         Some(path.display().to_string()),
                     ),
-                    Err(error) => self.error("Không sao lưu được dữ liệu", error),
+                    Err(error) => self.notify_subject(
+                        Kind::Error,
+                        "Không sao lưu được dữ liệu",
+                        subject,
+                        Some(error),
+                    ),
                 }
             }
 
@@ -714,9 +748,22 @@ impl Hub {
             Message::FocusSearch => {
                 self.release_inputs();
                 self.sidebar_collapsed = false;
+                self.workspace_focus = false;
+                self.search_open = true;
                 return iced::widget::text_input::focus("device-search");
             }
+            Message::ToggleSearch => {
+                self.release_inputs();
+                self.search_open = !self.search_open;
+                if self.search_open {
+                    self.sidebar_collapsed = false;
+                    self.workspace_focus = false;
+                    return iced::widget::text_input::focus("device-search");
+                }
+                self.search.clear();
+            }
             Message::ToggleSettings => {
+                self.workspace_focus = false;
                 self.preferences_open = false;
                 self.history_open = false;
                 self.sdk_open = false;
@@ -727,12 +774,38 @@ impl Hub {
                 }
                 self.removed_open = false;
             }
+            Message::ToggleSettingsData => self.settings_data_open = !self.settings_data_open,
+            Message::ToggleSettingsDiagnostics => {
+                self.settings_diagnostics_open = !self.settings_diagnostics_open;
+                if !self.settings_diagnostics_open
+                    && self
+                        .connectivity
+                        .as_ref()
+                        .is_some_and(|check| check.result.is_none())
+                {
+                    self.connectivity = None;
+                }
+            }
+            Message::ToggleShortcuts => self.shortcuts_open = !self.shortcuts_open,
+            Message::ToggleWorkspaceFocus => {
+                self.release_inputs();
+                self.workspace_focus = !self.workspace_focus;
+                if self.workspace_focus
+                    && self
+                        .connectivity
+                        .as_ref()
+                        .is_some_and(|check| check.result.is_none())
+                {
+                    self.connectivity = None;
+                }
+            }
             Message::Zoom(value) if value.is_finite() => {
                 self.release_inputs();
                 self.zoom = value.clamp(0.5, 2.);
             }
             Message::ToggleSidebar => {
                 self.release_inputs();
+                self.workspace_focus = false;
                 self.sidebar_collapsed = !self.sidebar_collapsed;
             }
             Message::PickSlot(slot, id) if !self.busy && slot < 2 => {
@@ -809,6 +882,7 @@ impl Hub {
                         }
                     }
                     if let Some(frame) = frame {
+                        d.received_frame = true;
                         d.size = (frame.width, frame.height);
                         d.rotation = frame.rotation;
                         d.image = Some(image::Handle::from_rgba(
@@ -821,7 +895,7 @@ impl Hub {
                 if input_feedback.is_some() {
                     self.feedback.push(
                         Kind::Success,
-                        "Đã chép. Nhấn giữ trong Android để dán.",
+                        "Đã chép. Nhấn giữ để dán.",
                         self.device_name(&id),
                         None,
                     );
@@ -864,7 +938,7 @@ impl Hub {
                             Ok(()) => {
                                 self.feedback.push(
                                     Kind::Info,
-                                    "Đang gửi văn bản tới Android…",
+                                    "Đang chép…",
                                     self.device_name(&id),
                                     None,
                                 );
@@ -960,6 +1034,12 @@ impl Hub {
                         self.state = Some(state);
                         self.refresh_clean_settings();
                         self.reconcile_boot_checks();
+                        if let Work::Start(id) = &work
+                            && let Some(check) = self.boot_checks.get_mut(id)
+                        {
+                            check.compact_on_ready = true;
+                            check.retry();
+                        }
                         if self.refresh_draft {
                             self.refresh_draft = false;
                             if let Some(id) = self.selected.clone() {
@@ -1095,14 +1175,18 @@ impl Hub {
                 return shortcuts::focus(backwards, false);
             }
             Message::AskStop if !self.busy && !self.stale && self.running() => {
+                if let Some(id) = self.selected.clone() {
+                    return self.update_normal(Message::AskStopDevice(id));
+                }
+            }
+            Message::AskStopDevice(id) if !self.busy && !self.stale => {
                 self.pending_delete = None;
                 self.pending_undo = None;
                 self.pending_restore = None;
                 self.pending_apk = None;
-                if let Some(id) = &self.selected
-                    && let Some(state) = &self.state
-                    && let Some(profile) = state.profiles.iter().find(|p| &p.id == id)
-                    && let Some(pid) = state.runtime.get(id).and_then(|r| r.pid)
+                if let Some(state) = &self.state
+                    && let Some(profile) = state.profiles.iter().find(|p| p.id == id)
+                    && let Some(pid) = state.runtime.get(&id).and_then(|r| r.pid)
                 {
                     self.pending_stop = Some(PendingStop {
                         id: id.clone(),
@@ -1118,7 +1202,10 @@ impl Hub {
                         .as_ref()
                         .and_then(|s| s.runtime.get(&pending.id))
                         .and_then(|r| r.pid);
-                    if self.selected.as_ref() == Some(&pending.id)
+                    if self
+                        .state
+                        .as_ref()
+                        .is_some_and(|state| state.profiles.iter().any(|p| p.id == pending.id))
                         && current_pid == Some(pending.pid)
                     {
                         return self.launch(Work::Stop(pending.id, pending.pid));

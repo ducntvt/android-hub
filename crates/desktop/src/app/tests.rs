@@ -243,6 +243,57 @@ fn modal_releases_inputs_blocks_background_commands_and_defaults_to_cancel() {
 }
 
 #[test]
+fn split_stop_targets_the_confirmed_device_without_discarding_another_draft() {
+    let (mut hub, _) = Hub::new();
+    let _ = hub.update(Message::Loaded(
+        Ok(three_stopped_devices()),
+        Work::Initialize,
+    ));
+    let selected = hub.selected.clone();
+    hub.draft.as_mut().unwrap().name = "Unsaved name".into();
+    let target = hub.state.as_ref().unwrap().profiles[1].id.clone();
+    hub.state.as_mut().unwrap().runtime.insert(
+        target.clone(),
+        android_hub_domain::Runtime {
+            pid: Some(42),
+            cpu_percent: None,
+            rss_kib: None,
+        },
+    );
+    let _ = hub.update(Message::AskStopDevice(target.clone()));
+    assert_eq!(hub.pending_stop.as_ref().unwrap().id, target);
+    assert_eq!(hub.selected, selected);
+    assert!(hub.has_unsaved_settings());
+    assert!(!hub.busy);
+    // Confirmation stays bound to this device, even though another is selected.
+    let _ = hub.update(Message::Stop);
+    assert!(hub.busy);
+    assert_eq!(hub.lifecycle_action.as_ref().unwrap().id, target);
+    assert!(!hub.lifecycle_action.as_ref().unwrap().starting);
+    assert_eq!(hub.selected, selected);
+    assert_eq!(hub.draft.as_ref().unwrap().name, "Unsaved name");
+}
+
+#[test]
+fn compact_search_and_focus_preserve_unsaved_settings_and_restore_access() {
+    let (mut hub, _) = Hub::new();
+    let _ = hub.update(Message::Loaded(Ok(stopped_snapshot("A")), Work::Initialize));
+    hub.settings_open = true;
+    hub.sidebar_collapsed = true;
+    hub.draft.as_mut().unwrap().name = "Unsaved name".into();
+    let _ = hub.update(Message::ToggleWorkspaceFocus);
+    assert!(hub.workspace_focus && hub.settings_open && hub.sidebar_collapsed);
+    assert!(hub.has_unsaved_settings());
+    let _ = hub.update(Message::FocusSearch);
+    assert!(!hub.workspace_focus && !hub.sidebar_collapsed && hub.search_open);
+    assert!(hub.settings_open && hub.has_unsaved_settings());
+    let _ = hub.update(Message::Search("none".into()));
+    let _ = hub.update(Message::ToggleSearch);
+    assert!(hub.search.is_empty() && !hub.search_open);
+    assert_eq!(hub.draft.as_ref().unwrap().name, "Unsaved name");
+}
+
+#[test]
 fn stop_requires_confirmation_and_rejects_a_replacement_pid() {
     let (mut hub, _) = Hub::new();
     let _ = hub.update(Message::Loaded(Ok(stopped_snapshot("A")), Work::Initialize));
@@ -281,9 +332,10 @@ fn details_modal_does_not_discard_inflight_results_or_history() {
     let id = hub.feedback.persistent.back().unwrap().id;
     hub.busy = true;
     let _ = hub.update(Message::ShowNotificationDetails(id));
-    let _ = hub.update(Message::BackupFinished(Ok(PathBuf::from(
-        "/tmp/test-backup",
-    ))));
+    let _ = hub.update(Message::BackupFinished(
+        Some("A".into()),
+        Ok(PathBuf::from("/tmp/test-backup")),
+    ));
     assert!(!hub.busy && hub.modal_open());
     let _ = hub.update(Message::ReceiptsLoaded(
         hub.receipt_epoch,
@@ -458,8 +510,32 @@ fn quitting_waits_for_backup_and_sdk_reinitialization() {
     assert!(hub.quitting);
     let (mut hub, _) = Hub::new();
     let _ = hub.update(Message::RequestQuit);
-    let _ = hub.update(Message::BackupFinished(Err("copy failed".into())));
+    let _ = hub.update(Message::BackupFinished(None, Err("copy failed".into())));
     assert!(hub.quitting && !hub.busy);
+}
+
+#[test]
+fn data_failure_feedback_keeps_captured_target_after_selection_changes() {
+    let (mut hub, _) = Hub::new();
+    let _ = hub.update(Message::Loaded(
+        Ok(stopped_snapshot("Selected")),
+        Work::Initialize,
+    ));
+    let _ = hub.update(Message::BackupFinished(
+        Some("Original target".into()),
+        Err("copy failed".into()),
+    ));
+    let backup = hub.feedback.persistent.back().unwrap();
+    assert_eq!(backup.subject.as_deref(), Some("Original target"));
+    assert_eq!(backup.kind, feedback::Kind::Error);
+    let _ = hub.update(Message::RestoreFinished(
+        Some("Original target".into()),
+        Err("restore outcome unknown".into()),
+    ));
+    let restore = hub.feedback.persistent.back().unwrap();
+    assert_eq!(restore.subject.as_deref(), Some("Original target"));
+    assert_eq!(restore.kind, feedback::Kind::Unknown);
+    assert!(hub.stale);
 }
 
 fn stopped_snapshot(name: &str) -> Snapshot {
@@ -494,6 +570,7 @@ fn connectivity_is_explicit_cancellable_and_rejects_late_sessions() {
             epoch: 0,
             since: std::time::Instant::now(),
             finished: true,
+            compact_on_ready: false,
             result: Some(Ok(BootObservation {
                 boot_id: boot.clone(),
                 completed: true,
@@ -524,6 +601,21 @@ fn connectivity_is_explicit_cancellable_and_rejects_late_sessions() {
     let _ = hub.update(Message::ToggleSettings);
     assert!(hub.connectivity.is_none()); // closing view drops the subscription
     hub.settings_open = true;
+    hub.settings_diagnostics_open = true;
+    let _ = hub.update(Message::CheckConnectivity);
+    let collapsed = hub.connectivity.as_ref().unwrap().epoch;
+    let _ = hub.update(Message::ToggleSettingsDiagnostics);
+    let _ = hub.update(Message::ConnectivityFinished(
+        collapsed,
+        Err("hidden".into()),
+    ));
+    assert!(!hub.settings_diagnostics_open && hub.connectivity.is_none());
+    let _ = hub.update(Message::CheckConnectivity);
+    let focused = hub.connectivity.as_ref().unwrap().epoch;
+    let _ = hub.update(Message::ToggleWorkspaceFocus);
+    let _ = hub.update(Message::ConnectivityFinished(focused, Err("hidden".into())));
+    assert!(hub.workspace_focus && hub.connectivity.is_none());
+    let _ = hub.update(Message::ToggleWorkspaceFocus);
     let _ = hub.update(Message::CheckConnectivity);
     let third = hub.connectivity.as_ref().unwrap().epoch;
     hub.state

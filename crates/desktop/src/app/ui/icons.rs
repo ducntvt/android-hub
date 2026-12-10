@@ -19,10 +19,17 @@ pub(super) enum Icon {
     Settings,
     Clipboard,
     InstallApk,
+    SingleView,
+    SplitView,
+    Search,
+    History,
+    Stop,
+    Focus,
+    Keyboard,
 }
 
 impl Icon {
-    const ALL: [Self; 13] = [
+    const ALL: [Self; 20] = [
         Self::Plus,
         Self::Minus,
         Self::Sidebar,
@@ -36,10 +43,28 @@ impl Icon {
         Self::Settings,
         Self::Clipboard,
         Self::InstallApk,
+        Self::SingleView,
+        Self::SplitView,
+        Self::Search,
+        Self::History,
+        Self::Stop,
+        Self::Focus,
+        Self::Keyboard,
     ];
 
     fn source(self) -> String {
         let shape = match self {
+            Self::Search => r#"<circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/>"#,
+            Self::History => r#"<path d="M3 7a7 7 0 1 1-.2 5M3 3v4h4M10 6v4l3 2"/>"#,
+            Self::Stop => r#"<path d="M5 5a7 7 0 1 0 10 0M10 2v8"/>"#,
+            Self::Focus => r#"<path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/>"#,
+            Self::Keyboard => {
+                r#"<rect x="1.5" y="4" width="17" height="12" rx="2"/><path d="M5 8h.1M8.3 8h.1M11.6 8h.1M15 8h.1M5 11h.1M8.3 11h.1M11.6 11h.1M15 11h.1M6 13.5h8"/>"#
+            }
+            Self::SingleView => r#"<rect x="2.5" y="3" width="15" height="14" rx="2"/>"#,
+            Self::SplitView => {
+                r#"<rect x="2.5" y="3" width="6" height="14" rx="1.5"/><rect x="11.5" y="3" width="6" height="14" rx="1.5"/>"#
+            }
             Self::Plus => r#"<path d="M4 10h12M10 4v12"/>"#,
             Self::Minus => r#"<path d="M4 10h12"/>"#,
             Self::Sidebar => {
@@ -81,14 +106,24 @@ pub(super) fn icon(symbol: Icon) -> Element<'static, Message> {
 }
 
 pub(super) fn enabled_icon(symbol: Icon, enabled: bool) -> Element<'static, Message> {
-    static HANDLES: OnceLock<[svg::Handle; 13]> = OnceLock::new();
+    rendered_icon(symbol, enabled, false)
+}
+
+pub(super) fn selected_icon(symbol: Icon, selected: bool) -> Element<'static, Message> {
+    rendered_icon(symbol, true, selected)
+}
+
+fn rendered_icon(symbol: Icon, enabled: bool, selected: bool) -> Element<'static, Message> {
+    static HANDLES: OnceLock<[svg::Handle; 20]> = OnceLock::new();
     let handles = HANDLES
         .get_or_init(|| Icon::ALL.map(|icon| svg::Handle::from_memory(icon.source().into_bytes())));
     svg(handles[symbol as usize].clone())
         .width(20)
         .height(20)
         .style(move |theme: &Theme, _| svg::Style {
-            color: Some(if enabled {
+            color: Some(if selected {
+                theme.extended_palette().primary.base.text
+            } else if enabled {
                 theme.palette().text
             } else {
                 // SVG tinting does not preserve alpha in every renderer.

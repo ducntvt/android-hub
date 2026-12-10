@@ -16,7 +16,7 @@ pub(super) fn layers<'a>(hub: &'a Hub, base: Element<'a, Message>) -> Element<'a
     if hub.feedback.toast.is_some() || !hub.feedback.persistent.is_empty() {
         layers.push(
             container(notifications)
-                // Keep History and the device Stop action in the footer reachable.
+                // Leave the device navigation strip reachable below the overlay.
                 .padding(iced::Padding {
                     top: 20.,
                     right: 20.,
@@ -63,14 +63,22 @@ fn notification<'a>(hub: &'a Hub, n: &'a Notification, count: usize) -> Element<
         Kind::Error => theme.palette().danger,
         Kind::Unknown => warning_color(theme),
     };
+    // Keep a target when multiple devices or a file/archive could be involved.
+    // A single visible device does not need its name repeated in every toast.
+    let subject = n.subject.as_deref().filter(|subject| {
+        hub.state.as_ref().is_none_or(|state| {
+            state.profiles.len() != 1
+                || state.profiles[0].name != *subject
+                || hub.selected.as_deref() != Some(state.profiles[0].id.as_str())
+        })
+    });
+    let heading = match subject {
+        Some(subject) => format!("{} · {}", lang.tr(n.title), subject),
+        None => lang.tr(n.title).to_owned(),
+    };
     let mut card = column![
         row![
-            text(lang.tr(n.kind.label()))
-                .size(CAPTION)
-                .style(move |theme| text::Style {
-                    color: Some(color(theme))
-                }),
-            Space::with_width(Length::Fill),
+            text(heading).size(BODY).width(Length::Fill),
             hint(
                 icon_tool(Icon::Close, Message::DismissNotification(n.id))
                     .padding(4)
@@ -81,23 +89,12 @@ fn notification<'a>(hub: &'a Hub, n: &'a Notification, count: usize) -> Element<
         ]
         .align_y(Alignment::Center)
         .spacing(8),
-        text(lang.tr(n.title)).size(BODY),
     ]
     .spacing(4);
-    if let Some(subject) = &n.subject {
-        card = card.push(text(subject).size(13));
-    }
     let mut actions = row![].spacing(8);
     if n.details.is_some() || matches!(n.kind, Kind::Error | Kind::Unknown) {
         actions = actions.push(
             tool(lang.tr("Chi tiết"), Message::ShowNotificationDetails(n.id))
-                .padding([5, 8])
-                .style(quiet),
-        );
-    }
-    if matches!(n.kind, Kind::Error | Kind::Unknown) {
-        actions = actions.push(
-            tool(lang.tr("Sao chép lỗi"), Message::CopyNotification(n.id))
                 .padding([5, 8])
                 .style(quiet),
         );
@@ -109,8 +106,8 @@ fn notification<'a>(hub: &'a Hub, n: &'a Notification, count: usize) -> Element<
         card = card.push(
             text(localized_format!(
                 lang,
-                "Còn {} thông báo cần xem",
-                "{} more alerts to review",
+                "+{} thông báo",
+                "+{} alerts",
                 count - 1
             ))
             .size(CAPTION)
@@ -163,7 +160,6 @@ fn dialog(hub: &Hub) -> Option<Element<'_, Message>> {
                 name
             ))
             .size(22),
-            text(lang.tr("Cấu hình đang có thay đổi chưa lưu. Chọn cách tiếp tục.")).size(BODY),
         ]
         .spacing(16);
         if hub.settings_conflict() {
@@ -176,27 +172,21 @@ fn dialog(hub: &Hub) -> Option<Element<'_, Message>> {
                 .size(13),
             );
         }
-        content = content
-            .push(
-                row![
-                    tool(lang.tr("Ở lại"), Message::CancelModal)
-                        .style(move |theme, status| focused(pill(theme, status), focus == 0)),
-                    button(text(lang.tr("Bỏ thay đổi")).size(13))
-                        .padding([9, 14])
-                        .style(move |theme, status| focused(pill(theme, status), focus == 1))
-                        .on_press_maybe((!hub.busy).then_some(Message::DiscardAndContinue)),
-                    button(text(lang.tr("Lưu và tiếp tục")).size(13))
-                        .padding([9, 14])
-                        .style(move |theme, status| focused(primary(theme, status), focus == 2))
-                        .on_press_maybe(
-                            hub.can_save_settings().then_some(Message::SaveAndContinue)
-                        ),
-                ]
-                .spacing(10),
-            )
-            .push(muted(
-                lang.tr("Tab: chuyển nút · Enter: chọn nút có viền · Esc: đóng"),
-            ));
+        content = content.push(
+            row![
+                tool(lang.tr("Ở lại"), Message::CancelModal)
+                    .style(move |theme, status| focused(pill(theme, status), focus == 0)),
+                button(text(lang.tr("Bỏ thay đổi")).size(13))
+                    .padding([9, 14])
+                    .style(move |theme, status| focused(pill(theme, status), focus == 1))
+                    .on_press_maybe((!hub.busy).then_some(Message::DiscardAndContinue)),
+                button(text(lang.tr("Lưu và tiếp tục")).size(13))
+                    .padding([9, 14])
+                    .style(move |theme, status| focused(primary(theme, status), focus == 2))
+                    .on_press_maybe(hub.can_save_settings().then_some(Message::SaveAndContinue)),
+            ]
+            .spacing(10),
+        );
         return Some(
             container(content)
                 .padding(24)
@@ -209,7 +199,7 @@ fn dialog(hub: &Hub) -> Option<Element<'_, Message>> {
         let n = hub.feedback.find(id)?;
         (
             lang.tr(n.title).to_owned(),
-            lang.tr("Sao chép lỗi chỉ lấy bản tóm tắt, không lấy nội dung Android hoặc đường dẫn.")
+            lang.tr("Chỉ sao chép tóm tắt, không kèm đường dẫn hay nội dung Android.")
                 .to_owned(),
             n.details.clone(),
             "Sao chép lỗi",
@@ -225,8 +215,7 @@ fn dialog(hub: &Hub) -> Option<Element<'_, Message>> {
     } else if let Some(p) = &hub.pending_stop {
         (
             localized_format!(lang, "Dừng {}?", "Stop {}?", p.name),
-            lang.tr("Các ứng dụng trên máy này sẽ đóng. Máy khác vẫn tiếp tục chạy.")
-                .to_owned(),
+            lang.tr("Các ứng dụng trên máy này sẽ đóng.").to_owned(),
             None,
             "Dừng máy",
             true,
@@ -328,9 +317,6 @@ fn dialog(hub: &Hub) -> Option<Element<'_, Message>> {
                 .on_press_maybe(hub.modal_primary_action()),
         ),
     );
-    fields = fields.push(muted(
-        lang.tr("Tab: chuyển nút · Enter: chọn nút có viền · Esc: đóng"),
-    ));
     Some(
         container(fields)
             .padding(24)
@@ -408,9 +394,6 @@ fn delete_dialog<'a>(
         ]
         .spacing(8),
     );
-    fields = fields.push(muted(
-        lang.tr("Tab: chuyển nút · Enter: chọn nút có viền · Esc: đóng"),
-    ));
     container(fields)
         .padding(24)
         .max_width(580)

@@ -30,6 +30,57 @@ impl Language {
             return value;
         }
         match value {
+            "Chưa thu nhỏ giao diện Android" => "Could not reduce Android display size",
+            "Không đọc được mật độ màn hình Android" => {
+                "Could not read Android display density"
+            }
+            "Chưa xác nhận cỡ hiển thị Android" => {
+                "Android display size could not be verified"
+            }
+            "Đã lưu cấu hình" => "Settings saved",
+            "Chế độ tập trung" => "Focus mode",
+            "Thoát chế độ tập trung" => "Exit focus mode",
+            "Đang khởi động…" => "Starting…",
+            "Đang kiểm tra…" => "Checking…",
+            "Cần kiểm tra" => "Needs attention",
+            "Đang kết nối…" => "Connecting…",
+            "Đã cài APK" => "APK installed",
+            "Đã đưa máy trở lại" => "Device restored",
+            "Đã chép. Nhấn giữ để dán." => "Copied. Long-press to paste.",
+            "Đang chép…" => "Copying…",
+            "Chỉ sao chép tóm tắt, không kèm đường dẫn hay nội dung Android." => {
+                "Copies a summary without paths or Android content."
+            }
+            "Các ứng dụng trên máy này sẽ đóng." => "Apps on this device will close.",
+            "Đổi phiên bản bằng cách tạo máy mới." => {
+                "Create a new device to change Android version."
+            }
+            "Đang cập nhật trạng thái…" => "Updating status…",
+            "Game vẫn có thể tự chọn chiều màn hình." => {
+                "Games may choose their own orientation."
+            }
+            "FPS cao có thể tăng tải CPU/GPU." => "Higher FPS may increase CPU/GPU usage.",
+            "Áp dụng khi khởi động lại." => "Applies on next start.",
+            "Chẩn đoán" => "Diagnostics",
+            "Tìm bản sao lưu" => "Find backups",
+            "Dừng máy để thay đổi dữ liệu." => "Stop the device to change its data.",
+            "Xóa vĩnh viễn dữ liệu máy." => "Permanently deletes device data.",
+            "Kiểm tra mạng, DNS và HTTPS; không thay đổi cấu hình." => {
+                "Checks network, DNS and HTTPS without changing settings."
+            }
+            "Khởi động Android để kiểm tra." => "Start Android to run this check.",
+            "Kiểm tra khi Android sẵn sàng." => "Check once Android is ready.",
+            "Máy chủ kiểm tra truy cập được." => "The test server is reachable.",
+            "Kiểm tra kết nối chưa đạt. Xem chi tiết hoặc thử lại." => {
+                "Connection check did not pass. View details or retry."
+            }
+            "Kết quả chỉ áp dụng cho máy chủ kiểm tra." => {
+                "Results apply only to the test server."
+            }
+            "Chưa kiểm tra được kết nối. Hãy thử lại." => {
+                "Could not check the connection. Try again."
+            }
+            "Có thể mất khoảng 45 giây." => "This may take about 45 seconds.",
             "Đang chuẩn bị gỡ cài đặt Android Hub…" => {
                 "Preparing to uninstall Android Hub…"
             }
@@ -600,11 +651,16 @@ impl Language {
                 "Display disconnected · Reconnecting…"
             }
             "Android đang khởi động…" => "Android is booting…",
+            "Đang khởi động Android…" => "Starting Android…",
+            "Đang kết nối lại…" => "Reconnecting…",
             "Chưa xác minh được Android" => "Android status unavailable",
+            "Không xác định được transport Android" => {
+                "Android connection is not available yet"
+            }
             "Thao tác máy thất bại" => "Device operation failed",
             "Đang mở engine…" => "Starting engine…",
-            "1 máy" => "1 device",
-            "2 máy" => "2 devices",
+            "Đơn" => "Single view",
+            "Chia đôi" => "Split view",
             "Lưu cấu hình trước khi khởi động máy." => {
                 "Save settings before starting the device."
             }
@@ -663,8 +719,6 @@ impl Language {
             "Thử lại" => "Retry",
             "Thiết bị của bạn" => "Your devices",
             "Android · Hai thiết bị" => "Android · Two devices",
-            "Một máy" => "Single view",
-            "Hai máy" => "Dual view",
             "Đóng cấu hình" => "Close settings",
             "Cấu hình" => "Settings",
             "Đang xác minh trạng thái thiết bị" => "Checking device status",

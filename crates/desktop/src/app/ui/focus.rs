@@ -415,6 +415,13 @@ where
     L: Borrow<[T]> + 'a,
     V: Borrow<T> + 'a,
 {
+    pub fn compact(mut self) -> Self {
+        self.inner = self
+            .inner
+            .style(compact_picker_style)
+            .menu_style(compact_picker_menu);
+        self
+    }
     pub fn width(mut self, width: impl Into<Length>) -> Self {
         self.inner = self.inner.width(width);
         self

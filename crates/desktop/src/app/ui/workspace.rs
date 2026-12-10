@@ -2,7 +2,10 @@
 use super::*;
 use crate::app::{
     screen,
-    workspace::{CARD_CHROME, FRAME, SLOT_GAP, STAGE_PADDING, navigation_padding, screen_size},
+    workspace::{
+        CARD_GAP, DEVICE_HEADER_HEIGHT, FRAME, NAVIGATION_HEIGHT, RETRY_HEIGHT, SLOT_GAP,
+        STAGE_PADDING, navigation_padding, screen_size,
+    },
 };
 use android_hub_infrastructure::display::Input;
 use iced::{
@@ -78,167 +81,230 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
                 .iter()
                 .map(|p| DeviceChoice {
                     id: p.id.clone(),
-                    label: p.name.clone(),
+                    label: if Some(p.id.as_str()) == id {
+                        format!("✓ {}", p.name)
+                    } else {
+                        p.name.clone()
+                    },
                 })
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
     let picked = choices.iter().find(|p| Some(p.id.as_str()) == id).cloned();
-    let mut content = column![].spacing(8).align_x(Alignment::Center);
+    let running = id.is_some_and(|id| {
+        hub.state
+            .as_ref()
+            .and_then(|s| s.runtime.get(id))
+            .is_some_and(|r| r.pid.is_some())
+    });
+    let stopping = hub
+        .lifecycle_action
+        .as_ref()
+        .is_some_and(|action| Some(action.id.as_str()) == id && !action.starting);
+    let focused = !hub.modal_open() && id.is_some_and(|id| hub.input_focus.as_deref() == Some(id));
+    let d = id.and_then(|id| hub.displays.get(id));
+    let dims = d
+        .map(|d| d.size)
+        .or_else(|| profile.map(|p| (p.width, p.height)))
+        .unwrap_or((720, 1280));
+    let retry_error = id
+        .and_then(|id| hub.boot_checks.get(id))
+        .and_then(|check| check.failure());
+    let chrome = if running {
+        NAVIGATION_HEIGHT + CARD_GAP
+    } else {
+        0.
+    } + if hub.split {
+        DEVICE_HEADER_HEIGHT + CARD_GAP
+    } else {
+        0.
+    } + if retry_error.is_some() {
+        RETRY_HEIGHT + CARD_GAP
+    } else {
+        0.
+    };
+    let fit = screen_size(size, dims, hub.zoom, chrome);
+    // Keep the device centered when its slot is wider than a portrait frame.
+    let device_width = if d.is_some_and(|d| d.image.is_some()) {
+        fit.width + FRAME
+    } else {
+        fit.width.max(160.).min(size.width)
+    };
+    // Header controls need usable room even at 50% zoom or in a narrow slot.
+    // The stage already scrolls horizontally when a card exceeds its slot.
+    let header_width = device_width.max(220.);
+    let mut content = column![].spacing(CARD_GAP).align_x(Alignment::Center);
     if hub.split {
-        // Disabled during mutations; changing the pair never starts a guest.
-        if hub.busy {
-            content = content.push(
-                text(
-                    profile
-                        .map(|p| p.name.as_str())
-                        .unwrap_or(lang.tr("Chọn máy")),
-                )
-                .size(BODY),
-            );
+        let picker_width = (header_width - 80.).clamp(64., 220.).min(header_width);
+        let selector: Element<'_, Message> = if hub.busy {
+            text(
+                profile
+                    .map(|p| p.name.clone())
+                    .unwrap_or_else(|| lang.tr("Chọn máy").to_owned()),
+            )
+            .size(BODY)
+            .width(picker_width)
+            .into()
         } else {
-            content = content.push(
-                pick_list(choices, picked, move |choice| {
-                    Message::PickSlot(slot, choice.id)
-                })
-                .placeholder(lang.tr("Chọn máy"))
-                .text_size(14)
-                .padding(8)
-                .width(size.width),
-            );
+            pick_list(choices, picked, move |choice| {
+                Message::PickSlot(slot, choice.id)
+            })
+            .placeholder(lang.tr("Chọn máy"))
+            .compact()
+            .text_size(13)
+            .padding([6, 8])
+            .width(picker_width)
+            .into()
+        };
+        // Tooltips must not wrap the picker: their overlay can obscure its menu.
+        let mut header = row![selector, Space::with_width(Length::Fill)]
+            .spacing(8)
+            .align_y(Alignment::Center);
+        if focused {
+            header = header.push(hint(
+                icon(Icon::Keyboard),
+                lang.tr("Đang nhận bàn phím"),
+                tooltip::Position::Top,
+            ));
         }
+        if running && let Some(p) = profile {
+            header = header.push(hint(
+                icon_tool(Icon::Stop, Message::AskStopDevice(p.id.clone()))
+                    .style(quiet)
+                    .on_press_maybe(available.then(|| Message::AskStopDevice(p.id.clone()))),
+                &localized_format!(lang, "Dừng {}…", "Stop {}…", p.name),
+                tooltip::Position::Bottom,
+            ));
+        }
+        content = content.push(
+            container(header)
+                .width(header_width)
+                .height(DEVICE_HEADER_HEIGHT)
+                .align_y(Alignment::Center)
+                .padding([3, 0]),
+        );
     }
     let Some(p) = profile else {
         return container(content.push(muted(lang.tr("Chọn một máy để hiển thị tại đây."))))
-            .width(size.width)
+            .width(size.width.max(header_width))
             .center_y(size.height)
             .into();
     };
-    let focused = !hub.modal_open() && hub.input_focus.as_ref() == Some(&p.id);
-    if hub.split {
-        content = content.push(
-            text(compact_device_version(hub, Some(&p.id)))
-                .size(CAPTION)
-                .style(secondary_text),
-        );
-    }
-    // Keep a stable focus row so keyboard focus does not resize the framebuffer.
-    content = content.push(
-        text(if focused {
-            lang.tr("Đang nhận bàn phím")
-        } else {
-            ""
-        })
-        .size(CAPTION)
-        .style(accent_text),
-    );
-    let attention = hub.device_attention(&p.id);
-    if let Some(status) = &attention {
-        content = content.push(text(status.clone()).size(CAPTION).style(secondary_text));
-    }
-    let d = hub.displays.get(&p.id);
-    let dims = d.map(|d| d.size).unwrap_or((p.width, p.height));
-    let retry_error = hub
-        .boot_checks
-        .get(&p.id)
-        .and_then(|check| check.result.as_ref())
-        .and_then(|result| result.as_ref().err());
-    let extra_height = if hub.split { 68. } else { 0. }
-        + if attention.is_some() {
-            if size.width < 300. { 44. } else { 28. }
-        } else {
-            0.
-        }
-        + if retry_error.is_some() { 44. } else { 0. };
-    let fit = screen_size(
-        Size::new(size.width, (size.height - extra_height).max(1.)),
-        dims,
-        hub.zoom,
-    );
-    if let Some(d) = d {
+    if stopping {
+        content = content.push(waiting_screen(
+            lang.tr("Đang dừng…"),
+            true,
+            device_width,
+            fit.height,
+        ));
+    } else if let Some(d) = d {
         if let Some(handle) = &d.image {
             let generation = if hub.modal_open() {
                 None
             } else {
                 d.session.input_generation()
             };
-            content = content.push(
-                container(
-                    canvas(screen::Screen {
-                        focused,
-                        epoch: hub.input_epoch,
-                        generation,
-                        id: &p.id,
-                        image: handle,
-                        width: p.width,
-                        height: p.height,
-                        rotation: d.rotation,
-                    })
-                    .width(fit.width)
-                    .height(fit.height),
-                )
-                .padding(7)
-                .style(move |theme| {
-                    // The guest framebuffer has square corners. Keep its bezel
-                    // square too, without masking pixels or adding per-frame work.
-                    let mut style = surface(theme, Surface::Device, 0.);
-                    style.border.color = if focused {
-                        theme.palette().primary
-                    } else {
-                        Color::TRANSPARENT
-                    };
-                    style.border.width = 2.;
-                    style
-                }),
-            );
+            let display: Element<'_, Message> = container(
+                canvas(screen::Screen {
+                    focused,
+                    epoch: hub.input_epoch,
+                    generation,
+                    id: &p.id,
+                    image: handle,
+                    width: p.width,
+                    height: p.height,
+                    rotation: d.rotation,
+                })
+                .width(fit.width)
+                .height(fit.height),
+            )
+            .padding(7)
+            .style(move |theme| {
+                // The guest framebuffer has square corners. Keep its bezel
+                // square too, without masking pixels or adding per-frame work.
+                let mut style = surface(theme, Surface::Device, 0.);
+                style.border.color = if focused {
+                    theme.palette().primary
+                } else {
+                    Color::TRANSPARENT
+                };
+                style.border.width = 2.;
+                style
+            })
+            .into();
+            content = content.push(if let Some(error) = &d.error {
+                hint(display, &lang.diagnostic(error), tooltip::Position::Top).into()
+            } else {
+                display
+            });
         } else {
-            content = content.push(
-                container(
-                    text(lang.diagnostic(d.error.as_deref().unwrap_or("Đang kết nối màn hình…")))
-                        .size(BODY)
-                        .width(Length::Fill)
-                        .align_x(Alignment::Center),
-                )
-                .padding(16)
-                .center_x(size.width)
-                .center_y(fit.height),
+            let label = if retry_error.is_some() {
+                "Chưa xác minh được Android"
+            } else if d.received_frame {
+                "Đang kết nối lại…"
+            } else {
+                "Đang khởi động Android…"
+            };
+            let waiting = waiting_screen(
+                lang.tr(label),
+                retry_error.is_none(),
+                device_width,
+                fit.height,
             );
+            content = content.push(if let Some(error) = &d.error {
+                hint(waiting, &lang.diagnostic(error), tooltip::Position::Top).into()
+            } else {
+                waiting
+            });
         }
-    } else {
-        let running = hub
-            .state
+    } else if running
+        || hub
+            .lifecycle_action
             .as_ref()
-            .and_then(|s| s.runtime.get(&p.id))
-            .is_some_and(|r| r.pid.is_some());
+            .is_some_and(|action| action.id == p.id && action.starting)
+    {
+        content = content.push(waiting_screen(
+            lang.tr("Đang khởi động Android…"),
+            true,
+            device_width,
+            fit.height,
+        ));
+    } else {
         content = content.push(
             container(
-                column![
-                    text("ANDROID").size(SECTION).style(secondary_text),
-                    tool(
-                        if hub.busy {
-                            lang.tr("Đang xử lý…")
-                        } else {
-                            lang.tr("Khởi động")
-                        },
-                        Message::StartDevice(p.id.clone())
+                column![]
+                    .push_maybe(hub.lifecycle_errors.get(&p.id).map(|error| {
+                        text(lang.diagnostic(error))
+                            .size(BODY)
+                            .align_x(Alignment::Center)
+                            .style(error_text)
+                    }))
+                    .push(
+                        tool(
+                            if hub.busy {
+                                lang.tr("Đang xử lý…")
+                            } else {
+                                lang.tr("Khởi động")
+                            },
+                            Message::StartDevice(p.id.clone()),
+                        )
+                        .style(primary)
+                        .on_press_maybe(
+                            (available && !running).then(|| Message::StartDevice(p.id.clone())),
+                        ),
                     )
-                    .style(primary)
-                    .on_press_maybe(
-                        (available && !running).then(|| Message::StartDevice(p.id.clone()))
-                    )
-                ]
-                .spacing(16)
-                .align_x(Alignment::Center),
+                    .spacing(16)
+                    .align_x(Alignment::Center),
             )
             .padding(16)
-            .center_x(fit.width.max(160.).min(size.width))
+            .center_x(device_width)
             .center_y(fit.height.max(140.))
             .style(|theme| surface(theme, Surface::Panel, 18.)),
         );
     }
     let generation = d
         .filter(|d| d.image.is_some() && d.error.is_none())
-        .filter(|_| !hub.modal_open())
+        .filter(|_| !hub.modal_open() && !stopping)
         .and_then(|d| d.session.input_generation());
     let can_install = available && hub.apk_targets().iter().any(|target| target.id == p.id);
     let horizontal_padding = navigation_padding(size.width);
@@ -264,52 +330,117 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
             generation.is_some(),
         )
     };
-    content = content.push(
-        container(
-            row![
-                control(Icon::Back, "Quay lại", Input::Key("GoBack".into())),
-                control(Icon::Home, "Màn hình chính", Input::Key("GoHome".into())),
-                control(
-                    Icon::Recent,
-                    "Ứng dụng gần đây",
-                    Input::Key("AppSwitch".into())
-                ),
-                container(iced::widget::vertical_rule(1))
-                    .height(18)
-                    .padding([0, 4]),
-                control(Icon::Rotate, "Xoay thiết bị", Input::Rotate),
-                action(
-                    Icon::Clipboard,
-                    "Chép vào clipboard Android; nhấn giữ ô nhập để dán.",
-                    Message::SendClipboard(p.id.clone()),
-                    available && generation.is_some()
-                ),
-                action(
-                    Icon::InstallApk,
-                    "Cài APK…",
-                    Message::PickApk(p.id.clone()),
-                    can_install
-                ),
-            ]
-            .spacing(2)
-            .align_y(Alignment::Center),
-        )
-        .padding(4)
-        .style(|theme| surface(theme, Surface::Raised, 14.)),
-    );
+    if running {
+        content = content.push(
+            container(
+                row![
+                    control(Icon::Back, "Quay lại", Input::Key("GoBack".into())),
+                    control(Icon::Home, "Màn hình chính", Input::Key("GoHome".into())),
+                    control(
+                        Icon::Recent,
+                        "Ứng dụng gần đây",
+                        Input::Key("AppSwitch".into())
+                    ),
+                    container(iced::widget::vertical_rule(1))
+                        .height(18)
+                        .padding([0, 4]),
+                    control(Icon::Rotate, "Xoay thiết bị", Input::Rotate),
+                    action(
+                        Icon::Clipboard,
+                        "Chép vào Android",
+                        Message::SendClipboard(p.id.clone()),
+                        available && generation.is_some()
+                    ),
+                    action(
+                        Icon::InstallApk,
+                        "Cài APK…",
+                        Message::PickApk(p.id.clone()),
+                        can_install
+                    ),
+                ]
+                .spacing(2)
+                .align_y(Alignment::Center),
+            )
+            .padding(4)
+            .height(NAVIGATION_HEIGHT)
+            .style(|theme| surface(theme, Surface::Raised, 14.)),
+        );
+    }
     if let Some(error) = retry_error {
-        content = content.push(hint(
-            tool(lang.tr("Kiểm tra lại"), Message::RetryBoot(p.id.clone())),
-            &lang.diagnostic(error),
-            tooltip::Position::Top,
-        ));
+        content = content.push(
+            container(hint(
+                tool(lang.tr("Kiểm tra lại"), Message::RetryBoot(p.id.clone())),
+                &lang.diagnostic(error),
+                tooltip::Position::Top,
+            ))
+            .height(RETRY_HEIGHT)
+            .align_y(Alignment::Center),
+        );
     }
     container(content)
-        .center_x(size.width.max(fit.width + 14.))
-        .height(
-            size.height
-                .max(fit.height + FRAME + CARD_CHROME + extra_height),
+        .center_x(
+            size.width
+                .max(fit.width + 14.)
+                .max(if hub.split { header_width } else { 0. }),
         )
-        .align_y(Alignment::Start)
+        .height(size.height.max(fit.height + FRAME + chrome))
+        .align_y(Alignment::Center)
         .into()
+}
+
+fn waiting_screen(label: &str, animate: bool, width: f32, height: f32) -> Element<'_, Message> {
+    let mut status = column![].spacing(12).align_x(Alignment::Center);
+    if animate {
+        status = status.push(canvas(Spinner).width(24).height(24));
+    }
+    status = status.push(
+        text(label)
+            .size(BODY)
+            .style(secondary_text)
+            .width(Length::Fill)
+            .align_x(Alignment::Center),
+    );
+    container(status)
+        .padding(16)
+        .center_x(width)
+        .center_y(height.max(140.))
+        .into()
+}
+
+struct Spinner;
+struct SpinnerState(std::time::Instant);
+impl Default for SpinnerState {
+    fn default() -> Self {
+        Self(std::time::Instant::now())
+    }
+}
+impl canvas::Program<Message> for Spinner {
+    type State = SpinnerState;
+
+    fn draw(
+        &self,
+        state: &Self::State,
+        renderer: &iced::Renderer,
+        theme: &Theme,
+        bounds: iced::Rectangle,
+        _cursor: iced::mouse::Cursor,
+    ) -> Vec<canvas::Geometry> {
+        let mut frame = canvas::Frame::new(renderer, bounds.size());
+        let angle = state.0.elapsed().as_secs_f32() * std::f32::consts::TAU;
+        let arc = canvas::Path::new(|path| {
+            path.arc(canvas::path::Arc {
+                center: frame.center(),
+                radius: 9.,
+                start_angle: iced::Radians(angle),
+                end_angle: iced::Radians(angle + std::f32::consts::TAU * 0.75),
+            });
+        });
+        frame.stroke(
+            &arc,
+            canvas::Stroke::default()
+                .with_width(2.)
+                .with_color(theme.palette().primary),
+        );
+        vec![frame.into_geometry()]
+    }
 }

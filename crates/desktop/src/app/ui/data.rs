@@ -149,20 +149,20 @@ pub(super) fn storage_usage(hub: &Hub) -> Element<'_, Message> {
 pub(super) fn device_data(hub: &Hub, editable: bool, dirty: bool) -> Element<'_, Message> {
     let lang = hub.language;
     let mut fields = column![
-        horizontal_rule(1),
-        text(lang.tr("Dữ liệu")).size(BODY),
-        muted(lang.tr("Các thao tác dữ liệu yêu cầu máy đã dừng.")),
-        button(text(lang.tr("Tạo bản sao lưu")).size(13))
-            .padding(12)
-            .width(Length::Fill)
-            .on_press_maybe((editable && !dirty).then_some(Message::Backup)),
-        muted(lang.tr("Tạo bản sao có thể cần vài phút và dung lượng tương đương dữ liệu máy.")),
+        hint(
+            button(text(lang.tr("Tạo bản sao lưu")).size(13))
+                .padding(12)
+                .width(Length::Fill)
+                .on_press_maybe((editable && !dirty).then_some(Message::Backup)),
+            lang.tr("Tạo bản sao có thể cần vài phút và dung lượng tương đương dữ liệu máy."),
+            iced::widget::tooltip::Position::Top,
+        ),
         text(lang.tr("Khôi phục dữ liệu")).size(BODY),
         button(
             text(lang.tr(if hub.catalog_loading {
                 "Đang tìm bản sao…"
             } else {
-                "Tìm / làm mới bản sao"
+                "Tìm bản sao lưu"
             }))
             .size(13)
         )
@@ -173,6 +173,9 @@ pub(super) fn device_data(hub: &Hub, editable: bool, dirty: bool) -> Element<'_,
         ),
     ]
     .spacing(GAP);
+    if !editable && !dirty && hub.running() {
+        fields = fields.push(muted(lang.tr("Dừng máy để thay đổi dữ liệu.")));
+    }
     if let Some(error) = &hub.catalog_error {
         fields = fields
             .push(text(lang.tr("Không đọc được danh sách. Hãy thử làm mới.")).style(error_text))
@@ -258,9 +261,7 @@ pub(super) fn device_data(hub: &Hub, editable: bool, dirty: bool) -> Element<'_,
                         .map(|id| Message::AskDelete(id.clone())),
                 ),
         )
-        .push(muted(lang.tr(
-            "Xóa dữ liệu máy và giải phóng dung lượng. Cần xác nhận trước khi xóa.",
-        )))
+        .push(muted(lang.tr("Xóa vĩnh viễn dữ liệu máy.")))
         .push(
             tool(lang.tr("Dung lượng dữ liệu"), Message::MeasureStorage).on_press_maybe(
                 (!hub.busy && !hub.stale && !hub.storage_loading)
