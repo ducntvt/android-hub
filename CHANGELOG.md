@@ -5,8 +5,38 @@ see [Releasing](docs/RELEASING.md).
 
 ## Unreleased
 
-- Rename workspace modes to Single view / Split view (Đơn / Chia đôi in
-  Vietnamese), with tooltips explaining each layout.
+## [0.3.0] - 2026-12-10
+
+### Changed
+
+- Simplify the workspace with compact History and zoom controls, on-demand search,
+  focus mode, and a Start-only card for stopped devices. Remove the permanent footer
+  and balance spacing around the device and navigation bar.
+- Keep Stop beside its target device and use a power symbol to distinguish it
+  from Single view and Android Recents. Retain device/session confirmation.
+- Shorten English and Vietnamese notifications and help text. Show configuration
+  first, with Data, Diagnostics and shortcut help available on demand; show Save
+  and Discard only when settings have changed.
+- Use clearer Single view / Split view controls and compact split-device selectors.
+- Set Android display density and font size to the smallest Settings steps after
+  each explicit Start. Attaching to an existing session and reconnecting preserve
+  manual settings.
+
+### Fixed
+
+- Show startup and reconnect progress once inside the device canvas. Transient ADB
+  transport failures during boot retry automatically instead of showing a premature
+  error. Successful Start/Stop operations no longer produce redundant toasts.
+- Preserve unsaved settings across focus/search changes, keep Stop bound to its
+  confirmed device and session, and retain device names in backup/restore feedback.
+
+### Compatibility and limits
+
+- Existing devices, SDK settings, backups and Android images are retained; no data
+  migration or dependency upgrades are included. An explicit Start now resets the
+  guest's display and font sizes to the smallest steps.
+- Apple Silicon, macOS 15 or later. Builds remain ad-hoc signed and are not notarized.
+  Fresh-machine SDK installation and game performance remain separately qualified.
 
 ## [0.2.0] - 2026-11-19
 

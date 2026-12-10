@@ -132,16 +132,28 @@ impl Feedback {
 
 impl Hub {
     pub(super) fn notify(&mut self, kind: Kind, title: &'static str, details: Option<String>) {
-        self.feedback.push(kind, title, None, details);
+        self.notify_subject(kind, title, None, details);
+    }
+    pub(super) fn notify_subject(
+        &mut self,
+        kind: Kind,
+        title: &'static str,
+        subject: Option<String>,
+        details: Option<String>,
+    ) {
+        self.feedback.push(kind, title, subject, details);
     }
     pub(super) fn error(&mut self, title: &'static str, error: String) {
         self.notify(Kind::Error, title, Some(error));
     }
     pub(super) fn work_feedback(&mut self, work: &Work, error: Option<&String>) {
-        if matches!(work, Work::Poll(_)) && error.is_none() {
-            return;
-        }
-        if matches!(work, Work::Initialize) && error.is_none() {
+        // The device canvas already reflects successful Start/Stop operations.
+        // Keep failures actionable without adding a second success status.
+        if matches!(
+            work,
+            Work::Initialize | Work::Poll(_) | Work::Start(_) | Work::Stop(..)
+        ) && error.is_none()
+        {
             return;
         }
         let (success, failure, subject) = match work {
@@ -153,12 +165,12 @@ impl Hub {
             ),
             Work::Stop(id, _) => ("Đã dừng máy", "Chưa dừng được máy", self.device_name(id)),
             Work::Save(p, _) => (
-                "Đã lưu. Cấu hình áp dụng khi mở máy.",
+                "Đã lưu cấu hình",
                 "Không lưu được cấu hình",
                 Some(p.name.clone()),
             ),
             Work::InstallApk(p) => (
-                "Đã cài APK. Hub không tự mở ứng dụng.",
+                "Đã cài APK",
                 "Chưa xác nhận cài APK thành công",
                 Some(p.name.clone()),
             ),
@@ -173,7 +185,7 @@ impl Hub {
                 Some(p.device.profile.name.clone()),
             ),
             Work::UndoRemove(p) => (
-                "Đã đưa máy trở lại. Chọn máy và Khởi động để dùng.",
+                "Đã đưa máy trở lại",
                 "Chưa xác nhận đưa máy trở lại",
                 Some(p.profile.name.clone()),
             ),
@@ -329,6 +341,7 @@ impl Hub {
                 | Message::FrameReady(..)
                 | Message::ReleaseInputs
                 | Message::BootObserved(..)
+                | Message::BootPrepared(..)
                 | Message::ConnectivityFinished(..)
                 | Message::Loaded(..)
                 | Message::ReceiptsLoaded(..)

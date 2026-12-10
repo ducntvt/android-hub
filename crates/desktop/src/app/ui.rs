@@ -43,6 +43,17 @@ impl std::fmt::Display for ResolutionChoice {
     }
 }
 
+#[derive(Clone, PartialEq, Eq)]
+struct ZoomChoice {
+    percent: u16,
+    label: String,
+}
+impl std::fmt::Display for ZoomChoice {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.label)
+    }
+}
+
 fn button<'a>(content: impl Into<Element<'a, Message>>) -> focus::Button<'a> {
     focus::Button::new(content).style(pill)
 }
@@ -59,6 +70,52 @@ fn icon_tool(symbol: Icon, message: Message) -> focus::Button<'static> {
 }
 fn muted(value: &str) -> iced::widget::Text<'_> {
     text(value).size(13).style(secondary_text)
+}
+
+/// Sidebar summaries stay brief; the full lifecycle phase remains in a tooltip.
+fn compact_device_phase<'a>(hub: &'a Hub, id: &str) -> &'a str {
+    let label = if let Some(action) = &hub.lifecycle_action
+        && action.id == id
+    {
+        if action.starting {
+            "Đang khởi động…"
+        } else {
+            "Đang dừng…"
+        }
+    } else if hub.lifecycle_errors.contains_key(id) {
+        "Cần kiểm tra"
+    } else if let Some(check) = hub.boot_checks.get(id) {
+        if hub
+            .displays
+            .get(id)
+            .is_some_and(|d| d.received_frame && d.error.is_some())
+        {
+            "Đang kết nối lại…"
+        } else if check.failure().is_some() {
+            "Cần kiểm tra"
+        } else if check.result.is_none() {
+            "Đang kiểm tra…"
+        } else if !check
+            .result
+            .as_ref()
+            .is_some_and(|r| r.as_ref().is_ok_and(|v| v.completed))
+        {
+            "Đang khởi động…"
+        } else if hub
+            .displays
+            .get(id)
+            .is_some_and(|d| d.image.is_some() && d.session.input_generation().is_some())
+        {
+            "Sẵn sàng"
+        } else {
+            "Đang kết nối…"
+        }
+    } else if hub.stale {
+        "Đang kiểm tra…"
+    } else {
+        "Đã dừng"
+    };
+    hub.language.tr(label)
 }
 /// One compact help treatment for toolbars, notifications and long hints.
 fn hint<'a>(
@@ -173,13 +230,17 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
                     device_icon,
                     column![
                         text(&p.name).size(16).wrapping(text::Wrapping::WordOrGlyph),
-                        text(format!(
-                            "{} · {}",
-                            compact_device_version(hub, Some(&p.id)),
-                            hub.device_phase(&p.id)
-                        ))
-                        .size(CAPTION)
-                        .style(secondary_text)
+                        hint(
+                            text(format!(
+                                "{} · {}",
+                                compact_device_version(hub, Some(&p.id)),
+                                compact_device_phase(hub, &p.id)
+                            ))
+                            .size(CAPTION)
+                            .style(secondary_text),
+                            &hub.device_phase(&p.id),
+                            iced::widget::tooltip::Position::Right,
+                        )
                     ]
                     .spacing(5)
                     .width(Length::Fill)
@@ -246,42 +307,60 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             },
         )));
     }
-    let sidebar = container(
-        column![
-            row![
-                logo(),
-                text("Android Hub").size(18),
-                Space::with_width(Length::Fill),
-                button(container(icon(Icon::Plus)).center_x(36).center_y(36))
-                    .padding(0)
-                    .style(pill)
-                    .on_press_maybe(available.then_some(Message::Create))
-            ]
-            .spacing(6)
-            .align_y(Alignment::Center),
+    let show_search = hub.search_open
+        || !hub.search.is_empty()
+        || hub.state.as_ref().is_some_and(|s| s.profiles.len() >= 6);
+    let mut sidebar_content = column![
+        row![
+            logo(),
+            text("Android Hub").size(16),
+            Space::with_width(Length::Fill),
+            hint(
+                button(icon(Icon::Plus))
+                    .padding(7)
+                    .style(quiet)
+                    .on_press_maybe(available.then_some(Message::Create)),
+                lang.tr("Tạo máy Android"),
+                iced::widget::tooltip::Position::Right
+            ),
+            hint(
+                icon_tool(Icon::Search, Message::ToggleSearch).style(quiet),
+                lang.tr("Tìm thiết bị…"),
+                iced::widget::tooltip::Position::Right
+            )
+        ]
+        .spacing(4)
+        .align_y(Alignment::Center),
+    ]
+    .spacing(16);
+    if show_search {
+        sidebar_content = sidebar_content.push(
             text_input(lang.tr("Tìm thiết bị…"), &hub.search)
                 .id("device-search")
                 .on_input(Message::Search)
                 .padding([9, 12])
                 .size(BODY),
-            muted(lang.tr("THIẾT BỊ")),
-            scroll::vertical(devices).height(Length::Fill),
-            button(
-                row![
-                    icon(Icon::Settings),
-                    text(lang.tr("Cài đặt Hub")).size(BODY)
-                ]
-                .spacing(10)
-                .align_y(Alignment::Center)
-            )
-            .width(Length::Fill)
-            .padding([12, 14])
-            .style(pill)
-            .on_press_maybe((!hub.busy).then_some(Message::OpenPreferences)),
-        ]
-        .spacing(20),
+        );
+    }
+    let sidebar = container(
+        sidebar_content
+            .push(scroll::vertical(devices).height(Length::Fill))
+            .push(
+                button(
+                    row![
+                        icon(Icon::Settings),
+                        text(lang.tr("Cài đặt Hub")).size(BODY)
+                    ]
+                    .spacing(10)
+                    .align_y(Alignment::Center),
+                )
+                .width(Length::Fill)
+                .padding([12, 14])
+                .style(quiet)
+                .on_press_maybe((!hub.busy).then_some(Message::OpenPreferences)),
+            ),
     )
-    .padding(20)
+    .padding(16)
     .width(250)
     .height(Length::Fill)
     .style(|theme| surface(theme, Surface::Panel, 0.));
@@ -294,135 +373,170 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
                 .iter()
                 .find(|p| Some(&p.id) == hub.selected.as_ref())
         })
-        .map(|p| p.name.as_str())
-        .unwrap_or(lang.tr("Thiết bị của bạn"));
-    let toolbar = container(
-        row![
-            hint(
-                icon_tool(Icon::Sidebar, Message::ToggleSidebar),
-                lang.tr(if hub.sidebar_collapsed {
-                    "Hiện danh sách"
-                } else {
-                    "Ẩn danh sách"
-                }),
-                iced::widget::tooltip::Position::Bottom
-            ),
-            column![
-                text(title).size(20),
-                text(compact_device_version(hub, hub.selected.as_deref()))
-                    .size(CAPTION)
-                    .style(secondary_text)
-            ]
-            .spacing(4)
-            .width(Length::Fill),
-            row![
-                hint(
-                    tool(lang.tr("Đơn"), Message::SetSplit(false)).style(if !hub.split {
-                        primary
-                    } else {
-                        pill
-                    }),
-                    lang.tr("Hiển thị một thiết bị"),
-                    iced::widget::tooltip::Position::Bottom
-                ),
-                hint(
-                    tool(lang.tr("Chia đôi"), Message::SetSplit(true)).style(if hub.split {
-                        primary
-                    } else {
-                        pill
-                    }),
-                    lang.tr("Hiển thị hai thiết bị cạnh nhau"),
-                    iced::widget::tooltip::Position::Bottom
-                )
-            ]
-            .spacing(3),
-            row![
-                hint(
-                    icon_tool(Icon::Minus, Message::Zoom(hub.zoom - 0.1)),
-                    lang.tr("Thu nhỏ"),
-                    iced::widget::tooltip::Position::Bottom
-                ),
-                tool(
-                    if (hub.zoom - 1.).abs() < 0.01 {
-                        lang.tr("Vừa khung").to_owned()
-                    } else {
-                        format!("{:.0}% · {}", hub.zoom * 100., lang.tr("khung"))
-                    },
-                    Message::Zoom(1.)
-                ),
-                hint(
-                    icon_tool(Icon::Plus, Message::Zoom(hub.zoom + 0.1)),
-                    lang.tr("Phóng to"),
-                    iced::widget::tooltip::Position::Bottom
-                )
-            ]
-            .spacing(3),
-            tool(lang.tr("Cấu hình"), Message::ToggleSettings).style(if hub.settings_open {
-                primary
+        .map(|p| p.name.clone())
+        .unwrap_or_else(|| lang.tr("Thiết bị của bạn").to_owned());
+    let mut toolbar_controls = row![].spacing(8).align_y(Alignment::Center);
+    if !hub.workspace_focus {
+        toolbar_controls = toolbar_controls.push(hint(
+            icon_tool(Icon::Sidebar, Message::ToggleSidebar).style(quiet),
+            lang.tr(if hub.sidebar_collapsed {
+                "Hiện danh sách"
             } else {
-                pill
-            })
-        ]
-        .spacing(14)
-        .align_y(Alignment::Center),
-    )
-    .padding([18, 24]);
+                "Ẩn danh sách"
+            }),
+            iced::widget::tooltip::Position::Bottom,
+        ));
+    }
+    toolbar_controls = toolbar_controls.push(
+        text(if hub.split {
+            "Android Hub".to_owned()
+        } else {
+            title.clone()
+        })
+        .size(18)
+        .width(Length::Fill),
+    );
+    if !hub.split
+        && !hub.modal_open()
+        && hub.input_focus.is_some()
+        && hub.input_focus == hub.selected
+    {
+        toolbar_controls = toolbar_controls.push(hint(
+            icon(Icon::Keyboard),
+            lang.tr("Đang nhận bàn phím"),
+            iced::widget::tooltip::Position::Bottom,
+        ));
+    }
+    if !hub.split && hub.running() {
+        toolbar_controls = toolbar_controls.push(hint(
+            icon_tool(Icon::Stop, Message::AskStop)
+                .style(quiet)
+                .on_press_maybe(available.then_some(Message::AskStop)),
+            &localized_format!(lang, "Dừng {}…", "Stop {}…", title),
+            iced::widget::tooltip::Position::Bottom,
+        ));
+    }
+    if !hub.workspace_focus {
+        let zoom_choice = |percent| ZoomChoice {
+            percent,
+            label: if percent == 100 {
+                lang.tr("Vừa khung").to_owned()
+            } else {
+                format!("{percent}%")
+            },
+        };
+        let current_zoom = (hub.zoom * 100.).round() as u16;
+        let mut zoom_levels = vec![50, 75, 100, 125, 150, 175, 200];
+        if !zoom_levels.contains(&current_zoom) {
+            zoom_levels.push(current_zoom);
+            zoom_levels.sort_unstable();
+        }
+        toolbar_controls =
+            toolbar_controls
+                .push(
+                    row![
+                        hint(
+                            button(icons::selected_icon(Icon::SingleView, !hub.split))
+                                .padding(8)
+                                .on_press(Message::SetSplit(false))
+                                .style(if !hub.split { primary } else { quiet }),
+                            lang.tr("Đơn"),
+                            iced::widget::tooltip::Position::Bottom
+                        ),
+                        hint(
+                            button(icons::selected_icon(Icon::SplitView, hub.split))
+                                .padding(8)
+                                .on_press(Message::SetSplit(true))
+                                .style(if hub.split { primary } else { quiet }),
+                            lang.tr("Chia đôi"),
+                            iced::widget::tooltip::Position::Bottom
+                        )
+                    ]
+                    .spacing(3),
+                )
+                .push(
+                    pick_list(
+                        zoom_levels.into_iter().map(zoom_choice).collect::<Vec<_>>(),
+                        Some(zoom_choice(current_zoom)),
+                        |choice| Message::Zoom(f32::from(choice.percent) / 100.),
+                    )
+                    .padding([8, 10])
+                    .text_size(13)
+                    .width(110),
+                )
+                .push(hint(
+                    button(
+                        row![icon(Icon::History)]
+                            .push_maybe(
+                                hub.history_unread
+                                    .then(|| text("•").size(14).style(accent_text)),
+                            )
+                            .spacing(2)
+                            .align_y(Alignment::Center),
+                    )
+                    .padding(8)
+                    .style(if hub.history_open { pill } else { quiet })
+                    .on_press(Message::OpenHistory),
+                    lang.tr("Lịch sử"),
+                    iced::widget::tooltip::Position::Bottom,
+                ))
+                .push(hint(
+                    icon_tool(Icon::Settings, Message::ToggleSettings)
+                        .style(if hub.settings_open { pill } else { quiet }),
+                    lang.tr("Cấu hình"),
+                    iced::widget::tooltip::Position::Bottom,
+                ));
+    }
+    toolbar_controls = toolbar_controls.push(hint(
+        button(icons::selected_icon(Icon::Focus, hub.workspace_focus))
+            .padding(8)
+            .on_press(Message::ToggleWorkspaceFocus)
+            .style(if hub.workspace_focus { primary } else { quiet }),
+        lang.tr(if hub.workspace_focus {
+            "Thoát chế độ tập trung"
+        } else {
+            "Chế độ tập trung"
+        }),
+        iced::widget::tooltip::Position::Bottom,
+    ));
+    let toolbar = container(toolbar_controls).padding([10, 16]);
 
     let stage = workspace::view(hub);
     let mut workspace = row![stage];
-    if hub.history_open {
-        workspace = workspace.push(feedback::history(hub));
-    } else if hub.preferences_open {
-        workspace = workspace.push(preferences::view(hub));
-    } else if hub.sdk_open {
-        workspace = workspace.push(sdk::view(hub));
-    } else if hub.storage_open {
-        workspace = workspace.push(storage_usage(hub));
-    } else if hub.removed_open {
-        workspace = workspace.push(removed_devices(hub));
-    } else if hub.settings_open {
-        workspace = workspace.push(settings::view(hub));
+    if !hub.workspace_focus {
+        if hub.history_open {
+            workspace = workspace.push(feedback::history(hub));
+        } else if hub.preferences_open {
+            workspace = workspace.push(preferences::view(hub));
+        } else if hub.sdk_open {
+            workspace = workspace.push(sdk::view(hub));
+        } else if hub.storage_open {
+            workspace = workspace.push(storage_usage(hub));
+        } else if hub.removed_open {
+            workspace = workspace.push(removed_devices(hub));
+        } else if hub.settings_open {
+            workspace = workspace.push(settings::view(hub));
+        }
     }
-    let mut content = column![toolbar, horizontal_rule(1), workspace.height(Length::Fill)];
-    let action: Element<'_, Message> = if hub.running() {
-        button(text(localized_format!(lang, "Dừng {}…", "Stop {}…", title)))
-            .style(pill)
-            .on_press_maybe(available.then_some(Message::AskStop))
-            .padding([8, 18])
-            .into()
-    } else {
-        Space::with_width(0).into()
-    };
-    content = content.push(horizontal_rule(1)).push(
-        container(
-            row![
-                text(lang.diagnostic(if hub.busy {
-                    &hub.notice
-                } else if hub.stale {
+    let mut content = column![toolbar, horizontal_rule(1)];
+    // Keep actionable/background progress visible, without a permanent Ready footer.
+    if hub.stale || (hub.busy && hub.lifecycle_action.is_none() && !hub.modal_open()) {
+        content = content.push(
+            container(
+                text(lang.diagnostic(if hub.stale {
                     "Chưa đọc được trạng thái máy"
                 } else {
-                    "Sẵn sàng"
+                    &hub.notice
                 }))
                 .size(CAPTION)
-                .style(secondary_text)
-                .width(Length::Fill),
-                tool(
-                    if hub.history_unread {
-                        lang.tr("Lịch sử · Có cập nhật")
-                    } else {
-                        lang.tr("Lịch sử")
-                    },
-                    Message::OpenHistory
-                ),
-                action
-            ]
-            .spacing(GAP)
-            .align_y(Alignment::Center),
-        )
-        .padding([12, 24]),
-    );
+                .style(secondary_text),
+            )
+            .padding([6, 16]),
+        );
+    }
+    content = content.push(workspace.height(Length::Fill));
     let mut layout = row![];
-    if !hub.sidebar_collapsed {
+    if !hub.sidebar_collapsed && !hub.workspace_focus {
         layout = layout.push(sidebar);
     }
     let base = container(

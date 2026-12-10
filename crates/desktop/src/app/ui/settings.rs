@@ -1,5 +1,5 @@
 use super::*;
-use iced::widget::column;
+use iced::widget::{column, tooltip};
 
 pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     let lang = hub.language;
@@ -16,23 +16,32 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     let editable = !hub.busy && !hub.stale && !hub.running();
     let runtime = hub.state.as_ref().and_then(|s| s.runtime.get(&p.id));
     let dirty = hub.has_unsaved_settings();
-    let mut fields = column![
-        text(lang.tr(if dirty { "Chưa lưu" } else { "Đã lưu" }))
-            .size(CAPTION)
-            .style(if dirty { accent_text } else { secondary_text }),
+    let mut fields = column![hint(
         text(device_version(hub, Some(&p.id)))
             .size(CAPTION)
             .style(secondary_text),
-        muted(
-            lang.tr("Phiên bản Android cố định sau khi tạo. Muốn dùng bản khác, hãy tạo máy mới.")
-        ),
-        text(lang.tr("Thiết bị")).size(BODY),
-        muted(lang.tr("Tên thiết bị")),
-        text_input(lang.tr("Tên máy"), &p.name)
-            .padding(10)
-            .on_input_maybe(editable.then_some(Message::Name)),
-    ]
+        lang.tr("Đổi phiên bản bằng cách tạo máy mới."),
+        tooltip::Position::Bottom,
+    ),]
     .spacing(GAP);
+    // Keep the input at the same child index when the first edit makes it dirty.
+    // Inserting a separate status above it would replace its Iced focus state.
+    let name_label = if dirty {
+        format!("{} · {}", lang.tr("Tên thiết bị"), lang.tr("Chưa lưu"))
+    } else {
+        lang.tr("Tên thiết bị").to_owned()
+    };
+    fields = fields
+        .push(text(name_label).size(CAPTION).style(if dirty {
+            accent_text
+        } else {
+            secondary_text
+        }))
+        .push(
+            text_input(lang.tr("Tên máy"), &p.name)
+                .padding(10)
+                .on_input_maybe(editable.then_some(Message::Name)),
+        );
     if let Some(error) = super::super::settings::name_error(p) {
         fields = fields.push(text(lang.tr(error)).size(CAPTION).style(error_text));
     }
@@ -47,15 +56,19 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     }
     if !editable {
         fields = fields.push(muted(lang.tr(if hub.busy {
-            "Đang xử lý thao tác. Vui lòng chờ."
+            "Đang xử lý…"
         } else if hub.stale {
-            "Đang chờ cập nhật trạng thái thiết bị."
+            "Đang cập nhật trạng thái…"
         } else {
             "Dừng máy để chỉnh cấu hình."
         })));
     }
     fields = fields.push(horizontal_rule(1));
-    fields = fields.push(muted(lang.tr("Chiều khung màn hình")));
+    fields = fields.push(hint(
+        muted(lang.tr("Chiều khung màn hình")),
+        lang.tr("Game vẫn có thể tự chọn chiều màn hình."),
+        tooltip::Position::Bottom,
+    ));
     let orientation = if p.width > p.height {
         lang.tr("Ngang")
     } else {
@@ -105,9 +118,6 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     };
     fields = fields
         .push(resolution_control)
-        .push(muted(lang.tr(
-            "Áp dụng lần khởi động sau. Game vẫn có thể tự chọn chiều màn hình.",
-        )))
         .push(horizontal_rule(1))
         .push(text(lang.tr("Hiệu năng")).size(BODY));
     for (label, value, choices, message) in [
@@ -130,7 +140,15 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
             Message::Fps as fn(u32) -> Message,
         ),
     ] {
-        fields = fields.push(muted(lang.tr(label)));
+        fields = if label == "Giới hạn FPS" {
+            fields.push(hint(
+                muted(lang.tr(label)),
+                lang.tr("FPS là giới hạn cấu hình, không phải FPS game đang đo."),
+                tooltip::Position::Bottom,
+            ))
+        } else {
+            fields.push(muted(lang.tr(label)))
+        };
         let control: Element<'_, Message> = if editable {
             pick_list(choices, Some(value), message)
                 .width(Length::Fill)
@@ -153,55 +171,71 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
             );
         }
     }
-    fields = fields
-        .push_maybe((p.fps > 60).then(|| muted(lang.tr("90/120 FPS: không chọn cao hơn tần số màn hình Mac. Mức cao có thể tăng tải CPU/GPU, nhất là khi chạy nhiều máy."))))
-        .push(muted(
-            lang.tr("FPS là giới hạn cấu hình, không phải FPS game đang đo."),
-        ))
-        .push(muted(
-            lang.tr("Thay đổi áp dụng ở lần khởi động máy tiếp theo."),
-        ))
-        .push(
-            row![
-                button(text(lang.tr("Lưu cấu hình")).size(13))
-                    .style(primary)
-                    .padding(10)
-                    .on_press_maybe(hub.can_save_settings().then_some(Message::Save)),
-                button(text(lang.tr("Hủy thay đổi")).size(13))
-                    .style(pill)
-                    .padding(10)
-                    .on_press_maybe((dirty && !hub.busy).then_some(Message::DiscardSettings)),
-            ]
-            .spacing(8),
-        );
-    if let Some(r) = runtime {
+    if dirty {
         fields = fields
-            .push(horizontal_rule(1))
-            .push(text(lang.tr("Tài nguyên đang dùng")).size(BODY))
+            .push_maybe((p.fps > 60).then(|| muted(lang.tr("FPS cao có thể tăng tải CPU/GPU."))))
+            .push(muted(lang.tr("Áp dụng khi khởi động lại.")))
             .push(
-                text(format!(
-                    "CPU   {}",
-                    r.cpu_percent
-                        .map(|v| format!("{v:.1}%"))
-                        .unwrap_or("—".into())
-                ))
-                .size(BODY),
-            )
-            .push(
-                text(format!(
-                    "RAM   {}",
-                    r.rss_kib
-                        .map(|v| format!("{:.0} MiB", v as f64 / 1024.))
-                        .unwrap_or("—".into())
-                ))
-                .size(BODY),
-            )
-            .push(muted(
-                lang.tr("CPU 100% = một core.\nRSS chưa gồm GPU/helper."),
-            ));
+                row![
+                    button(text(lang.tr("Lưu cấu hình")).size(13))
+                        .style(primary)
+                        .padding(10)
+                        .on_press_maybe(hub.can_save_settings().then_some(Message::Save)),
+                    button(text(lang.tr("Hủy thay đổi")).size(13))
+                        .style(pill)
+                        .padding(10)
+                        .on_press_maybe((!hub.busy).then_some(Message::DiscardSettings)),
+                ]
+                .spacing(8),
+            );
     }
-    fields = fields.push(connectivity::view(hub));
-    fields = fields.push(data::device_data(hub, editable, dirty));
+    fields = fields.push(horizontal_rule(1)).push(disclosure(
+        lang.tr("Dữ liệu"),
+        hub.settings_data_open,
+        Message::ToggleSettingsData,
+    ));
+    if hub.settings_data_open {
+        fields = fields.push(data::device_data(hub, editable, dirty));
+    }
+    let checking = hub
+        .connectivity
+        .as_ref()
+        .is_some_and(|check| check.result.is_none());
+    let diagnostics_open = hub.settings_diagnostics_open || checking;
+    fields = fields.push(horizontal_rule(1)).push(disclosure(
+        lang.tr("Chẩn đoán"),
+        diagnostics_open,
+        Message::ToggleSettingsDiagnostics,
+    ));
+    if diagnostics_open {
+        if let Some(r) = runtime {
+            fields = fields
+                .push(hint(
+                    text(lang.tr("Tài nguyên đang dùng")).size(BODY),
+                    lang.tr("CPU 100% = một core.\nRSS chưa gồm GPU/helper."),
+                    tooltip::Position::Bottom,
+                ))
+                .push(
+                    text(format!(
+                        "CPU   {}",
+                        r.cpu_percent
+                            .map(|v| format!("{v:.1}%"))
+                            .unwrap_or("—".into())
+                    ))
+                    .size(BODY),
+                )
+                .push(
+                    text(format!(
+                        "RAM   {}",
+                        r.rss_kib
+                            .map(|v| format!("{:.0} MiB", v as f64 / 1024.))
+                            .unwrap_or("—".into())
+                    ))
+                    .size(BODY),
+                );
+        }
+        fields = fields.push(connectivity::view(hub));
+    }
     side_panel(
         panel_header(
             lang.tr("Cấu hình thiết bị"),
@@ -217,4 +251,21 @@ fn readonly_value<'a>(value: impl Into<String>) -> Element<'a, Message> {
         .width(Length::Fill)
         .style(|theme| surface(theme, Surface::Raised, 6.))
         .into()
+}
+
+/// Compact disclosure keeps optional information out of the default inspector.
+pub(super) fn disclosure(label: &str, open: bool, message: Message) -> Element<'_, Message> {
+    button(
+        row![
+            text(label).size(BODY).width(Length::Fill),
+            text(if open { "−" } else { "+" }).size(BODY),
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center),
+    )
+    .padding([8, 0])
+    .width(Length::Fill)
+    .style(quiet)
+    .on_press(message)
+    .into()
 }

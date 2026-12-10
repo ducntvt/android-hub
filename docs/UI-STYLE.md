@@ -28,20 +28,60 @@ helper in `ui.rs`, and the existing keyboard-aware wrappers in `ui/focus.rs`.
 All current tooltip call sites use `hint`; text inputs and pickers receive the
 shared styling through their wrappers.
 
-`ui/icons.rs` owns thirteen small SVGs. Handles are initialized once, and Iced caches
+`ui/icons.rs` owns fifteen small SVGs. Handles are initialized once, and Iced caches
 their rasterization by size and color. This replaces the aliased canvas icon
 paths without enabling full-window MSAA on the Android video canvas. Rotation
 uses one clear arrow around the device, with all strokes inside its viewport.
 Normal, hovered and pressed icons share the same geometry.
 
-Device cards use one navigation bar: Back, Home, Recents, then Rotate, Clipboard
-and Install APK. Icons share compact tooltips and shrink their horizontal padding
-in narrow split views. APK remains accessible when the screen stream reconnects.
-Single-device names and Android versions live in the main header; split cards
-retain their picker and compact version. API and configured-image details live
+Running device cards use one navigation bar: Back, Home, Recents, then Rotate,
+Clipboard and Install APK. Stopped cards show only Start, plus an actionable
+failure if present; omit the disabled navigation bar and ANDROID label.
+Center the complete device/control group vertically within 16pt stage padding.
+Fit reserves only visible chrome: 44pt navigation, 42pt split header and 36pt retry
+action, with 8pt between elements. Do not retain empty footer/status space.
+Icons share compact tooltips and shrink their horizontal padding in narrow split
+views. APK remains accessible when the screen stream reconnects.
+Single-device names live in the main header; split cards
+use a centered header sharing the visible device frame width, not the full slot
+width. This keeps the picker aligned above portrait devices on wide windows.
+Use a compact 42pt header with a transparent device picker (up to 220pt),
+and keyboard-focus indication. Keep lifecycle status out of the header;
+the stopped-device placeholder already offers Start.
+Versions remain available in the sidebar and device settings rather than repeating
+in every heading. Do not add a redundant information icon. Never wrap a picker in a tooltip: its overlay
+can obscure the open menu. The menu uses a muted selection tint and marks the current device
+with a check. Keyboard selection and focus behavior remain unchanged.
+API and configured-image details live
 in device settings. Normal readiness has no extra workspace label; the keyboard
-focus caption and screen border indicate the actual input target. Boot, reconnect
-and failure states remain visible, with the existing retry action.
+keyboard icon and screen border indicate the actual input target. Show startup
+and reconnect progress once, centered in the device canvas with a small spinner.
+Only call it reconnecting after that display session has received a frame.
+Hide progress when frames arrive. Intermediate boot-probe failures keep the
+spinner running while automatic retries continue; show the retry action only
+when observation finishes with an error. Diagnostic details are available on
+the retry button, never in a tooltip covering the device canvas.
+Successful Start/Stop operations do not create toasts; failures still do.
+
+There is no permanent Ready footer. History is a toolbar icon with an unread dot;
+Stop uses a power symbol (not a square), is placed beside its device and confirms
+that device's name and PID. Keep
+non-lifecycle busy work and stale-state warnings visible in a conditional strip.
+Zoom uses one picker. For fewer than six devices, search is collapsed until the
+search icon or Cmd+F is used; a nonempty query stays visible. Workspace focus mode
+keeps device identity, Stop and a visible exit control, preserving draft settings
+and prior sidebar preference. Cmd+F restores the sidebar and search field.
+
+Notifications use a compact title row with a target only when needed. Persistent
+errors retain Details; safe-summary Copy error is available inside the detail
+dialog. Do not repeat a generic Success/Information heading or keyboard manual
+on every card/dialog. Keep irreversible effects explicit in confirmations.
+
+Device settings show editable configuration first. Data and Diagnostics are
+disclosures, as is shortcut help in Hub settings. Clean settings do not show a
+Saved label or disabled Save/Discard buttons. Edited settings show their actions
+and one next-start note. Put technical version/FPS/resource explanations in
+contextual help; important validation and conflict warnings remain visible.
 
 Inspectors share `ui/panels.rs`: a fixed 18pt heading with a right-aligned 36pt
 close control, a separator, and an independently scrolling body. Keep actions at
@@ -65,3 +105,7 @@ form actions cannot sit under the rail. Rails have no painted background and
 only appear on overflow; do not use Iced 0.13 `Scrollbar::spacing`, which forces
 empty rails. Workspace scrollbars share the style while retaining the existing
 zoom, stage padding and guest pointer coordinate mapping.
+
+Workspace view-mode buttons use a single rounded frame and two side-by-side frames.
+Both share the 20pt SVG viewport and 1.6pt stroke. Mode names live in localized
+tooltips; the selected mode retains its accent background with contrasting icon.

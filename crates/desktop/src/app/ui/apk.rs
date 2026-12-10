@@ -56,14 +56,10 @@ pub(super) fn dialog(hub: &Hub) -> Element<'_, Message> {
             fields = fields.push(container(scroll::vertical(targets)).max_height(280));
         }
     }
-    fields = fields
-        .push(
-            tool(lang.tr("Hủy"), Message::CancelModal)
-                .style(move |theme, status| feedback::focused(pill(theme, status), focus == 0)),
-        )
-        .push(muted(
-            lang.tr("Tab: chuyển nút · Enter: chọn nút có viền · Esc: đóng"),
-        ));
+    fields = fields.push(
+        tool(lang.tr("Hủy"), Message::CancelModal)
+            .style(move |theme, status| feedback::focused(pill(theme, status), focus == 0)),
+    );
     container(fields)
         .padding(24)
         .max_width(560)

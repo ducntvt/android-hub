@@ -159,3 +159,7 @@ If you want automation, a 10-line bash script can parse and run them — but the
 - [US-054 — App ZIP and DMG releases](US-054-app-and-dmg-release.md) — implemented
 
 - [US-055 — Uninstall Android Hub and owned data](US-055-uninstall-android-hub.md) — implemented
+
+- [US-056 — Simplify workspace, settings and feedback](US-056-simplify-workspace-and-feedback.md) — implemented
+
+- [US-057 — Smallest Android display on Start](US-057-smallest-android-display-on-start.md) — implemented

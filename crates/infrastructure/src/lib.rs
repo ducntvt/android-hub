@@ -9,6 +9,7 @@ pub use sdk::{
 mod apk;
 mod backup;
 mod catalog;
+mod compact_display;
 mod connectivity;
 mod creation;
 mod file_lock;

@@ -137,9 +137,10 @@ impl Hub {
         let target = target.clone();
         if !self.apk_request_current(request) || !self.apk_target_current(&target) {
             self.apk_request = None;
-            self.notify(
+            self.notify_subject(
                 Kind::Error,
                 "Thiết bị đã thay đổi; chọn lại APK để xác nhận",
+                Some(target.name),
                 None,
             );
             return Task::none();
@@ -173,9 +174,10 @@ impl Hub {
             || target.as_ref().is_some_and(|t| !self.apk_target_current(t))
         {
             self.apk_request = None;
-            self.notify(
+            self.notify_subject(
                 Kind::Error,
                 "Thiết bị đã thay đổi; chọn lại APK để xác nhận",
+                target.as_ref().map(|t| t.name.clone()),
                 None,
             );
             return;
@@ -183,7 +185,12 @@ impl Hub {
         match result {
             Err(error) => {
                 self.apk_request = None;
-                self.error("Không đọc được file APK", error);
+                self.notify_subject(
+                    Kind::Error,
+                    "Không đọc được file APK",
+                    target.map(|t| t.name),
+                    Some(error),
+                );
             }
             Ok(file) => {
                 self.apk_request.as_mut().unwrap().stage = Stage::Choosing(file);
@@ -229,9 +236,10 @@ impl Hub {
             {
                 return self.launch(Work::InstallApk(p));
             }
-            self.notify(
+            self.notify_subject(
                 Kind::Error,
                 "Thiết bị đã thay đổi; chọn lại APK để xác nhận",
+                Some(p.name),
                 None,
             );
         }
