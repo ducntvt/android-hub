@@ -37,7 +37,10 @@ impl Slots {
 
 pub(super) const STAGE_PADDING: f32 = 16.;
 pub(super) const SLOT_GAP: f32 = 20.;
-pub(super) const CARD_CHROME: f32 = 80.;
+pub(super) const CARD_GAP: f32 = 8.;
+pub(super) const NAVIGATION_HEIGHT: f32 = 44.;
+pub(super) const DEVICE_HEADER_HEIGHT: f32 = 42.;
+pub(super) const RETRY_HEIGHT: f32 = 36.;
 pub(super) const FRAME: f32 = 14.;
 
 /// Six 20pt icons, six 2pt gaps, a 9pt divider and 8pt outer padding.
@@ -46,11 +49,11 @@ pub(super) fn navigation_padding(slot_width: f32) -> f32 {
 }
 
 /// Zoom is relative to Fit, not guest pixels or the stream's capped resolution.
-pub(super) fn screen_size(slot: Size, frame: (u32, u32), zoom: f32) -> Size {
+pub(super) fn screen_size(slot: Size, frame: (u32, u32), zoom: f32, chrome: f32) -> Size {
     let w = frame.0.max(1) as f32;
     let h = frame.1.max(1) as f32;
     let available_w = (slot.width - FRAME).max(1.);
-    let available_h = (slot.height - CARD_CHROME - FRAME).max(1.);
+    let available_h = (slot.height - chrome - FRAME).max(1.);
     let scale = (available_w / w).min(available_h / h) * zoom;
     Size::new(w * scale, h * scale)
 }
@@ -111,18 +114,25 @@ mod tests {
                         let slot = Size::new(
                             (viewport.width - sidebar - panel - 32. - SLOT_GAP * (columns - 1.))
                                 / columns,
-                            viewport.height - 130. - 32.,
+                            viewport.height - 57. - STAGE_PADDING * 2.,
                         );
                         assert!(149. + 12. * navigation_padding(slot.width) <= slot.width + 0.01);
                         for frame in [(720, 1280), (1280, 720)] {
-                            let fit = screen_size(slot, frame, 1.);
+                            let chrome = NAVIGATION_HEIGHT
+                                + CARD_GAP
+                                + if columns == 2. {
+                                    DEVICE_HEADER_HEIGHT + CARD_GAP
+                                } else {
+                                    0.
+                                };
+                            let fit = screen_size(slot, frame, 1., chrome);
                             assert!(fit.width + FRAME <= slot.width + 0.01);
-                            assert!(fit.height + FRAME + CARD_CHROME <= slot.height + 0.01);
+                            assert!(fit.height + FRAME + chrome <= slot.height + 0.01);
                             assert!(
                                 (fit.width / fit.height - frame.0 as f32 / frame.1 as f32).abs()
                                     < 0.001
                             );
-                            let zoom = screen_size(slot, frame, 1.5);
+                            let zoom = screen_size(slot, frame, 1.5, chrome);
                             assert!((zoom.width - fit.width * 1.5).abs() < 0.01);
                         }
                     }

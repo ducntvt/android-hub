@@ -9,6 +9,7 @@ pub(super) struct BootCheck {
     pub since: Instant,
     pub result: Option<Result<BootObservation, String>>,
     pub finished: bool,
+    pub compact_on_ready: bool,
 }
 impl BootCheck {
     fn new(pid: u32) -> Self {
@@ -18,6 +19,7 @@ impl BootCheck {
             since: Instant::now(),
             result: None,
             finished: false,
+            compact_on_ready: false,
         }
     }
     pub fn retry(&mut self) {
@@ -25,6 +27,14 @@ impl BootCheck {
         self.since = Instant::now();
         self.result = None;
         self.finished = false;
+    }
+    /// ADB can be unavailable during boot. Only exhausted observation needs
+    /// user intervention; intermediate failures keep retrying automatically.
+    pub fn failure(&self) -> Option<&str> {
+        if !self.finished {
+            return None;
+        }
+        self.result.as_ref()?.as_ref().err().map(String::as_str)
     }
 }
 pub(super) struct Action {
@@ -84,7 +94,11 @@ impl Hub {
         };
         // A reconnect rechecks boot identity. That probe must not hide the
         // display failure that triggered it, even while ADB is unavailable.
-        if self.displays.get(id).is_some_and(|d| d.error.is_some()) {
+        if self
+            .displays
+            .get(id)
+            .is_some_and(|d| d.received_frame && d.error.is_some())
+        {
             return Some(lang.tr("Mất kết nối màn hình · Đang kết nối lại…").into());
         }
         let elapsed = check.since.elapsed().as_secs();
@@ -95,7 +109,7 @@ impl Hub {
                 elapsed
             ));
         }
-        if let Some(Err(_)) = &check.result {
+        if check.failure().is_some() {
             return Some(format!(
                 "{} · {}s",
                 lang.tr("Chưa xác minh được Android"),
@@ -128,6 +142,7 @@ pub(super) fn boot_updates(
     profile: Profile,
     pid: u32,
     epoch: u64,
+    compact_on_ready: bool,
 ) -> impl iced::futures::Stream<Item = Message> {
     iced::futures::stream::unfold(
         (backend, profile, Instant::now(), false, false),
@@ -146,8 +161,15 @@ pub(super) fn boot_updates(
             } else {
                 result
             };
-            let message =
-                Message::BootObserved(profile.id.clone(), pid, epoch, complete || expired, result);
+            let message = if compact_on_ready && complete {
+                let observation = result.unwrap();
+                let applied = backend
+                    .apply_compact_display(&profile, pid, &observation.boot_id)
+                    .await;
+                Message::BootPrepared(profile.id.clone(), pid, epoch, observation, applied)
+            } else {
+                Message::BootObserved(profile.id.clone(), pid, epoch, complete || expired, result)
+            };
             Some((
                 message,
                 (backend, profile, since, true, complete || expired),
@@ -188,6 +210,73 @@ mod tests {
             boot_id: "12345678-1234-1234-1234-123456789abc".into(),
             completed: true,
         }
+    }
+    #[test]
+    fn compact_defaults_are_once_per_explicit_start_and_ignore_stale_results() {
+        let (mut hub, _) = Hub::new();
+        let id = "hub-test".to_owned();
+        let mut state = android_hub_infrastructure::Snapshot {
+            profiles: vec![Profile::standard(id.clone(), "A".into(), 5584)],
+            runtime: Default::default(),
+            android_versions: Default::default(),
+        };
+        state.runtime.insert(
+            id.clone(),
+            android_hub_domain::Runtime {
+                pid: Some(42),
+                cpu_percent: None,
+                rss_kib: None,
+            },
+        );
+        let _ = hub.update(Message::Loaded(Ok(state.clone()), Work::Initialize));
+        assert!(!hub.boot_checks[&id].compact_on_ready);
+        let _ = hub.update(Message::Loaded(Ok(state), Work::Start(id.clone())));
+        let epoch = hub.boot_checks[&id].epoch;
+        assert!(hub.boot_checks[&id].compact_on_ready);
+        let _ = hub.update(Message::BootPrepared(
+            id.clone(),
+            41,
+            epoch,
+            observation(),
+            Err("stale".into()),
+        ));
+        assert!(hub.boot_checks[&id].compact_on_ready);
+        assert!(hub.feedback.persistent.is_empty());
+        let _ = hub.update(Message::BootPrepared(
+            id.clone(),
+            42,
+            epoch,
+            observation(),
+            Ok(()),
+        ));
+        assert!(!hub.boot_checks[&id].compact_on_ready);
+        assert!(hub.boot_checks[&id].finished);
+        let _ = hub.update(Message::RetryBoot(id.clone()));
+        assert!(
+            !hub.boot_checks[&id].compact_on_ready,
+            "reconnect must not overwrite a later manual choice"
+        );
+    }
+
+    #[test]
+    fn compact_setting_failure_is_visible_without_claiming_boot_failed() {
+        let (mut hub, _) = Hub::new();
+        let mut check = BootCheck::new(42);
+        check.compact_on_ready = true;
+        hub.boot_checks.insert("hub-test".into(), check);
+        let _ = hub.update(Message::BootPrepared(
+            "hub-test".into(),
+            42,
+            0,
+            observation(),
+            Err("write rejected".into()),
+        ));
+        assert!(hub.boot_checks["hub-test"].failure().is_none());
+        assert!(!hub.boot_checks["hub-test"].compact_on_ready);
+        assert_eq!(
+            hub.feedback.persistent.back().unwrap().details.as_deref(),
+            Some("write rejected")
+        );
     }
     #[test]
     fn late_readiness_cannot_cross_pid_or_retry_epoch() {
@@ -232,7 +321,7 @@ mod tests {
         assert!(hub.boot_checks.is_empty());
     }
     #[test]
-    fn failed_probe_is_not_ready_and_retry_clears_it() {
+    fn transient_probe_failure_keeps_waiting_until_observation_finishes() {
         let (mut hub, _) = Hub::new();
         hub.language = Language::Vi;
         hub.boot_checks
@@ -241,9 +330,34 @@ mod tests {
             "hub-test".into(),
             42,
             0,
+            false,
+            Err("Không xác định được transport Android".into()),
+        ));
+        assert!(hub.boot_checks["hub-test"].failure().is_none());
+        assert!(!hub.boot_checks["hub-test"].finished);
+        assert!(
+            hub.device_phase("hub-test")
+                .starts_with("Android đang khởi động")
+        );
+        // An automatic subsequent probe can recover without a manual retry.
+        let _ = hub.update(Message::BootObserved(
+            "hub-test".into(),
+            42,
+            0,
+            true,
+            Ok(observation()),
+        ));
+        assert!(hub.boot_checks["hub-test"].failure().is_none());
+        assert_eq!(hub.device_phase("hub-test"), "Android đã khởi động");
+        let _ = hub.update(Message::RetryBoot("hub-test".into()));
+        let _ = hub.update(Message::BootObserved(
+            "hub-test".into(),
+            42,
+            1,
             true,
             Err("timeout".into()),
         ));
+        assert_eq!(hub.boot_checks["hub-test"].failure(), Some("timeout"));
         assert!(
             hub.device_phase("hub-test")
                 .starts_with("Chưa xác minh được Android")
@@ -251,6 +365,7 @@ mod tests {
         let _ = hub.update(Message::RetryBoot("hub-test".into()));
         assert!(!hub.boot_checks["hub-test"].finished);
         assert!(hub.boot_checks["hub-test"].result.is_none());
+        assert!(hub.boot_checks["hub-test"].failure().is_none());
     }
     #[test]
     fn display_failure_stays_visible_during_boot_revalidation() {
@@ -269,6 +384,7 @@ mod tests {
                 pid: 42,
                 session: Session::open(backend, profile, 42),
                 image: None,
+                received_frame: true,
                 size: (480, 854),
                 rotation: 0,
                 error: Some("Input quá thời gian".into()),

@@ -13,9 +13,16 @@ pub struct BootObservation {
     pub completed: bool,
 }
 
-pub(crate) async fn output(mut command: Command) -> Result<String, String> {
+pub(crate) async fn output(command: Command) -> Result<String, String> {
+    output_bounded(command, Duration::from_secs(3)).await
+}
+
+pub(crate) async fn output_bounded(
+    mut command: Command,
+    timeout: Duration,
+) -> Result<String, String> {
     let result = tokio::time::timeout(
-        Duration::from_secs(3),
+        timeout,
         command
             .kill_on_drop(true)
             .stdin(Stdio::null())
@@ -32,7 +39,7 @@ pub(crate) async fn output(mut command: Command) -> Result<String, String> {
 }
 
 impl Backend {
-    async fn probe_engine(&self, profile: &Profile, pid: u32) -> Result<(), String> {
+    pub(crate) async fn probe_engine(&self, profile: &Profile, pid: u32) -> Result<(), String> {
         let mut command = Command::new("/bin/ps");
         command.args(["-p", &pid.to_string(), "-o", "pid=,%cpu=,rss=,command="]);
         let value = output(command).await?;
@@ -45,10 +52,35 @@ impl Backend {
         }
         Ok(())
     }
-    async fn boot_adb(&self, args: &[&str]) -> Result<String, String> {
+    pub(crate) async fn boot_adb(&self, args: &[&str]) -> Result<String, String> {
         let mut command = Command::new(self.sdk.join("platform-tools/adb"));
         command.args(args);
         output(command).await
+    }
+    pub(crate) async fn boot_transport(
+        &self,
+        profile: &Profile,
+        pid: u32,
+    ) -> Result<String, String> {
+        profile.validate()?;
+        self.probe_engine(profile, pid).await?;
+        let serial = format!("emulator-{}", profile.port);
+        let devices = self.boot_adb(&["devices", "-l"]).await?;
+        let transport = transport_identity(&devices, &serial)?;
+        // `adb emu` selects its console using -s; -t is not supported by
+        // this adb client path when multiple emulators exist. Shell reads
+        // remain pinned to the transport, rechecked after the console query.
+        let identity = self
+            .boot_adb(&["-s", &serial, "emu", "avd", "name"])
+            .await?;
+        if identity.lines().next().map(str::trim) != Some(profile.id.as_str()) {
+            return Err("ADB trả về máy khác; bỏ qua trạng thái boot".into());
+        }
+        let devices = self.boot_adb(&["devices", "-l"]).await?;
+        if transport_identity(&devices, &serial)? != transport {
+            return Err("Transport Android đã thay đổi".into());
+        }
+        Ok(transport)
     }
     /// Dropping this future kills its current child. Never writes guest settings.
     pub async fn observe_boot(
@@ -57,24 +89,7 @@ impl Backend {
         pid: u32,
     ) -> Result<BootObservation, String> {
         tokio::time::timeout(Duration::from_secs(12), async {
-            profile.validate()?;
-            self.probe_engine(profile, pid).await?;
-            let serial = format!("emulator-{}", profile.port);
-            let devices = self.boot_adb(&["devices", "-l"]).await?;
-            let transport = transport_identity(&devices, &serial)?;
-            // `adb emu` selects its console using -s; -t is not supported by
-            // this adb client path when multiple emulators exist. Shell reads
-            // remain pinned to the transport, rechecked after the console query.
-            let identity = self
-                .boot_adb(&["-s", &serial, "emu", "avd", "name"])
-                .await?;
-            if identity.lines().next().map(str::trim) != Some(profile.id.as_str()) {
-                return Err("ADB trả về máy khác; bỏ qua trạng thái boot".into());
-            }
-            let devices = self.boot_adb(&["devices", "-l"]).await?;
-            if transport_identity(&devices, &serial)? != transport {
-                return Err("Transport Android đã thay đổi".into());
-            }
+            let transport = self.boot_transport(profile, pid).await?;
             // Read boot identity both before and after property evaluation so a
             // soft reboot cannot combine old readiness with a new guest session.
             let before = self

@@ -141,6 +141,28 @@ pub(super) fn picker_menu(theme: &Theme) -> iced::widget::overlay::menu::Style {
         .unwrap();
     style
 }
+
+pub(super) fn compact_picker_style(
+    theme: &Theme,
+    status: iced::widget::pick_list::Status,
+) -> iced::widget::pick_list::Style {
+    use iced::widget::pick_list::Status;
+    let mut style = picker_style(theme, status);
+    style.border.width = if status == Status::Opened { 1. } else { 0. };
+    style.background = if status == Status::Active {
+        Color::TRANSPARENT.into()
+    } else {
+        theme.palette().text.scale_alpha(0.06).into()
+    };
+    style
+}
+
+pub(super) fn compact_picker_menu(theme: &Theme) -> iced::widget::overlay::menu::Style {
+    let mut style = picker_menu(theme);
+    style.selected_background = theme.palette().primary.scale_alpha(0.12).into();
+    style.selected_text_color = theme.palette().text;
+    style
+}
 pub(super) fn error_text(theme: &Theme) -> text::Style {
     text::Style {
         color: Some(theme.palette().danger),

@@ -47,7 +47,13 @@ pub(crate) fn run() -> iced::Result {
                         .clone();
                     Some(Subscription::run_with_id(
                         ("boot", id.clone(), check.pid, check.epoch),
-                        lifecycle::boot_updates(hub.backend.clone(), p, check.pid, check.epoch),
+                        lifecycle::boot_updates(
+                            hub.backend.clone(),
+                            p,
+                            check.pid,
+                            check.epoch,
+                            check.compact_on_ready,
+                        ),
                     ))
                 });
             let displays = hub.displays.iter().map(|(id, display)| {
@@ -66,6 +72,22 @@ pub(crate) fn run() -> iced::Result {
                 )
             });
             Subscription::batch(displays.chain(boots).chain([
+                if !hub.quit_requested
+                    && !hub.modal_open()
+                    && (hub.lifecycle_action.is_some()
+                        || hub.displays.iter().any(|(id, d)| {
+                            d.image.is_none()
+                                && hub
+                                    .boot_checks
+                                    .get(id)
+                                    .is_none_or(|check| check.failure().is_none())
+                        }))
+                {
+                    // Animate pending start/stop or devices waiting for frames.
+                    iced::time::every(Duration::from_millis(80)).map(|_| Message::LoadingTick)
+                } else {
+                    Subscription::none()
+                },
                 hub.connectivity_subscription(),
                 iced::time::every(Duration::from_secs(3)).map(|_| Message::Tick),
                 Subscription::run_with_id(

@@ -87,6 +87,11 @@ hủy subscription khi guest kết thúc, bỏ kết quả cũ theo epoch, chỉ
 khi boot hoàn tất và display/input gate cùng đạt. Shutdown phát tiến độ từng máy
 nhưng vẫn cần snapshot cuối không còn engine trước khi thoát.
 
+Theo [ADR 0061](decisions/0061-start-scoped-android-display-defaults.md), chỉ Start
+thành công mới yêu cầu đặt Display size/Font size Android về nấc nhỏ nhất sau boot.
+API ghi riêng kiểm tra PID/AVD/transport/boot và đọc lại kết quả; observation vẫn
+chỉ đọc. Attach/reconnect không áp dụng lại, lỗi cài đặt tách khỏi lỗi boot.
+
 Theo [ADR 0045](decisions/0045-modal-feedback-and-confirmed-stop.md), notification
 và modal nằm trên stack độc lập kích thước stage. Modal chặn input ở cả widget
 và update; tác vụ nền đang chạy vẫn trả kết quả. Xác nhận dừng giữ ID/PID và
