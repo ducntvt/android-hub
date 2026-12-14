@@ -4,60 +4,81 @@
 
 # Android Hub
 
-Ứng dụng desktop bằng Rust để quản lý các máy Android độc lập trên macOS Apple
-Silicon. Màn hình Android và bộ điều khiển nằm trong một cửa sổ Hub, sử dụng
-Android Emulator làm engine.
+**Chạy hai máy Android cạnh nhau trên Mac dùng chip Apple Silicon.**
 
-[English](README.md) · **Tiếng Việt**
+[English](README.md) · **Tiếng Việt** &nbsp; | &nbsp; [Tải bản mới nhất](https://github.com/ducntvt/android-hub/releases/latest) · [Hướng dẫn thiết lập](docs/SETUP.vi.md) · [Lịch sử phiên bản](CHANGELOG.md)
 
-Repository private: **[ducntvt/android-hub](https://github.com/ducntvt/android-hub)**.
-Bạn cần được cấp quyền để clone hoặc tải release private. Release gồm source,
-app ZIP và DMG cho Apple Silicon (macOS 15+), ký ad-hoc và chưa notarize.
+Android Hub dùng Android Emulator để chạy điện thoại và máy tính bảng trong cùng một cửa sổ.
+Bạn có thể mở cùng một ứng dụng trên Android 12 và 16, hoặc thử giao diện trên hai kích thước
+màn hình. Mỗi máy có bộ nhớ riêng, giữ lại ứng dụng, tài khoản và cài đặt sau khi tắt.
 
-## Tính năng
+## Cài đặt trên macOS
 
-- Tạo máy Android 12–16 với phiên bản cố định; đổi tên, cấu hình, khởi động, dừng và xóa máy.
-- Tải image theo nhu cầu, gỡ image do Hub quản lý khi không còn tham chiếu.
-- Chọn điện thoại hoặc máy tính bảng khi tạo máy. Máy tính bảng mặc định dùng 2560 × 1600.
-- Xem một hoặc hai máy cạnh nhau. Mỗi màn hình tự vừa khung khi di chuyển hoặc đổi kích thước cửa sổ.
-- Chạm, kéo/vuốt, cuộn, bàn phím, navigation Android và xoay thiết bị.
-- Gửi clipboard macOS vào đúng máy và cài một file APK.
-- Chọn CPU, RAM, độ phân giải, chiều màn hình và giới hạn FPS yêu cầu.
-- Sao lưu máy đã dừng, khôi phục backup tương thích và quản lý archive cũ.
-- Chọn SDK/Java, xem dung lượng và kiểm tra kết nối trong Android theo yêu cầu.
-- Chuyển Anh/Việt và giao diện Theo hệ thống/Sáng/Tối.
+Bản phát hành dành cho **Mac dùng chip Apple Silicon, chạy macOS 15 trở lên**.
+Bạn cần có quyền truy cập kho mã riêng tư [ducntvt/android-hub](https://github.com/ducntvt/android-hub) để tải ứng dụng hoặc mã nguồn.
 
-Đóng Hub bình thường sẽ dừng các engine Android đã đăng ký trước khi thoát.
-Force Quit/crash không chạy được luồng này. App và tài khoản đăng nhập thuộc từng
-máy Android; chúng không nằm trong repository.
+1. Mở [GitHub Releases](https://github.com/ducntvt/android-hub/releases/latest) và tải tệp **DMG**.
+2. Mở DMG, kéo **Android Hub.app** vào **Applications**, rồi mở ứng dụng từ đó.
+3. Chuẩn bị SDK và Java theo hướng dẫn bên dưới. Bạn có thể bỏ qua bước này nếu Hub đã nhận đúng cả hai.
 
-## Tải app
+Tệp `.app.zip` chứa cùng ứng dụng. Mỗi bản phát hành có hướng dẫn `INSTALL.txt` và mã kiểm tra `SHA256SUMS`.
+Ứng dụng được ký ad hoc và chưa qua quy trình xác thực của Apple (notarization), nên Gatekeeper có thể chặn bản tải về.
+Bạn cũng có thể tự biên dịch từ mã nguồn.
 
-Vào [Releases](https://github.com/ducntvt/android-hub/releases), tải DMG hoặc
-`.app.zip`, rồi chép **Android Hub.app** vào Applications. ZIP và DMG chứa cùng
-một app; có `SHA256SUMS` và `INSTALL.txt` đi kèm. Gatekeeper có thể chặn bản tải
-về chưa notarize; bạn vẫn có thể tự build source. SDK/Java/image thiết lập riêng.
+## Tạo máy Android đầu tiên
 
-## Yêu cầu
+Android Hub không kèm SDK, Java hay ảnh hệ thống Android (system image). Cách được khuyến nghị là dùng
+**SDK Manager trong Android Studio**. Trình cài SDK tích hợp trong Hub vẫn đang được kiểm thử trên máy Mac mới.
 
-| Mục đích | Thành phần |
+| Thành phần | Cần chuẩn bị |
 | --- | --- |
-| Build Hub | macOS Apple Silicon, Xcode Command Line Tools, Rust/Cargo với rustfmt và Clippy, Python 3.11+ |
-| Chạy Android | Android SDK gồm Emulator, Platform-Tools, Command-line Tools và image Google Play ARM64 Android 12–16 đã chọn |
-| Tạo máy | Java 17+ ARM64; mặc định dùng JBR đi kèm Android Studio |
-| Dung lượng | Ít nhất 12 GiB trống trước khi tạo máy; game và backup cần thêm dung lượng |
+| Android SDK | Android Emulator, Platform-Tools và Command-line Tools (latest) |
+| Java | Java 17 trở lên cho ARM64. Hub mặc định dùng JBR đi kèm Android Studio. |
+| Ảnh hệ thống | Google Play ARM64 cho phiên bản Android đã chọn. Có thể tải khi tạo máy. |
+| Dung lượng | Ít nhất 12 GiB trống khi tạo máy. Cần thêm chỗ để tải và giải nén ảnh hệ thống, cài ứng dụng và sao lưu. |
 
-Rust đã được kiểm chứng: **1.96.1**. Đây là mốc để tái lập môi trường, không phải
-cam kết phiên bản Rust tối thiểu. Chưa hỗ trợ Mac Intel, Windows hoặc Linux;
-chưa xác định phiên bản macOS tối thiểu qua kiểm thử.
+1. **Kiểm tra đường dẫn.** Khi tất cả máy đã dừng, mở **Cài đặt Hub → Thiết lập SDK**.
+   Chọn **Kiểm tra và lưu SDK**, rồi **Kiểm tra và lưu Java**. Xem [đường dẫn mặc định](docs/SETUP.vi.md) nếu Hub chưa nhận diện được công cụ.
+2. **Chọn cấu hình.** Nhấn **⌘N**, đặt tên, chọn **Điện thoại** hoặc **Tablet** và phiên bản Android từ 12 đến 16 (mặc định là 16).
+   Muốn dùng phiên bản khác sau này, hãy tạo máy mới.
+3. **Tạo và khởi động.** Nếu đã có ảnh hệ thống, chọn **Tạo máy**. Nếu chưa, kiểm tra dung lượng và điều khoản trước khi chọn **Tải và tạo máy**.
+   Nhấn **Khởi động** nếu máy chưa chạy. Đăng nhập Google Play trong Android khi cần.
+4. **Dùng hai máy cùng lúc.** Tạo thêm một máy, chọn **Chia đôi** (⌘2) rồi chọn máy cho từng bên. Nhấn **⌘1** để quay về chế độ một máy.
 
-**Build Hub không cần SDK/Java** vì các tài nguyên cần thiết đã có trong source.
-SDK/Java cần cho thao tác Android. App không đóng gói sẵn SDK hay Android image.
+## Sử dụng hằng ngày
 
-## Build từ source
+| Thao tác | Cách thực hiện |
+| --- | --- |
+| Tìm và điều khiển máy | Nhấn **⌘F** để tìm máy. Nhấp vào màn hình cần điều khiển trước khi gõ, kéo, vuốt hoặc cuộn. |
+| Nhập tiếng Việt có dấu | Sao chép văn bản trên Mac, gửi nội dung bảng nhớ tạm đến máy đã chọn, rồi nhấn giữ ô nhập trong Android để dán. Gõ trực tiếp chỉ hỗ trợ ASCII. |
+| Cài ứng dụng | Chọn **Cài APK…** và mở một tệp `.apk`. Hub chưa hỗ trợ XAPK, bộ APK tách phần hay cập nhật ứng dụng đã cài qua APK. |
+| Điều chỉnh hiệu năng | Dừng máy trước khi đổi CPU, RAM, độ phân giải, hướng màn hình hoặc giới hạn FPS. Cấu hình Tablet mặc định dùng 2560 × 1600. |
+| Quản lý dung lượng | Trong **Thiết lập SDK**, xem các phiên bản Android đã cài và gỡ ảnh do Hub quản lý khi không còn máy hay bản sao lưu nào cần đến. |
 
-Cài [Rust](https://www.rust-lang.org/tools/install) và công cụ dòng lệnh Apple nếu
-chưa có (`xcode-select --install`), sau đó:
+Màn hình Android tự vừa với cửa sổ. Hub hỗ trợ tiếng Việt, tiếng Anh và giao diện sáng, tối hoặc theo hệ thống.
+Khả năng chạy trò chơi, dịch vụ Google Play và FPS thực tế phụ thuộc vào ứng dụng, ảnh hệ thống và máy Mac.
+Mức 90 hoặc 120 FPS chỉ là giới hạn yêu cầu. Hub chưa hỗ trợ gán phím, cảm ứng đa điểm, nhân bản máy hay chụp trạng thái máy đang chạy.
+
+## Cập nhật và bảo vệ dữ liệu
+
+Hub lưu dữ liệu máy, danh sách thiết bị, tùy chọn, bản sao lưu và nhật ký tại
+`~/Library/Application Support/Android Hub/`, độc lập với ứng dụng và mã nguồn.
+
+- **Cập nhật thủ công.** Dừng máy, sao lưu, thoát Hub rồi thay ứng dụng trong **Applications**. Các bản trước 0.4.0 không đọc được danh sách thiết bị có Tablet.
+- **Khôi phục.** Máy đích phải còn trong danh sách, đã dừng và có SDK cùng ảnh hệ thống tương thích. **Xóa máy là thao tác vĩnh viễn.** Chọn **Sao lưu trước…** chỉ tạo bản sao lưu.
+- **Thoát ứng dụng.** Hub sẽ dừng các máy do Hub quản lý trước khi thoát bình thường. Nếu buộc thoát hoặc ứng dụng gặp sự cố, máy Android có thể vẫn chạy.
+
+Nếu gặp lỗi, xem [cách kiểm tra kết nối, đọc nhật ký và xử lý lỗi](docs/SETUP.vi.md) trước khi thay đổi dữ liệu.
+Không xóa thư mục dữ liệu để sửa lỗi SDK hoặc lỗi biên dịch.
+
+## Dành cho nhà phát triển
+
+<details>
+<summary>Biên dịch từ mã nguồn trên Apple Silicon</summary>
+
+[Thiết lập quyền truy cập GitHub](docs/GITHUB.md), cài Xcode Command Line Tools
+(`xcode-select --install`), [Rust qua rustup](https://www.rust-lang.org/tools/install) và Python 3.11 trở lên.
+Bạn có thể biên dịch Hub mà chưa cần Android SDK hay Java.
 
 ```bash
 git clone https://github.com/ducntvt/android-hub.git
@@ -68,69 +89,29 @@ bash scripts/build-android-hub.sh
 open 'Android Hub.app'
 ```
 
-Đăng nhập Git để truy cập repo private trước; xem [hướng dẫn GitHub](docs/GITHUB.md).
-Muốn build đúng một bản phát hành, chạy `git switch --detach v0.1.0` trước khi build,
-**chỉ khi tag đó đã được phát hành**. Trước đó dùng `main`.
+Các lệnh trên tạo bản phát triển đã bật tối ưu hóa. Để đóng gói bản phát hành,
+chạy `bash scripts/package-release.sh`. Ứng dụng, ZIP và DMG nằm trong `dist/v<version>-macos-arm64/`.
+Dùng `ANDROID_HUB_ROOT` để tách dữ liệu khi kiểm thử. Xem [hướng dẫn thiết lập](docs/SETUP.vi.md).
 
-Script mặc định build **development profile có tối ưu**. Chạy
-`bash scripts/package-release.sh` để tạo app, ZIP và DMG bằng release profile tại
-`dist/v<version>-macos-arm64/`. Cả hai cách đều ký ad-hoc, chưa notarize. Bộ kiểm tra không boot Android hay
-cài SDK. Sau khi đóng gói có thể dọn target; giữ app nếu đang sử dụng.
+</details>
 
-## Lần mở đầu tiên
-
-1. Chuẩn bị SDK theo [hướng dẫn thiết lập](docs/SETUP.vi.md).
-2. Vào **Cài đặt Hub → Thiết lập SDK**, kiểm tra đường dẫn SDK/Java.
-3. Bấm **+**, chọn Android 12–16 (mặc định 16), tạo máy rồi khởi động.
-   Nếu thiếu image, xem **Tải và tạo máy**, dung lượng và điều khoản trước khi tải.
-   Phiên bản Android cố định theo máy; muốn dùng bản khác hãy tạo máy mới.
-4. Tự đăng nhập Google Play trong Android khi cần.
-5. Tạo máy thứ hai và chọn **2 máy** để sử dụng đồng thời.
-
-Luồng tải SDK trong Hub đã có nhưng vẫn cần kiểm chứng toàn bộ quá trình cài/boot
-trên máy sạch. Hướng dẫn hiện ưu tiên dùng SDK tương thích đã cài sẵn.
-
-## Dữ liệu của bạn
-
-Disk máy Android, registry, tùy chọn, backup và log nằm trực tiếp tại:
-
-```text
-~/Library/Application Support/Android Hub/
-```
-
-Vị trí này độc lập với source. `ANDROID_HUB_ROOT` dùng để chỉ định dữ liệu riêng
-cho QA. Không xóa dữ liệu app để sửa lỗi SDK hoặc build. Xóa thiết bị cần xác nhận
-và không thể hoàn tác; **Sao lưu trước** không tự chuyển sang bước xóa.
-
-## Giới hạn hiện tại
-
-- Tương thích game, Play Store và FPS phụ thuộc image, game và máy host. Chọn
-  90/120 FPS là mức yêu cầu, không phải hiệu năng đã đo được.
-- Nhập phím trực tiếp chỉ hỗ trợ ASCII; dùng clipboard cho tiếng Việt/Unicode.
-- Chưa có key mapping, đa chạm, clone, snapshot máy đang chạy hoặc auto-update.
-- Backup/restore cần máy đã dừng và SDK/image tương thích. UI restore hiện áp dụng
-  cho máy vẫn còn trong registry.
-- Hỗ trợ một APK; chưa có XAPK/split APK hay luồng cập nhật app đã cài.
-- Benchmark hai game dài hạn và native accessibility chưa hoàn tất.
-
-## CI và release source
+<details>
+<summary>CI và quy trình phát hành</summary>
 
 PR và push vào `main`/`develop` chạy bộ kiểm tra chung và đóng gói app trên
-macOS ARM64. Rust được cố định trong `rust-toolchain.toml`. Khi push tag `v*`,
+macOS ARM64. Rust được cố định trong `rust-toolchain.toml`. Khi push tag `v*` thông thường,
 workflow kiểm tra version, commit thuộc lịch sử `main` và changelog, chạy lại CI
 rồi tạo release có app ZIP, DMG, ghi chú cài đặt và checksum. Xem [cách chuẩn bị release](docs/RELEASING.md)
 trước khi tạo tag.
 
-## Tài liệu
+Để đóng gói trên Mac trong lúc CI kiểm tra `main`, xem [hướng dẫn release](docs/RELEASING.md).
+Chạy `./scripts/release.sh 0.5.0` để xem trước. Thêm `--ship` trên `develop`
+để tự động commit thông tin phiên bản, push, tạo và merge PR sau khi CI đạt,
+rồi phát hành. Tag do script tạo chỉ chạy xác thực trên GitHub.
 
-- [Thiết lập và xử lý lỗi](docs/SETUP.vi.md) · [Setup in English](docs/SETUP.md)
-- [Phát triển và cấu trúc source](docs/DEVELOPMENT.md)
-- [Quy trình đóng góp](CONTRIBUTING.md)
-- [Version, tag và release source](docs/RELEASING.md)
-- [Lịch sử thay đổi](CHANGELOG.md)
-- [Kiến trúc](docs/ARCHITECTURE.md) · [Kế hoạch](docs/PLAN.md)
-- [Thành phần bên thứ ba](THIRD_PARTY_NOTICES.md) · [Báo lỗi bảo mật](SECURITY.md)
+</details>
 
-Đây là project private, chưa cấp giấy phép open-source chung. Chủ repo quản lý
-quyền truy cập/chia sẻ; các thành phần bên thứ ba giữ giấy phép và thông tin nguồn
-riêng của chúng.
+[Phát triển](docs/DEVELOPMENT.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Lộ trình](docs/PLAN.md) · [Đóng góp](CONTRIBUTING.md) · [Báo lỗi bảo mật](SECURITY.md)
+
+Chủ sở hữu quản lý quyền truy cập và chia sẻ mã nguồn. Dự án chưa cấp giấy phép nguồn mở.
+Các [thành phần bên thứ ba](THIRD_PARTY_NOTICES.md) giữ giấy phép riêng.
