@@ -15,6 +15,10 @@ VERSION = re.compile(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-
 def product_version(root=ROOT):
     with (root / 'Cargo.toml').open('rb') as source:
         version = tomllib.load(source)['workspace']['package']['version']
+    return validate_version(version)
+
+
+def validate_version(version):
     match = VERSION.fullmatch(version)
     if not match:
         raise ValueError('Expected MAJOR.MINOR.PATCH with an optional prerelease (no build metadata).')

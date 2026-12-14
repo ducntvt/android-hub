@@ -16,7 +16,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  route:
+    name: Select main macOS checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'ducntvt/android-hub'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      statuses: read
+    outputs:
+      mac: ${{ steps.select.outputs.mac }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/hybrid_ci.py "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
   check:
+    needs: route
+    if: >-
+      !cancelled() && (needs.route.result == 'skipped' ||
+      (needs.route.result == 'success' && needs.route.outputs.mac != 'trusted'))
     name: macOS ARM64 checks and build
     runs-on: macos-15
     timeout-minutes: 45
@@ -38,16 +61,26 @@ jobs:
           test "$(uname -m)" = arm64
           rustup show active-toolchain
           rustc --version
-      - name: Restore Cargo cache
-        id: cache
+      - name: Restore Cargo sources for CI and release
+        id: sources
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
+          key: cargo-sources-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            cargo-sources-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-
+      - name: Restore Cargo cache
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            target/debug
             tools/metrics/target
-          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', '**/Cargo.lock', '**/Cargo.toml') }}
+          key: cargo-dev-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
+          restore-keys: |
+            cargo-dev-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-
       - name: Format, tests, Clippy, documentation and shell syntax
         run: bash scripts/check.sh
       - name: Package and verify local app
@@ -64,11 +97,21 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
+            target/debug
             tools/metrics/target
           key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      - name: Save Cargo sources from trusted branches only
+        if: >-
+          github.event_name == 'push' &&
+          (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop') &&
+          steps.sources.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ steps.sources.outputs.cache-primary-key }}
 
   android-helpers:
     name: Android helper reproducibility
