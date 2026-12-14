@@ -7,6 +7,12 @@ impl Hub {
         if matches!(message, Message::LoadingTick) {
             return Task::none(); // Redraw the spinner without polling device state.
         }
+        if matches!(message, Message::HostWindowChanged | Message::Tick) {
+            self.refresh_host_display();
+            if matches!(message, Message::HostWindowChanged) {
+                return Task::none();
+            }
+        }
         // Reuse the existing low-frequency refresh; never spawn a theme helper.
         if matches!(message, Message::Tick | Message::SetAppearance(_))
             && let Some(dark) = appearance::system_dark()
@@ -798,10 +804,6 @@ impl Hub {
                 {
                     self.connectivity = None;
                 }
-            }
-            Message::Zoom(value) if value.is_finite() => {
-                self.release_inputs();
-                self.zoom = value.clamp(0.5, 2.);
             }
             Message::ToggleSidebar => {
                 self.release_inputs();

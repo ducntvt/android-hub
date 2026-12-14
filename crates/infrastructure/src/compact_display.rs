@@ -100,6 +100,13 @@ mod tests {
             272
         );
         assert_eq!(smallest_density(420), 356);
+        assert_eq!(smallest_density(160), 136);
+        assert_eq!(
+            2560 * smallest_density(160),
+            1280 * smallest_density(320),
+            "HiDPI keeps the original tablet's logical width after compact Start"
+        );
+        assert_eq!(1600 * smallest_density(160), 800 * smallest_density(320));
         assert!(density("Override density: 320", "Physical density: ").is_err());
         assert!(density("Physical density: 0", "Physical density: ").is_err());
         assert!(

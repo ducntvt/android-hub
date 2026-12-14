@@ -29,7 +29,7 @@ pub(super) fn vertical<'a>(content: impl Into<Element<'a, Message>>) -> Scrollab
 }
 
 pub(super) fn both<'a>(content: impl Into<Element<'a, Message>>) -> Scrollable<'a, Message> {
-    // The zoomable workspace already has stage padding on both axes.
+    // The workspace already has stage padding on both axes.
     // Keep its geometry and event routing intact for guest pointer input.
     iced::widget::scrollable(content)
         .direction(Direction::Both {

@@ -4,6 +4,7 @@ mod connectivity;
 mod creation;
 mod deletion;
 mod feedback;
+mod host_display;
 mod lifecycle;
 mod message;
 mod runtime;
@@ -39,6 +40,8 @@ enum Resolution {
     Small,
     Medium,
     Large,
+    Tablet,
+    TabletHiDpi,
 }
 impl Resolution {
     fn dimensions(self, landscape: bool) -> (u32, u32) {
@@ -46,12 +49,33 @@ impl Resolution {
             Self::Small => (480, 854),
             Self::Medium => (720, 1280),
             Self::Large => (1080, 1920),
+            Self::Tablet => (800, 1280),
+            Self::TabletHiDpi => (1600, 2560),
         };
         if landscape {
             (long, short)
         } else {
             (short, long)
         }
+    }
+    fn from_dimensions(width: u32, height: u32) -> Self {
+        match width.min(height) {
+            480 => Self::Small,
+            800 => Self::Tablet,
+            1080 => Self::Large,
+            1600 => Self::TabletHiDpi,
+            _ => Self::Medium,
+        }
+    }
+    fn options(self) -> &'static [Self] {
+        if self.is_tablet() {
+            &[Self::Tablet, Self::TabletHiDpi]
+        } else {
+            &[Self::Small, Self::Medium, Self::Large]
+        }
+    }
+    fn is_tablet(self) -> bool {
+        matches!(self, Self::Tablet | Self::TabletHiDpi)
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -159,7 +183,7 @@ struct Hub {
     sdk_plan_error: Option<String>,
     review_license: usize,
     accepted_licenses: std::collections::BTreeSet<String>,
-    zoom: f32,
+    host_display: Option<host_display::Snapshot>,
     input_focus: Option<String>,
     input_epoch: u64,
     backend: Backend,
@@ -288,7 +312,7 @@ impl Hub {
                     .java_home()
                     .map(|p| p.to_string_lossy().into_owned())
                     .unwrap_or_default(),
-                zoom: 1.0,
+                host_display: None,
                 input_focus: None,
                 input_epoch: 0,
                 backend,
@@ -486,6 +510,9 @@ impl Hub {
             .is_some_and(|r| r.pid.is_some())
     }
     fn launch(&mut self, work: Work) -> Task<Message> {
+        if matches!(work, Work::Start(_)) {
+            self.refresh_host_display();
+        }
         if let Work::Start(id) | Work::Stop(id, _) = &work {
             self.lifecycle_errors.remove(id);
             self.lifecycle_action = Some(lifecycle::Action {

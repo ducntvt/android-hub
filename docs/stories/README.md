@@ -163,3 +163,8 @@ If you want automation, a 10-line bash script can parse and run them — but the
 - [US-056 — Simplify workspace, settings and feedback](US-056-simplify-workspace-and-feedback.md) — implemented
 
 - [US-057 — Smallest Android display on Start](US-057-smallest-android-display-on-start.md) — implemented
+
+- [US-070 — Tablet preset preview](US-070-tablet-preview.md) — implemented
+- [US-071 — Preserve native display detail](US-071-native-display-resolution.md) — implemented
+- [US-072 — HiDPI tablet preview](US-072-hidpi-tablet-preview.md) — implemented
+- [US-073 — Automatic host display fit](US-073-automatic-display-fit.md) — implemented

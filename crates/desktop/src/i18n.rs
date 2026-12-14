@@ -30,6 +30,15 @@ impl Language {
             return value;
         }
         match value {
+            "Loại máy" => "Device type",
+            "Điện thoại" => "Phone",
+            "Tablet" => "Tablet",
+            "Muốn đổi mật độ màn hình, hãy tạo máy mới." => {
+                "To change display density, create a new device."
+            }
+            "Muốn đổi loại máy, hãy tạo máy mới." => {
+                "Create a new device to change its type."
+            }
             "Chưa thu nhỏ giao diện Android" => "Could not reduce Android display size",
             "Không đọc được mật độ màn hình Android" => {
                 "Could not read Android display density"
@@ -497,8 +506,8 @@ impl Language {
             "Tab/Shift-Tab: chuyển control · Enter/Space: chọn · ↑/↓: đổi giá trị. Từ Android, dùng ⌘F để quay lại Hub." => {
                 "Tab/Shift-Tab: move focus · Enter/Space: activate · ↑/↓: change a value. From Android, use ⌘F to return to Hub."
             }
-            "⌘, Cài đặt Hub · ⌘F Tìm máy\n⌘N Tạo máy · ⌘1/2 Số máy\n⌘0 Vừa khung · ⌘B Danh sách" => {
-                "⌘, Hub settings · ⌘F Find device\n⌘N Create device · ⌘1/2 Device count\n⌘0 Fit · ⌘B Sidebar"
+            "⌘, Cài đặt Hub · ⌘F Tìm máy\n⌘N Tạo máy · ⌘1/2 Số máy\n⌘B Danh sách" => {
+                "⌘, Hub settings · ⌘F Find device\n⌘N Create device · ⌘1/2 Device count\n⌘B Sidebar"
             }
             "Ngôn ngữ" => "Language",
             "Giao diện" => "Appearance",
@@ -510,8 +519,6 @@ impl Language {
                 "Only changes Hub appearance; Android devices keep running."
             }
             "Không lưu được giao diện" => "Could not save appearance",
-            "Phóng to" => "Zoom in",
-            "Thu nhỏ" => "Zoom out",
 
             "Tên máy phải có 1–48 ký tự" => "Use 1–48 characters for the device name.",
             "Tên máy đã có trong danh sách. Chọn tên khác trước khi tạo." => {
@@ -671,8 +678,6 @@ impl Language {
             "Tạo máy Android" => "Create Android device",
             "Hiện danh sách" => "Show sidebar",
             "Ẩn danh sách" => "Hide sidebar",
-            "Vừa khung" => "Fit",
-            "khung" => "of Fit",
             "Chọn máy" => "Choose device",
             "Chọn một máy để hiển thị tại đây." => {
                 "Choose a device to display here."

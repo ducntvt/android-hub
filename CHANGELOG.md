@@ -5,6 +5,14 @@ see [Releasing](docs/RELEASING.md).
 
 ## Unreleased
 
+- Add a Tablet preset using existing Android images. New tablets default to
+  2560 × 1600 with HiDPI density. Advanced creation also offers 1280 × 800.
+- Older Hub versions cannot read a device list containing tablet profiles.
+- Preserve native Android frame resolution instead of downscaling to 854 pixels.
+- Always fit devices to their workspace and remove manual zoom controls. Check
+  host DPI and usable screen area before Start and on window/display changes;
+  recover oversized windows on smaller displays without changing Android settings.
+
 ## [0.3.0] - 2026-12-10
 
 ### Changed

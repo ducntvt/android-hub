@@ -40,6 +40,9 @@ failure if present; omit the disabled navigation bar and ANDROID label.
 Center the complete device/control group vertically within 16pt stage padding.
 Fit reserves only visible chrome: 44pt navigation, 42pt split header and 36pt retry
 action, with 8pt between elements. Do not retain empty footer/status space.
+Always fit the device to its available stage and preserve aspect ratio. Omit the
+zoom picker, percentage controls and Native 1:1. Host DPI determines physical
+pixel boundaries; display changes do not alter guest resolution or density.
 Icons share compact tooltips and shrink their horizontal padding in narrow split
 views. APK remains accessible when the screen stream reconnects.
 Single-device names live in the main header; split cards
@@ -67,7 +70,7 @@ There is no permanent Ready footer. History is a toolbar icon with an unread dot
 Stop uses a power symbol (not a square), is placed beside its device and confirms
 that device's name and PID. Keep
 non-lifecycle busy work and stale-state warnings visible in a conditional strip.
-Zoom uses one picker. For fewer than six devices, search is collapsed until the
+For fewer than six devices, search is collapsed until the
 search icon or Cmd+F is used; a nonempty query stays visible. Workspace focus mode
 keeps device identity, Stop and a visible exit control, preserving draft settings
 and prior sidebar preference. Cmd+F restores the sidebar and search field.
@@ -103,8 +106,8 @@ pointer target. Hover/drag increases contrast without switching to the accent
 color. Vertical lists reserve a stable 14pt content gutter so device menus and
 form actions cannot sit under the rail. Rails have no painted background and
 only appear on overflow; do not use Iced 0.13 `Scrollbar::spacing`, which forces
-empty rails. Workspace scrollbars share the style while retaining the existing
-zoom, stage padding and guest pointer coordinate mapping.
+empty rails. Workspace scrollbars share the style. Keep stage padding and guest
+pointer coordinates consistent as the device fits its slot.
 
 Workspace view-mode buttons use a single rounded frame and two side-by-side frames.
 Both share the 20pt SVG viewport and 1.6pt stroke. Mode names live in localized
