@@ -22,6 +22,7 @@ pub(super) enum Edit {
     Ram(u32),
     Cpus(u32),
     Fps(u32),
+    Tablet(bool),
     Resolution(Resolution),
     Orientation(Orientation),
     Advanced,
@@ -38,6 +39,17 @@ impl Editor {
             Edit::Ram(value) => self.request.ram_mb = value,
             Edit::Cpus(value) => self.request.cpus = value,
             Edit::Fps(value) => self.request.fps = value,
+            Edit::Tablet(tablet) => {
+                let current = Resolution::from_dimensions(self.request.width, self.request.height);
+                if current.is_tablet() == tablet {
+                    return;
+                }
+                (self.request.width, self.request.height) = if tablet {
+                    Resolution::TabletHiDpi.dimensions(true)
+                } else {
+                    Resolution::Medium.dimensions(false)
+                };
+            }
             Edit::Advanced => self.advanced = !self.advanced,
             Edit::StartAfter(value) => self.start_after = value,
             Edit::Resolution(value) => {
@@ -257,6 +269,45 @@ impl Hub {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tablet_selection_preserves_image_and_resources_and_rotates_as_tablet() {
+        let mut hub = hub();
+        let _ = hub.update(Message::Create);
+        ready(&mut hub);
+        let _ = hub.update(Message::EditCreation(Edit::Name("My tablet".into())));
+        let _ = hub.update(Message::EditCreation(Edit::Ram(4096)));
+        let version = hub.creation.as_ref().unwrap().request.android_version;
+        let _ = hub.update(Message::EditCreation(Edit::Tablet(true)));
+        let editor = hub.creation.as_ref().unwrap();
+        assert_eq!((editor.request.width, editor.request.height), (2560, 1600));
+        assert_eq!(editor.request.name, "My tablet");
+        assert_eq!(editor.request.ram_mb, 4096);
+        assert_eq!(editor.request.android_version, version);
+        assert!(hub.can_create());
+        let _ = hub.update(Message::EditCreation(Edit::Orientation(
+            Orientation::Portrait,
+        )));
+        let request = &hub.creation.as_ref().unwrap().request;
+        assert_eq!((request.width, request.height), (1600, 2560));
+        assert_eq!(
+            Resolution::from_dimensions(request.width, request.height).options(),
+            &[Resolution::Tablet, Resolution::TabletHiDpi]
+        );
+        let _ = hub.update(Message::EditCreation(Edit::Resolution(Resolution::Tablet)));
+        // Picking the current type again must preserve both advanced choices.
+        let _ = hub.update(Message::EditCreation(Edit::Tablet(true)));
+        let request = &hub.creation.as_ref().unwrap().request;
+        assert_eq!((request.width, request.height), (800, 1280));
+        let _ = hub.update(Message::EditCreation(Edit::Tablet(false)));
+        let request = &hub.creation.as_ref().unwrap().request;
+        assert_eq!((request.width, request.height), (720, 1280));
+        assert_eq!(request.name, "My tablet");
+        let _ = hub.update(Message::EditCreation(Edit::Resolution(Resolution::Large)));
+        let _ = hub.update(Message::EditCreation(Edit::Tablet(false)));
+        let request = &hub.creation.as_ref().unwrap().request;
+        assert_eq!((request.width, request.height), (1080, 1920));
+    }
 
     fn state() -> Snapshot {
         Snapshot {

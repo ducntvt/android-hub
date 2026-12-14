@@ -2,9 +2,15 @@
 use super::*;
 use iced::widget::column;
 
+pub(super) fn close_icon(message: Message, modal_focus: bool) -> focus::Button<'static> {
+    icon_tool(Icon::Close, message)
+        .style(quiet)
+        .tinted_focus(modal_focus)
+}
+
 pub(super) fn close_button(lang: Language, message: Message) -> Element<'static, Message> {
     hint(
-        icon_tool(Icon::Close, message).style(quiet),
+        close_icon(message, false),
         lang.tr("Đóng"),
         iced::widget::tooltip::Position::Bottom,
     )

@@ -148,3 +148,8 @@ Skip an ADR for: bug fixes, refactors that preserve behavior, dependency bumps w
 - [0060 — Contextual workspace controls](0060-contextual-workspace-controls.md) — Accepted
 
 - [0061 — Start-scoped Android display defaults](0061-start-scoped-android-display-defaults.md)
+
+- [0062 — Tablet display preset](0062-tablet-display-preset.md) — Accepted
+- [0063 — Native display resolution](0063-native-display-resolution.md) — Accepted
+- [0064 — HiDPI tablet preset](0064-hidpi-tablet-preset.md) — Accepted
+- [0065 — Automatic host display fit](0065-automatic-host-display-fit.md) — Accepted

@@ -43,18 +43,29 @@ pub(super) const DEVICE_HEADER_HEIGHT: f32 = 42.;
 pub(super) const RETRY_HEIGHT: f32 = 36.;
 pub(super) const FRAME: f32 = 14.;
 
+/// Give portrait headers extra room without pushing the adjacent split card out.
+pub(super) fn split_header_width(device_width: f32, slot_width: f32) -> f32 {
+    device_width.max(220.).min(slot_width)
+}
+
 /// Six 20pt icons, six 2pt gaps, a 9pt divider and 8pt outer padding.
 pub(super) fn navigation_padding(slot_width: f32) -> f32 {
     ((slot_width - 149.) / 12.).clamp(2., 8.)
 }
 
-/// Zoom is relative to Fit, not guest pixels or the stream's capped resolution.
-pub(super) fn screen_size(slot: Size, frame: (u32, u32), zoom: f32, chrome: f32) -> Size {
+/// Always fit inside the stage; account for host pixel boundaries at any DPI.
+pub(super) fn screen_size(slot: Size, frame: (u32, u32), host_scale: f32, chrome: f32) -> Size {
     let w = frame.0.max(1) as f32;
     let h = frame.1.max(1) as f32;
-    let available_w = (slot.width - FRAME).max(1.);
-    let available_h = (slot.height - chrome - FRAME).max(1.);
-    let scale = (available_w / w).min(available_h / h) * zoom;
+    let host_scale = if host_scale.is_finite() && host_scale > 0. {
+        host_scale
+    } else {
+        1.
+    };
+    let available_w = (((slot.width - FRAME).max(1.) * host_scale).floor() / host_scale).max(1.);
+    let available_h =
+        (((slot.height - chrome - FRAME).max(1.) * host_scale).floor() / host_scale).max(1.);
+    let scale = (available_w / w).min(available_h / h);
     Size::new(w * scale, h * scale)
 }
 
@@ -117,23 +128,32 @@ mod tests {
                             viewport.height - 57. - STAGE_PADDING * 2.,
                         );
                         assert!(149. + 12. * navigation_padding(slot.width) <= slot.width + 0.01);
-                        for frame in [(720, 1280), (1280, 720)] {
-                            let chrome = NAVIGATION_HEIGHT
-                                + CARD_GAP
-                                + if columns == 2. {
-                                    DEVICE_HEADER_HEIGHT + CARD_GAP
-                                } else {
-                                    0.
-                                };
-                            let fit = screen_size(slot, frame, 1., chrome);
-                            assert!(fit.width + FRAME <= slot.width + 0.01);
-                            assert!(fit.height + FRAME + chrome <= slot.height + 0.01);
-                            assert!(
-                                (fit.width / fit.height - frame.0 as f32 / frame.1 as f32).abs()
-                                    < 0.001
-                            );
-                            let zoom = screen_size(slot, frame, 1.5, chrome);
-                            assert!((zoom.width - fit.width * 1.5).abs() < 0.01);
+                        for frame in [(720, 1280), (1280, 720), (2560, 1600), (1600, 2560)] {
+                            for host_scale in [1., 1.25, 1.5, 2., 3.] {
+                                let chrome = NAVIGATION_HEIGHT
+                                    + CARD_GAP
+                                    + if columns == 2. {
+                                        DEVICE_HEADER_HEIGHT + CARD_GAP
+                                    } else {
+                                        0.
+                                    };
+                                let fit = screen_size(slot, frame, host_scale, chrome);
+                                if columns == 2. {
+                                    let header = split_header_width(fit.width + FRAME, slot.width);
+                                    assert!(header + 0.01 >= fit.width + FRAME);
+                                    assert!(
+                                        header * 2. + SLOT_GAP + STAGE_PADDING * 2.
+                                            <= viewport.width - sidebar - panel + 0.01
+                                    );
+                                }
+                                assert!(fit.width + FRAME <= slot.width + 0.01);
+                                assert!(fit.height + FRAME + chrome <= slot.height + 0.01);
+                                assert!(
+                                    (fit.width / fit.height - frame.0 as f32 / frame.1 as f32)
+                                        .abs()
+                                        < 0.001
+                                );
+                            }
                         }
                     }
                 }

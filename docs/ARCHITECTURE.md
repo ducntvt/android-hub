@@ -37,6 +37,12 @@ có journal và kiểm tra lại identity. Bảng kết quả từng phiên bả
 
 ## Quan sát và giới hạn
 
+Theo [ADR 0063](decisions/0063-native-display-resolution.md), stream giữ độ phân
+giải gốc của profile ở cả hai chiều; giới hạn cạnh, tổng pixel và byte RGBA được
+kiểm tra trước khi nhận frame. Theo [ADR 0065](decisions/0065-automatic-host-display-fit.md),
+workspace luôn Fit, bỏ manual zoom. Desktop đọc DPI/vùng khả dụng của màn hình
+host trước Start và khi cửa sổ đổi kích thước/vị trí; không thay cấu hình guest.
+
 US-041 đã triển khai theo [ADR 0052](decisions/0052-guest-connectivity-probe.md): kiểm tra kết nối theo yêu cầu dùng helper Java trong guest, trả mã mạng/DNS/HTTPS có giới hạn thời gian. Subscription riêng gắn máy/PID/boot/epoch, hủy khi đóng cấu hình hoặc đổi đích; không dùng lock mutation hay hàng đợi input. Không đổi cấu hình mạng, không suy kết nối mọi ứng dụng từ một endpoint. Native guest smoke đã trả Interface/DNS/HTTPS Passed; giới hạn kiểm chứng được ghi trong report US-041.
 
 Refresh mỗi 3 giây; CPU là số đo process từ ps (100% = một core), RSS chưa gồm GPU/helper. UI phân biệt engine xuất hiện với Android boot xong. Lỗi được hiển thị trong Hub, log engine nằm ở runtime/<id>.log. Không thu thập mật khẩu Google hoặc nội dung game.
@@ -78,7 +84,7 @@ Theo ADR 0042, metadata runtime cục bộ đã chuyển sang Android Hub và b�
 
 Theo [ADR 0043](decisions/0043-adaptive-device-workspace.md), desktop giữ hai slot
 hiển thị độc lập session map và fit màn hình theo constraint stage thực. Pointer-down
-đổi inspector bằng metadata-only path, không tăng input epoch. Zoom/sidebar/pair
+đổi inspector bằng metadata-only path, không tăng input epoch. Sidebar và cặp máy
 chỉ lưu trong phiên; engine/backend và tốc độ stream không đổi.
 
 Theo [ADR 0044](decisions/0044-observe-boot-and-shutdown-progress.md), readiness

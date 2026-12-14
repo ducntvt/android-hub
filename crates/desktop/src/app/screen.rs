@@ -97,9 +97,10 @@ impl Program<Message> for Screen<'_> {
                 epoch: self.epoch,
                 generation: self.generation,
                 rotation: self.rotation,
-                // The parent restores a validated device focus after a modal.
-                // Reset gestures on the new epoch without losing that focus.
-                focused: self.focused && s.id == self.id && s.generation == self.generation,
+                // A rebuilt canvas has no local state. Respect Hub's validated
+                // target, but never inherit focus across a live session change.
+                focused: self.focused
+                    && (s.id.is_empty() || (s.id == self.id && s.generation == self.generation)),
                 ..Default::default()
             };
         }
@@ -150,11 +151,30 @@ impl Program<Message> for Screen<'_> {
                 let (dx, dy) = self.wheel_vector(dx, dy);
                 Some(Input::Wheel { x, y, dx, dy })
             }
-            canvas::Event::Keyboard(keyboard::Event::KeyPressed { key, modifiers, .. })
-                if self.focused && s.focused && !modifiers.command() =>
-            {
+            canvas::Event::Keyboard(keyboard::Event::KeyPressed {
+                key,
+                modified_key,
+                text,
+                modifiers,
+                ..
+            }) if self.focused && s.focused && !modifiers.command() && !modifiers.control() => {
                 let key = match key {
-                    keyboard::Key::Character(v) if v.is_ascii() => v.to_string(),
+                    keyboard::Key::Character(_) | keyboard::Key::Unidentified => {
+                        // Iced's base key ignores Shift and the active layout.
+                        let value = text.as_deref().or_else(|| match &modified_key {
+                            keyboard::Key::Character(v) => Some(v.as_str()),
+                            _ => None,
+                        });
+                        let Some(value) = value.filter(|v| matches!(v.as_bytes(), [32..=126]))
+                        else {
+                            return (canvas::event::Status::Ignored, None);
+                        };
+                        value.to_owned()
+                    }
+                    keyboard::Key::Named(keyboard::key::Named::Space) => " ".into(),
+                    keyboard::Key::Named(keyboard::key::Named::Delete) => "Delete".into(),
+                    keyboard::Key::Named(keyboard::key::Named::Home) => "Home".into(),
+                    keyboard::Key::Named(keyboard::key::Named::End) => "End".into(),
                     keyboard::Key::Named(keyboard::key::Named::Enter) => "Enter".into(),
                     keyboard::Key::Named(keyboard::key::Named::Backspace) => "Backspace".into(),
                     keyboard::Key::Named(keyboard::key::Named::Escape) => "GoBack".into(),
@@ -230,6 +250,99 @@ mod tests {
             let (x, y) = screen.position(Point::new(-100., 500.), bounds);
             assert!((0..720).contains(&x) && (0..1280).contains(&y));
         }
+    }
+    #[test]
+    fn rebuilt_canvas_accepts_host_typing_only_for_the_focused_device() {
+        use keyboard::{Key, Modifiers, key::Named};
+        let handle = image::Handle::from_rgba(1, 1, vec![0; 4]);
+        let screen = Screen {
+            rotation: 0,
+            id: "tablet",
+            image: &handle,
+            width: 2560,
+            height: 1600,
+            focused: true,
+            epoch: 3,
+            generation: Some(8),
+        };
+        let bounds = Rectangle::with_size(iced::Size::new(800., 500.));
+        let mut state = State::default();
+        let event = |key: Key, text: Option<&str>, modifiers| {
+            canvas::Event::Keyboard(keyboard::Event::KeyPressed {
+                modified_key: key.clone(),
+                key,
+                modifiers,
+                text: text.map(Into::into),
+                physical_key: keyboard::key::Physical::Code(keyboard::key::Code::KeyA),
+                location: keyboard::Location::Standard,
+            })
+        };
+        for (key, text, mods, expected) in [
+            (
+                Key::Character("a".into()),
+                Some("A"),
+                Modifiers::SHIFT,
+                Some("A"),
+            ),
+            (
+                Key::Character("2".into()),
+                Some("@"),
+                Modifiers::SHIFT,
+                Some("@"),
+            ),
+            (
+                Key::Named(Named::Space),
+                None,
+                Modifiers::empty(),
+                Some(" "),
+            ),
+            (
+                Key::Character("a".into()),
+                Some("a"),
+                Modifiers::COMMAND,
+                None,
+            ),
+            (
+                Key::Named(Named::Backspace),
+                Some("\u{8}"),
+                Modifiers::empty(),
+                Some("Backspace"),
+            ),
+        ] {
+            let result = screen
+                .update(
+                    &mut state,
+                    event(key, text, mods),
+                    bounds,
+                    mouse::Cursor::Unavailable,
+                )
+                .1;
+            match result {
+                Some(Message::DeviceInput(id, 3, Some(8), Input::Key(k))) => {
+                    assert_eq!(id, "tablet");
+                    assert_eq!(Some(k.as_str()), expected);
+                }
+                None => assert!(expected.is_none()),
+                _ => panic!("unexpected input"),
+            }
+        }
+        screen.update(
+            &mut state,
+            canvas::Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)),
+            bounds,
+            mouse::Cursor::Unavailable,
+        );
+        assert!(
+            screen
+                .update(
+                    &mut state,
+                    event(Key::Named(Named::Enter), None, Modifiers::empty()),
+                    bounds,
+                    mouse::Cursor::Unavailable
+                )
+                .1
+                .is_none()
+        );
     }
     #[test]
     fn modal_epoch_restores_keyboard_focus_without_replaying_a_gesture() {

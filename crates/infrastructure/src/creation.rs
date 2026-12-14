@@ -582,6 +582,32 @@ mod tests {
     }
 
     #[test]
+    fn tablet_creation_keeps_density_and_geometry_through_recovery() {
+        for (width, height, density) in [(1280, 800, 160), (2560, 1600, 320)] {
+            let (b, _) = fixture();
+            let mut request = CreateRequest::suggested(&[]);
+            request.width = width;
+            request.height = height;
+            let p = allocate_profile(&request, &[]).unwrap();
+            let mut journal = b.begin_creation(&p, &[]).unwrap();
+            data(&b, &p);
+            b.configure(&p).unwrap();
+            let config = fs::read_to_string(b.data(&p).join("config.ini")).unwrap();
+            for expected in [
+                format!("hw.lcd.width={width}"),
+                format!("hw.lcd.height={height}"),
+                format!("hw.lcd.density={density}"),
+            ] {
+                assert!(config.contains(&expected));
+            }
+            b.prepare_creation(&p, &mut journal).unwrap();
+            b.recover_creation(&b.creation_path(&p), false).unwrap();
+            assert_eq!(b.read_profiles().unwrap(), vec![p]);
+            fs::remove_dir_all(b.root).unwrap();
+        }
+    }
+
+    #[test]
     fn custom_profile_survives_interrupted_ready_registration() {
         let (b, _) = fixture();
         let mut request = CreateRequest::suggested(&[]);
@@ -601,6 +627,7 @@ mod tests {
             "hw.cpu.ncore=4",
             "hw.lcd.width=1280",
             "hw.lcd.height=720",
+            "hw.lcd.density=320",
         ] {
             assert!(config.contains(expected));
         }

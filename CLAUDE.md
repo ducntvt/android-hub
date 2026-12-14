@@ -51,6 +51,10 @@ If a change alters a layer boundary, picks between viable alternatives, or affec
 
 ## QA session cleanup
 
+User instruction (2026-12-14): keep only the latest verified main build at
+`Android Hub.app`. Follow [AGENTS.md](AGENTS.md) for branch builds and remove
+their test apps after QA.
+
 User instruction (2026-11-16): close test Android Hub apps after each test session. Verify their processes have exited. Keep the user's main Hub and existing Android guests running unless stopping them is explicitly part of the authorized test. Do not leave multiple QA windows open after handoff.
 
 User instruction (2026-11-16): remove disposable build/test artifacts at handoff. Record temporary paths created for a task, close their QA apps and remove their temporary checkouts/bundles when finished. Use `PYTHONDONTWRITEBYTECODE=1` for Python checks. Do not classify an AVD, registry, backup, SDK install, embedded DEX or bundled SDK manifest as cache. Keep the main app; do not rebuild after cleaning `target/` solely to verify cleanup. Runtime relocation requires a separate migration, not a folder rename.

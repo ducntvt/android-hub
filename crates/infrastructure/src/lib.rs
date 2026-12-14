@@ -253,7 +253,7 @@ impl Backend {
             ("hw.ramSize", p.ram_mb.to_string()),
             ("hw.lcd.width", p.width.to_string()),
             ("hw.lcd.height", p.height.to_string()),
-            ("hw.lcd.density", "320".into()),
+            ("hw.lcd.density", p.display_density().to_string()),
             ("hw.keyboard", "yes".into()),
             ("hw.gpu.enabled", "yes".into()),
             ("hw.gpu.mode", "host".into()),
@@ -302,6 +302,12 @@ impl Backend {
         }
         if old.image != profile.image {
             return Err("Không được đổi image Android của máy đã tạo; hãy tạo máy mới".into());
+        }
+        if old.is_tablet() != profile.is_tablet() {
+            return Err("Muốn đổi loại máy, hãy tạo máy mới.".into());
+        }
+        if old.display_density() != profile.display_density() {
+            return Err("Muốn đổi mật độ màn hình, hãy tạo máy mới.".into());
         }
         self.ensure_stopped(&old)?;
         // Registry is the desired configuration; start reapplies it before launch.
