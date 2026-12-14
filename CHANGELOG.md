@@ -5,6 +5,8 @@ see [Releasing](docs/RELEASING.md).
 
 ## Unreleased
 
+## [0.5.0] - 2026-12-14
+
 - Use the speaker buttons below each running Android device to lower, raise
   or mute and restore its volume. In narrow views the buttons move to a
   second row. Android may show its volume slider on the first press.
