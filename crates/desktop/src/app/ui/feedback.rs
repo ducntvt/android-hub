@@ -80,9 +80,7 @@ fn notification<'a>(hub: &'a Hub, n: &'a Notification, count: usize) -> Element<
         row![
             text(heading).size(BODY).width(Length::Fill),
             hint(
-                icon_tool(Icon::Close, Message::DismissNotification(n.id))
-                    .padding(4)
-                    .style(quiet),
+                panels::close_icon(Message::DismissNotification(n.id), false).padding(4),
                 lang.tr("Đóng"),
                 tooltip::Position::Top,
             )
@@ -213,13 +211,7 @@ fn dialog(hub: &Hub) -> Option<Element<'_, Message>> {
             "Gỡ image", true,
         )
     } else if let Some(p) = &hub.pending_stop {
-        (
-            localized_format!(lang, "Dừng {}?", "Stop {}?", p.name),
-            lang.tr("Các ứng dụng trên máy này sẽ đóng.").to_owned(),
-            None,
-            "Dừng máy",
-            true,
-        )
+        return Some(stop_dialog(hub, &p.name));
     } else if let Some(p) = &hub.pending_apk {
         (
             localized_format!(lang, "Cài APK vào {}?", "Install APK on {}?", p.name),
@@ -270,8 +262,7 @@ fn dialog(hub: &Hub) -> Option<Element<'_, Message>> {
         panel_header(
             title,
             hint(
-                icon_tool(Icon::Close, Message::CancelModal)
-                    .style(move |theme, status| focused(quiet(theme, status), focus == 0)),
+                panels::close_icon(Message::CancelModal, focus == 0),
                 lang.tr("Đóng"),
                 tooltip::Position::Bottom,
             ),
@@ -324,6 +315,62 @@ fn dialog(hub: &Hub) -> Option<Element<'_, Message>> {
             .style(|theme| surface(theme, Surface::Base, 16.))
             .into(),
     )
+}
+
+fn stop_dialog<'a>(hub: &'a Hub, name: &str) -> Element<'a, Message> {
+    let lang = hub.language;
+    let stop_focused = hub.modal_focus == 1;
+    let action = |label: &'static str| {
+        button(
+            container(text(lang.tr(label)).size(BODY))
+                .center(Length::Fill)
+                .height(38),
+        )
+        .width(Length::Fill)
+        .padding(0)
+    };
+    let cancel = action("Hủy")
+        .style(move |theme, status| {
+            let mut style = pill(theme, status);
+            style.border = control_border(
+                theme,
+                !stop_focused,
+                status == button_style::Status::Hovered,
+            );
+            style
+        })
+        .on_press(Message::CancelModal);
+    let stop = action("Dừng máy")
+        .style(move |theme, status| {
+            let mut style = primary(theme, status);
+            if stop_focused && status != button_style::Status::Disabled {
+                style.border.color = style.text_color;
+                style.border.width = 1.5;
+            }
+            style
+        })
+        .on_press_maybe(hub.modal_primary_action());
+    let heading = text(localized_format!(lang, "Dừng {}?", "Stop {}?", name))
+        .size(20)
+        .width(Length::Fill)
+        .align_x(Alignment::Center)
+        .wrapping(text::Wrapping::WordOrGlyph);
+    let message = text(lang.tr("Các ứng dụng trên máy này sẽ đóng."))
+        .size(BODY)
+        .style(secondary_text)
+        .width(Length::Fill)
+        .align_x(Alignment::Center);
+    container(
+        column![
+            column![heading, message].spacing(8),
+            row![cancel, stop].spacing(GAP),
+        ]
+        .spacing(22),
+    )
+    .padding(24)
+    .width(380)
+    .style(|theme| surface(theme, Surface::Base, 16.))
+    .into()
 }
 
 fn delete_dialog<'a>(

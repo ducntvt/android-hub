@@ -31,7 +31,6 @@ pub(super) fn command(
         "n" | "N" => Some(Message::Create),
         "1" => Some(Message::SetSplit(false)),
         "2" => Some(Message::SetSplit(true)),
-        "0" => Some(Message::Zoom(1.)),
         "b" | "B" => Some(Message::ToggleSidebar),
         _ => None,
     }

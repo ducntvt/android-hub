@@ -18,7 +18,8 @@ app ZIP và DMG cho Apple Silicon (macOS 15+), ký ad-hoc và chưa notarize.
 
 - Tạo máy Android 12–16 với phiên bản cố định; đổi tên, cấu hình, khởi động, dừng và xóa máy.
 - Tải image theo nhu cầu, gỡ image do Hub quản lý khi không còn tham chiếu.
-- Điều khiển một hoặc hai màn hình Android nhúng, có vừa khung/zoom và chọn máy.
+- Chọn điện thoại hoặc máy tính bảng khi tạo máy. Máy tính bảng mặc định dùng 2560 × 1600.
+- Xem một hoặc hai máy cạnh nhau. Mỗi màn hình tự vừa khung khi di chuyển hoặc đổi kích thước cửa sổ.
 - Chạm, kéo/vuốt, cuộn, bàn phím, navigation Android và xoay thiết bị.
 - Gửi clipboard macOS vào đúng máy và cài một file APK.
 - Chọn CPU, RAM, độ phân giải, chiều màn hình và giới hạn FPS yêu cầu.

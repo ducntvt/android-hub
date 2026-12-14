@@ -122,7 +122,7 @@ pub(super) enum Message {
     MeasureStorage,
     CloseStorage,
     StorageLoaded(u64, Result<DiskUsage, String>),
-    Zoom(f32),
+    HostWindowChanged,
     DeviceInput(String, u64, Option<u64>, Input),
     SendClipboard(String),
     ClipboardRead(String, u32, u64, u64, Option<String>),

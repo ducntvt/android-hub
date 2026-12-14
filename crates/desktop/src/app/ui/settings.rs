@@ -95,18 +95,19 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     fields = fields
         .push(orientation_control)
         .push(muted(lang.tr("Độ phân giải")));
-    let resolution = match p.width.min(p.height) {
-        480 => Resolution::Small,
-        1080 => Resolution::Large,
-        _ => Resolution::Medium,
-    };
+    let resolution = Resolution::from_dimensions(p.width, p.height);
     let choice = |resolution| ResolutionChoice {
         resolution,
         landscape: p.width > p.height,
     };
-    let resolution_control: Element<'_, Message> = if editable {
+    let resolution_control: Element<'_, Message> = if editable && !resolution.is_tablet() {
         pick_list(
-            [Resolution::Small, Resolution::Medium, Resolution::Large].map(choice),
+            resolution
+                .options()
+                .iter()
+                .copied()
+                .map(choice)
+                .collect::<Vec<_>>(),
             Some(choice(resolution)),
             |choice| Message::Resolution(choice.resolution),
         )
@@ -258,12 +259,15 @@ pub(super) fn disclosure(label: &str, open: bool, message: Message) -> Element<'
     button(
         row![
             text(label).size(BODY).width(Length::Fill),
-            text(if open { "−" } else { "+" }).size(BODY),
+            text(if open { "−" } else { "+" })
+                .size(BODY)
+                .width(16)
+                .align_x(Alignment::Center),
         ]
         .spacing(8)
         .align_y(Alignment::Center),
     )
-    .padding([8, 0])
+    .padding([8, 12])
     .width(Length::Fill)
     .style(quiet)
     .on_press(message)

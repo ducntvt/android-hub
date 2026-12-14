@@ -17,7 +17,8 @@ source plus an Apple Silicon app ZIP and DMG (macOS 15+), signed ad-hoc and not 
 
 - Create Android 12–16 devices with a fixed version, then rename, configure, start, stop or delete them.
 - Download selected images and remove unused Hub-managed images with reference checks.
-- Control one or two embedded Android screens, with fit/zoom and device selection.
+- Choose a phone or tablet preset. New tablets default to 2560 × 1600.
+- View one or two devices side by side. Each screen fits its space as the window moves or resizes.
 - Use touch/drag, scrolling, keyboard input, Android navigation and rotation.
 - Send the macOS clipboard to a selected device and install a single APK.
 - Configure CPU, RAM, resolution, orientation and a requested FPS limit.

@@ -43,17 +43,6 @@ impl std::fmt::Display for ResolutionChoice {
     }
 }
 
-#[derive(Clone, PartialEq, Eq)]
-struct ZoomChoice {
-    percent: u16,
-    label: String,
-}
-impl std::fmt::Display for ZoomChoice {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.label)
-    }
-}
-
 fn button<'a>(content: impl Into<Element<'a, Message>>) -> focus::Button<'a> {
     focus::Button::new(content).style(pill)
 }
@@ -417,20 +406,6 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         ));
     }
     if !hub.workspace_focus {
-        let zoom_choice = |percent| ZoomChoice {
-            percent,
-            label: if percent == 100 {
-                lang.tr("Vừa khung").to_owned()
-            } else {
-                format!("{percent}%")
-            },
-        };
-        let current_zoom = (hub.zoom * 100.).round() as u16;
-        let mut zoom_levels = vec![50, 75, 100, 125, 150, 175, 200];
-        if !zoom_levels.contains(&current_zoom) {
-            zoom_levels.push(current_zoom);
-            zoom_levels.sort_unstable();
-        }
         toolbar_controls =
             toolbar_controls
                 .push(
@@ -453,16 +428,6 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
                         )
                     ]
                     .spacing(3),
-                )
-                .push(
-                    pick_list(
-                        zoom_levels.into_iter().map(zoom_choice).collect::<Vec<_>>(),
-                        Some(zoom_choice(current_zoom)),
-                        |choice| Message::Zoom(f32::from(choice.percent) / 100.),
-                    )
-                    .padding([8, 10])
-                    .text_size(13)
-                    .width(110),
                 )
                 .push(hint(
                     button(

@@ -60,7 +60,7 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
         content = content.push(column![
             text(lang.tr("⌘, Cài đặt Hub · ⌘F Tìm máy
 ⌘N Tạo máy · ⌘1/2 Số máy
-⌘0 Vừa khung · ⌘B Danh sách")).size(CAPTION).style(secondary_text),
+⌘B Danh sách")).size(CAPTION).style(secondary_text),
             text(lang.tr("Tab/Shift-Tab: chuyển control · Enter/Space: chọn · ↑/↓: đổi giá trị. Từ Android, dùng ⌘F để quay lại Hub."))
                 .size(CAPTION).style(secondary_text),
         ].spacing(10));

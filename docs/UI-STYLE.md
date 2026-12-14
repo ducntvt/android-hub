@@ -13,7 +13,7 @@ an app-specific treatment, not a claim that Iced controls are native AppKit.
 | Input placeholder | Readable secondary text in both themes |
 | Body / button / caption | 14 / 13 / 12 pt |
 | Icon | 20 pt SVG viewport, 1.6 pt rounded strokes; filled Android navigation glyphs |
-| Icon hover | Subtle neutral fill; accent tint on press; keyboard focus ring retained |
+| Icon hover | Subtle neutral fill and accent tint on press. Close icons use a soft accent fill for focus without an outline. Other icons retain the focus ring. |
 | Tooltip | 12 pt text, 260 pt maximum content width, 6 pt padding, 8 pt gap |
 | Tooltip surface | Opaque theme background, 8 pt corners, thin border, small shadow |
 
@@ -40,6 +40,9 @@ failure if present; omit the disabled navigation bar and ANDROID label.
 Center the complete device/control group vertically within 16pt stage padding.
 Fit reserves only visible chrome: 44pt navigation, 42pt split header and 36pt retry
 action, with 8pt between elements. Do not retain empty footer/status space.
+Always fit the device to its available stage and preserve aspect ratio. Omit the
+zoom picker, percentage controls and Native 1:1. Host DPI determines physical
+pixel boundaries; display changes do not alter guest resolution or density.
 Icons share compact tooltips and shrink their horizontal padding in narrow split
 views. APK remains accessible when the screen stream reconnects.
 Single-device names live in the main header; split cards
@@ -65,9 +68,11 @@ Successful Start/Stop operations do not create toasts; failures still do.
 
 There is no permanent Ready footer. History is a toolbar icon with an unread dot;
 Stop uses a power symbol (not a square), is placed beside its device and confirms
-that device's name and PID. Keep
+that device's name and PID. Center the Stop heading and explanation above two
+equal-width, 38pt-high actions with a 12pt gap. Cancel has initial focus. Use
+the theme primary color for Stop and keep destructive colors for data loss. Keep
 non-lifecycle busy work and stale-state warnings visible in a conditional strip.
-Zoom uses one picker. For fewer than six devices, search is collapsed until the
+For fewer than six devices, search is collapsed until the
 search icon or Cmd+F is used; a nonempty query stays visible. Workspace focus mode
 keeps device identity, Stop and a visible exit control, preserving draft settings
 and prior sidebar preference. Cmd+F restores the sidebar and search field.
@@ -78,7 +83,8 @@ dialog. Do not repeat a generic Success/Information heading or keyboard manual
 on every card/dialog. Keep irreversible effects explicit in confirmations.
 
 Device settings show editable configuration first. Data and Diagnostics are
-disclosures, as is shortcut help in Hub settings. Clean settings do not show a
+disclosures, as is shortcut help in Hub settings. Inset each disclosure by 12pt
+on both sides so the label and toggle clear the rounded hover surface. Clean settings do not show a
 Saved label or disabled Save/Discard buttons. Edited settings show their actions
 and one next-start note. Put technical version/FPS/resource explanations in
 contextual help; important validation and conflict warnings remain visible.
@@ -103,8 +109,8 @@ pointer target. Hover/drag increases contrast without switching to the accent
 color. Vertical lists reserve a stable 14pt content gutter so device menus and
 form actions cannot sit under the rail. Rails have no painted background and
 only appear on overflow; do not use Iced 0.13 `Scrollbar::spacing`, which forces
-empty rails. Workspace scrollbars share the style while retaining the existing
-zoom, stage padding and guest pointer coordinate mapping.
+empty rails. Workspace scrollbars share the style. Keep stage padding and guest
+pointer coordinates consistent as the device fits its slot.
 
 Workspace view-mode buttons use a single rounded frame and two side-by-side frames.
 Both share the 20pt SVG viewport and 1.6pt stroke. Mode names live in localized

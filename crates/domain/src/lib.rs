@@ -49,13 +49,34 @@ impl Profile {
         if !(1024..=8192).contains(&self.ram_mb) || !(1..=8).contains(&self.cpus) {
             return Err("RAM: 1024–8192 MiB; CPU: 1–8".into());
         }
-        if ![(480, 854), (720, 1280), (1080, 1920)]
-            .contains(&(self.width.min(self.height), self.width.max(self.height)))
+        if ![
+            (480, 854),
+            (720, 1280),
+            (1080, 1920),
+            (800, 1280),
+            (1600, 2560),
+        ]
+        .contains(&(self.width.min(self.height), self.width.max(self.height)))
             || !FPS_OPTIONS.contains(&self.fps)
         {
             return Err("Độ phân giải hoặc FPS không được hỗ trợ".into());
         }
         Ok(())
+    }
+    /// Tablet presets have distinct supported sizes, so legacy profiles need
+    /// no schema migration or new defaulted fields.
+    pub fn is_tablet(&self) -> bool {
+        matches!(
+            (self.width.min(self.height), self.width.max(self.height)),
+            (800, 1280) | (1600, 2560)
+        )
+    }
+    pub fn display_density(&self) -> u32 {
+        if self.is_tablet() && self.width.min(self.height) == 800 {
+            160
+        } else {
+            320
+        }
     }
     pub fn dimensions_for_orientation(&self, landscape: bool) -> (u32, u32) {
         let short = self.width.min(self.height);
@@ -92,11 +113,19 @@ mod tests {
     #[test]
     fn accepts_supported_orientations_and_maps_input_from_actual_frame() {
         let mut p = Profile::standard("hub-orientation".into(), "Test".into(), 5584);
-        for (short, long) in [(480, 854), (720, 1280), (1080, 1920)] {
+        for (short, long) in [
+            (480, 854),
+            (720, 1280),
+            (1080, 1920),
+            (800, 1280),
+            (1600, 2560),
+        ] {
             for (w, h) in [(short, long), (long, short)] {
                 p.width = w;
                 p.height = h;
                 assert!(p.validate().is_ok());
+                assert_eq!(p.is_tablet(), short == 800 || short == 1600);
+                assert_eq!(p.display_density(), if short == 800 { 160 } else { 320 });
                 assert_eq!(p.dimensions_for_orientation(true), (long, short));
                 assert_eq!(p.dimensions_for_orientation(false), (short, long));
             }

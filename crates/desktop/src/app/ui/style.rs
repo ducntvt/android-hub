@@ -93,7 +93,7 @@ pub(super) fn accent_text(theme: &Theme) -> text::Style {
     }
 }
 
-fn control_border(theme: &Theme, focused: bool, hovered: bool) -> Border {
+pub(super) fn control_border(theme: &Theme, focused: bool, hovered: bool) -> Border {
     let mut color = theme.palette().text;
     color.a = if hovered { 0.35 } else { 0.2 };
     Border {

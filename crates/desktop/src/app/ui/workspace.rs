@@ -4,7 +4,7 @@ use crate::app::{
     screen,
     workspace::{
         CARD_GAP, DEVICE_HEADER_HEIGHT, FRAME, NAVIGATION_HEIGHT, RETRY_HEIGHT, SLOT_GAP,
-        STAGE_PADDING, navigation_padding, screen_size,
+        STAGE_PADDING, navigation_padding, screen_size, split_header_width,
     },
 };
 use android_hub_infrastructure::display::Input;
@@ -104,6 +104,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
     let focused = !hub.modal_open() && id.is_some_and(|id| hub.input_focus.as_deref() == Some(id));
     let d = id.and_then(|id| hub.displays.get(id));
     let dims = d
+        .filter(|d| d.image.is_some())
         .map(|d| d.size)
         .or_else(|| profile.map(|p| (p.width, p.height)))
         .unwrap_or((720, 1280));
@@ -123,16 +124,19 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
     } else {
         0.
     };
-    let fit = screen_size(size, dims, hub.zoom, chrome);
+    let fit = screen_size(
+        size,
+        dims,
+        hub.host_display.map_or(1., |display| display.scale),
+        chrome,
+    );
     // Keep the device centered when its slot is wider than a portrait frame.
     let device_width = if d.is_some_and(|d| d.image.is_some()) {
         fit.width + FRAME
     } else {
         fit.width.max(160.).min(size.width)
     };
-    // Header controls need usable room even at 50% zoom or in a narrow slot.
-    // The stage already scrolls horizontally when a card exceeds its slot.
-    let header_width = device_width.max(220.);
+    let header_width = split_header_width(device_width, size.width);
     let mut content = column![].spacing(CARD_GAP).align_x(Alignment::Center);
     if hub.split {
         let picker_width = (header_width - 80.).clamp(64., 220.).min(header_width);
@@ -186,7 +190,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
     }
     let Some(p) = profile else {
         return container(content.push(muted(lang.tr("Chọn một máy để hiển thị tại đây."))))
-            .width(size.width.max(header_width))
+            .width(size.width)
             .center_y(size.height)
             .into();
     };
@@ -378,12 +382,8 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
         );
     }
     container(content)
-        .center_x(
-            size.width
-                .max(fit.width + 14.)
-                .max(if hub.split { header_width } else { 0. }),
-        )
-        .height(size.height.max(fit.height + FRAME + chrome))
+        .center_x(size.width)
+        .height(size.height)
         .align_y(Alignment::Center)
         .into()
 }

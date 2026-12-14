@@ -19,6 +19,7 @@ use proto::{
     ClipData, ImageFormat, KeyboardEvent, Touch, TouchEvent,
     emulator_controller_client::EmulatorControllerClient,
 };
+const MAX_FRAME_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
 #[derive(Clone, Debug)]
 pub enum Input {
     Disconnect,
@@ -43,6 +44,31 @@ pub struct Frame {
     pub height: u32,
     pub rotation: u8,
     pub pixels: Vec<u8>,
+}
+// A square request preserves native resolution across guest rotations. Bound
+// the returned pixel count separately so a square frame cannot inflate memory.
+#[derive(Clone, Copy)]
+struct FrameBounds {
+    edge: u32,
+    pixels: usize,
+}
+impl FrameBounds {
+    fn for_profile(profile: &Profile) -> Self {
+        Self {
+            edge: profile.width.max(profile.height),
+            pixels: profile.width as usize * profile.height as usize,
+        }
+    }
+    fn accepts(self, format: &ImageFormat, bytes: usize) -> bool {
+        let pixels = u64::from(format.width) * u64::from(format.height);
+        format.format == 1
+            && format.width > 0
+            && format.height > 0
+            && format.width <= self.edge
+            && format.height <= self.edge
+            && pixels <= self.pixels as u64
+            && pixels * 4 == bytes as u64
+    }
 }
 #[derive(Default)]
 struct Latest {
@@ -288,8 +314,9 @@ async fn run(
             req.metadata_mut().insert("authorization", auth.clone());
             Ok(req)
         })
-        .max_decoding_message_size(8 * 1024 * 1024);
-    let mut stream = establish_input(&mut client).await?;
+        .max_decoding_message_size(MAX_FRAME_MESSAGE_BYTES);
+    let bounds = FrameBounds::for_profile(p);
+    let mut stream = establish_input(&mut client, bounds).await?;
     gate.lock().unwrap().ready = true;
     // Poll frames independently: guest input setup/ack must never stall rendering.
     let frames = async {
@@ -303,11 +330,7 @@ async fn run(
             if fmt.width == 0 || fmt.height == 0 {
                 continue;
             }
-            if fmt.format != 1
-                || fmt.width > 854
-                || fmt.height > 854
-                || image.image.len() != fmt.width as usize * fmt.height as usize * 4
-            {
+            if !bounds.accepts(&fmt, image.image.len()) {
                 return Err::<(), String>("Frame không hợp lệ".into());
             }
             let mut state = shared.lock().unwrap();
@@ -432,6 +455,7 @@ fn next_rotation(current: proto::PhysicalModelValue) -> Result<proto::PhysicalMo
 // transport that accepts requests but never returns response headers.
 async fn establish_input<T>(
     client: &mut EmulatorControllerClient<T>,
+    bounds: FrameBounds,
 ) -> Result<tonic::Streaming<proto::Image>, String>
 where
     T: tonic::client::GrpcService<tonic::body::BoxBody>,
@@ -441,8 +465,8 @@ where
 {
     let mut request = Request::new(ImageFormat {
         format: 1,
-        width: 854,
-        height: 854,
+        width: bounds.edge,
+        height: bounds.edge,
         ..Default::default()
     });
     request.set_timeout(Duration::from_secs(24 * 60 * 60));
@@ -482,6 +506,60 @@ fn touch(x: i32, y: i32, down: bool) -> TouchEvent {
 mod tests {
     use super::*;
     #[test]
+    fn native_frames_allow_rotation_and_reject_oversized_or_malformed_payloads() {
+        let mut profile = Profile::standard("hub-display".into(), "Display".into(), 5584);
+        for (width, height) in [
+            (480, 854),
+            (720, 1280),
+            (1080, 1920),
+            (1280, 800),
+            (2560, 1600),
+        ] {
+            profile.width = width;
+            profile.height = height;
+            let bounds = FrameBounds::for_profile(&profile);
+            for (width, height) in [(width, height), (height, width)] {
+                let mut format = ImageFormat {
+                    format: 1,
+                    width,
+                    height,
+                    ..Default::default()
+                };
+                let bytes = width as usize * height as usize * 4;
+                assert!(bounds.accepts(&format, bytes));
+                assert!(!bounds.accepts(&format, bytes - 1));
+                assert!(bytes + 65536 < MAX_FRAME_MESSAGE_BYTES);
+                format.format = 0;
+                assert!(!bounds.accepts(&format, bytes));
+            }
+            for (width, height) in [
+                (bounds.edge + 1, 1),
+                (1, bounds.edge + 1),
+                (0, 0),
+                (u32::MAX, u32::MAX),
+            ] {
+                assert!(!bounds.accepts(
+                    &ImageFormat {
+                        format: 1,
+                        width,
+                        height,
+                        ..Default::default()
+                    },
+                    0,
+                ));
+            }
+            assert!(!bounds.accepts(
+                &ImageFormat {
+                    format: 1,
+                    width: bounds.edge,
+                    height: bounds.edge,
+                    ..Default::default()
+                },
+                bounds.edge as usize * bounds.edge as usize * 4,
+            ));
+        }
+    }
+    #[test]
     fn rotation_advances_four_quarter_turns_and_rejects_bad_sensor_state() {
         let mut current = proto::PhysicalModelValue {
             value: Some(proto::ParameterValue {
@@ -513,6 +591,7 @@ mod tests {
     struct SilentRpc {
         stall_stream: bool,
         calls: Arc<Mutex<Vec<String>>>,
+        requested_sizes: Arc<Mutex<Vec<(u32, u32)>>>,
     }
     impl tonic::codegen::Service<tonic::codegen::http::Request<tonic::body::BoxBody>> for SilentRpc {
         type Response = tonic::codegen::http::Response<tonic::body::BoxBody>;
@@ -533,7 +612,27 @@ mod tests {
             let path = request.uri().path().to_owned();
             self.calls.lock().unwrap().push(path.clone());
             let stall = self.stall_stream || path.ends_with("/sendTouch");
+            let requested_sizes = self.requested_sizes.clone();
             Box::pin(async move {
+                if path.ends_with("/streamScreenshot") {
+                    use prost::Message;
+                    use tonic::codegen::Body;
+                    let mut body = request.into_body();
+                    let mut bytes = Vec::new();
+                    while let Some(frame) =
+                        std::future::poll_fn(|cx| std::pin::Pin::new(&mut body).poll_frame(cx))
+                            .await
+                    {
+                        if let Ok(data) = frame?.into_data() {
+                            bytes.extend_from_slice(&data);
+                        }
+                    }
+                    let format = ImageFormat::decode(&bytes[5..]).unwrap();
+                    requested_sizes
+                        .lock()
+                        .unwrap()
+                        .push((format.width, format.height));
+                }
                 if stall {
                     std::future::pending().await
                 } else {
@@ -553,15 +652,26 @@ mod tests {
             (false, "Kết nối input quá thời gian", 2),
         ] {
             let calls = Arc::new(Mutex::new(Vec::new()));
+            let requested_sizes = Arc::new(Mutex::new(Vec::new()));
             let mut client = EmulatorControllerClient::new(SilentRpc {
                 stall_stream,
                 calls: calls.clone(),
+                requested_sizes: requested_sizes.clone(),
             });
-            let result =
-                tokio::time::timeout(Duration::from_secs(12), establish_input(&mut client))
-                    .await
-                    .expect("handshake exceeded its local deadline");
+            let result = tokio::time::timeout(
+                Duration::from_secs(12),
+                establish_input(
+                    &mut client,
+                    FrameBounds {
+                        edge: 2560,
+                        pixels: 2560 * 1600,
+                    },
+                ),
+            )
+            .await
+            .expect("handshake exceeded its local deadline");
             assert_eq!(result.err().as_deref(), Some(expected));
+            assert_eq!(*requested_sizes.lock().unwrap(), vec![(2560, 2560)]);
             let calls = calls.lock().unwrap();
             assert_eq!(calls.len(), call_count);
             assert!(calls[0].ends_with("/streamScreenshot"));

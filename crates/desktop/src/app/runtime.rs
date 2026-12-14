@@ -98,6 +98,12 @@ pub(crate) fn run() -> iced::Result {
                     }),
                 ),
                 iced::event::listen_with(|event, status, _| match event {
+                    iced::Event::Window(
+                        iced::window::Event::Opened { .. }
+                        | iced::window::Event::Moved(_)
+                        | iced::window::Event::Resized(_)
+                        | iced::window::Event::Focused,
+                    ) => Some(Message::HostWindowChanged),
                     iced::Event::Keyboard(iced::keyboard::Event::KeyPressed {
                         key,
                         modifiers,

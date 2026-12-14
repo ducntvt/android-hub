@@ -1,5 +1,51 @@
 use super::*;
 #[test]
+fn changing_an_existing_device_type_does_not_rewrite_its_registry() {
+    let root = std::env::temp_dir().join(format!(
+        "hub-form-factor-{}-{}",
+        std::process::id(),
+        SEQUENCE.fetch_add(1, Ordering::Relaxed)
+    ));
+    let backend = Backend {
+        root: root.clone(),
+        sdk: root.join("sdk"),
+    };
+    fs::create_dir_all(backend.runtime()).unwrap();
+    let phone = Profile::standard("hub-type".into(), "Existing".into(), 5660);
+    let mut tablet = phone.clone();
+    tablet.width = 1280;
+    tablet.height = 800;
+    let mut hidpi = tablet.clone();
+    hidpi.width = 2560;
+    hidpi.height = 1600;
+    for (old, new, expected) in [
+        (&phone, &tablet, "Muốn đổi loại máy, hãy tạo máy mới."),
+        (&tablet, &phone, "Muốn đổi loại máy, hãy tạo máy mới."),
+        (&phone, &hidpi, "Muốn đổi loại máy, hãy tạo máy mới."),
+        (&hidpi, &phone, "Muốn đổi loại máy, hãy tạo máy mới."),
+        (
+            &tablet,
+            &hidpi,
+            "Muốn đổi mật độ màn hình, hãy tạo máy mới.",
+        ),
+        (
+            &hidpi,
+            &tablet,
+            "Muốn đổi mật độ màn hình, hãy tạo máy mới.",
+        ),
+    ] {
+        backend.write_profiles(std::slice::from_ref(old)).unwrap();
+        let before = fs::read(backend.registry()).unwrap();
+        assert_eq!(
+            backend.save_if_unchanged(old, new.clone()).unwrap_err(),
+            expected
+        );
+        assert_eq!(fs::read(backend.registry()).unwrap(), before);
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn stale_settings_editor_cannot_overwrite_a_newer_registry_profile() {
     let root = std::env::temp_dir().join(format!(
         "hub-settings-cas-{}-{}",

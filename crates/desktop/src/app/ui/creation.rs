@@ -23,6 +23,27 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
             .padding(10),
     ]
     .spacing(GAP);
+    let resolution = Resolution::from_dimensions(request.width, request.height);
+    let device_type = lang.tr(if resolution.is_tablet() {
+        "Tablet"
+    } else {
+        "Điện thoại"
+    });
+    let type_selector: Element<'_, Message> = if editable {
+        pick_list(
+            [lang.tr("Điện thoại"), lang.tr("Tablet")],
+            Some(device_type),
+            move |value| Message::EditCreation(Edit::Tablet(value == lang.tr("Tablet"))),
+        )
+        .text_size(14)
+        .width(Length::Fill)
+        .into()
+    } else {
+        text(device_type).size(14).into()
+    };
+    body = body
+        .push(text(lang.tr("Loại máy")).size(13))
+        .push(type_selector);
     let selector: Element<'_, Message> = if editable {
         pick_list(
             android_hub_domain::AndroidVersion::ALL,
@@ -117,18 +138,14 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
     );
     if editor.advanced && editable {
         let landscape = request.width > request.height;
-        let resolution = match request.width.min(request.height) {
-            480 => Resolution::Small,
-            1080 => Resolution::Large,
-            _ => Resolution::Medium,
-        };
-        let choices =
-            [Resolution::Small, Resolution::Medium, Resolution::Large].map(|resolution| {
-                ResolutionChoice {
-                    resolution,
-                    landscape,
-                }
-            });
+        let choices = resolution
+            .options()
+            .iter()
+            .map(|&resolution| ResolutionChoice {
+                resolution,
+                landscape,
+            })
+            .collect::<Vec<_>>();
         body = body.push(
             row![
                 column![
