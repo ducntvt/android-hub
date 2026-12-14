@@ -20,6 +20,23 @@ use proto::{
     emulator_controller_client::EmulatorControllerClient,
 };
 const MAX_FRAME_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
+#[derive(Clone, Copy, Debug)]
+pub enum VolumeKey {
+    Down,
+    Up,
+    ToggleMute,
+}
+
+impl VolumeKey {
+    fn android_key(self) -> &'static str {
+        match self {
+            Self::Down => "KEYCODE_VOLUME_DOWN",
+            Self::Up => "KEYCODE_VOLUME_UP",
+            Self::ToggleMute => "KEYCODE_VOLUME_MUTE",
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub enum Input {
     Disconnect,
@@ -29,6 +46,7 @@ pub enum Input {
         down: bool,
     },
     Key(String),
+    Volume(VolumeKey),
     /// Advance the physical device orientation by one quarter turn.
     Rotate,
     Clipboard(String),
@@ -371,6 +389,22 @@ async fn run(
                     Input::Disconnect => unreachable!(),
                     Input::Clipboard(text) => {
                         client.set_clipboard(ClipData { text }).await.map(|_| ())
+                    }
+                    Input::Volume(key) => {
+                        // The emulator may acknowledge AudioVolume* over gRPC without
+                        // delivering a key. Pin the Android keyevent to this guest.
+                        let transport = backend.boot_transport(p, pid).await?;
+                        return backend
+                            .boot_adb(&[
+                                "-t",
+                                &transport,
+                                "shell",
+                                "input",
+                                "keyevent",
+                                key.android_key(),
+                            ])
+                            .await
+                            .map(|_| ());
                     }
                     Input::Rotate => {
                         // Release a pending gesture before changing the coordinate space.
@@ -743,6 +777,7 @@ mod tests {
             },
             Input::Key("GoHome".into()),
             Input::Rotate,
+            Input::Volume(VolumeKey::ToggleMute),
             Input::Wheel {
                 x: 4,
                 y: 5,

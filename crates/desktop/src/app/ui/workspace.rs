@@ -3,11 +3,11 @@ use super::*;
 use crate::app::{
     screen,
     workspace::{
-        CARD_GAP, DEVICE_HEADER_HEIGHT, FRAME, NAVIGATION_HEIGHT, RETRY_HEIGHT, SLOT_GAP,
-        STAGE_PADDING, navigation_padding, screen_size, split_header_width,
+        CARD_GAP, DEVICE_HEADER_HEIGHT, FRAME, NavigationLayout, RETRY_HEIGHT, SLOT_GAP,
+        STAGE_PADDING, screen_size, split_header_width,
     },
 };
-use android_hub_infrastructure::display::Input;
+use android_hub_infrastructure::display::{Input, VolumeKey};
 use iced::{
     Size,
     widget::{canvas, column, responsive, tooltip},
@@ -111,19 +111,18 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
     let retry_error = id
         .and_then(|id| hub.boot_checks.get(id))
         .and_then(|check| check.failure());
-    let chrome = if running {
-        NAVIGATION_HEIGHT + CARD_GAP
-    } else {
-        0.
-    } + if hub.split {
-        DEVICE_HEADER_HEIGHT + CARD_GAP
-    } else {
-        0.
-    } + if retry_error.is_some() {
-        RETRY_HEIGHT + CARD_GAP
-    } else {
-        0.
-    };
+    let nav = NavigationLayout::new(size.width);
+    let chrome = if running { nav.height() + CARD_GAP } else { 0. }
+        + if hub.split {
+            DEVICE_HEADER_HEIGHT + CARD_GAP
+        } else {
+            0.
+        }
+        + if retry_error.is_some() {
+            RETRY_HEIGHT + CARD_GAP
+        } else {
+            0.
+        };
     let fit = screen_size(
         size,
         dims,
@@ -311,7 +310,6 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
         .filter(|_| !hub.modal_open() && !stopping)
         .and_then(|d| d.session.input_generation());
     let can_install = available && hub.apk_targets().iter().any(|target| target.id == p.id);
-    let horizontal_padding = navigation_padding(size.width);
     let action = |symbol, label: &'static str, message: Message, enabled: bool| {
         hint(
             button(
@@ -319,7 +317,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
                     .center_x(20)
                     .center_y(20),
             )
-            .padding([8., horizontal_padding])
+            .padding([8., nav.padding])
             .style(quiet)
             .on_press_maybe(enabled.then_some(message)),
             lang.tr(label),
@@ -335,39 +333,74 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
         )
     };
     if running {
-        content = content.push(
-            container(
-                row![
-                    control(Icon::Back, "Quay lại", Input::Key("GoBack".into())),
-                    control(Icon::Home, "Màn hình chính", Input::Key("GoHome".into())),
-                    control(
-                        Icon::Recent,
-                        "Ứng dụng gần đây",
-                        Input::Key("AppSwitch".into())
-                    ),
-                    container(iced::widget::vertical_rule(1))
-                        .height(18)
-                        .padding([0, 4]),
-                    control(Icon::Rotate, "Xoay thiết bị", Input::Rotate),
-                    action(
-                        Icon::Clipboard,
-                        "Chép vào Android",
-                        Message::SendClipboard(p.id.clone()),
-                        available && generation.is_some()
-                    ),
-                    action(
-                        Icon::InstallApk,
-                        "Cài APK…",
-                        Message::PickApk(p.id.clone()),
-                        can_install
-                    ),
-                ]
+        let controls = row![
+            control(Icon::Back, "Quay lại", Input::Key("GoBack".into())),
+            control(Icon::Home, "Màn hình chính", Input::Key("GoHome".into())),
+            control(
+                Icon::Recent,
+                "Ứng dụng gần đây",
+                Input::Key("AppSwitch".into())
+            ),
+            container(iced::widget::vertical_rule(1))
+                .height(18)
+                .padding([0, 4]),
+            control(Icon::Rotate, "Xoay thiết bị", Input::Rotate),
+            action(
+                Icon::Clipboard,
+                "Chép vào Android",
+                Message::SendClipboard(p.id.clone()),
+                available && generation.is_some()
+            ),
+            action(
+                Icon::InstallApk,
+                "Cài APK…",
+                Message::PickApk(p.id.clone()),
+                can_install
+            ),
+        ]
+        .spacing(2)
+        .align_y(Alignment::Center);
+        let volume = row![
+            control(
+                Icon::VolumeDown,
+                "Giảm âm lượng",
+                Input::Volume(VolumeKey::Down)
+            ),
+            control(
+                Icon::VolumeUp,
+                "Tăng âm lượng",
+                Input::Volume(VolumeKey::Up)
+            ),
+            control(
+                Icon::VolumeMute,
+                "Tắt/bật tiếng",
+                Input::Volume(VolumeKey::ToggleMute)
+            ),
+        ]
+        .spacing(2)
+        .align_y(Alignment::Center);
+        let bar: Element<'_, Message> = if nav.stacked {
+            column![controls, volume]
                 .spacing(2)
-                .align_y(Alignment::Center),
-            )
-            .padding(4)
-            .height(NAVIGATION_HEIGHT)
-            .style(|theme| surface(theme, Surface::Raised, 14.)),
+                .align_x(Alignment::Center)
+                .into()
+        } else {
+            row![
+                controls,
+                container(iced::widget::vertical_rule(1))
+                    .height(18)
+                    .padding([0, 4]),
+                volume
+            ]
+            .spacing(2)
+            .align_y(Alignment::Center)
+            .into()
+        };
+        content = content.push(
+            container(bar)
+                .padding(4)
+                .height(nav.height())
+                .style(|theme| surface(theme, Surface::Raised, 14.)),
         );
     }
     if let Some(error) = retry_error {
