@@ -26,10 +26,13 @@ pub(super) enum Icon {
     Stop,
     Focus,
     Keyboard,
+    VolumeDown,
+    VolumeUp,
+    VolumeMute,
 }
 
 impl Icon {
-    const ALL: [Self; 20] = [
+    const ALL: [Self; 23] = [
         Self::Plus,
         Self::Minus,
         Self::Sidebar,
@@ -50,6 +53,9 @@ impl Icon {
         Self::Stop,
         Self::Focus,
         Self::Keyboard,
+        Self::VolumeDown,
+        Self::VolumeUp,
+        Self::VolumeMute,
     ];
 
     fn source(self) -> String {
@@ -58,6 +64,9 @@ impl Icon {
             Self::History => r#"<path d="M3 7a7 7 0 1 1-.2 5M3 3v4h4M10 6v4l3 2"/>"#,
             Self::Stop => r#"<path d="M5 5a7 7 0 1 0 10 0M10 2v8"/>"#,
             Self::Focus => r#"<path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/>"#,
+            Self::VolumeDown => r#"<path d="M2 7h3l5-4v14l-5-4H2ZM13 10h5"/>"#,
+            Self::VolumeUp => r#"<path d="M2 7h3l5-4v14l-5-4H2ZM13 10h5M15.5 7.5v5"/>"#,
+            Self::VolumeMute => r#"<path d="M2 7h3l5-4v14l-5-4H2ZM13 8l4 4m0-4-4 4"/>"#,
             Self::Keyboard => {
                 r#"<rect x="1.5" y="4" width="17" height="12" rx="2"/><path d="M5 8h.1M8.3 8h.1M11.6 8h.1M15 8h.1M5 11h.1M8.3 11h.1M11.6 11h.1M15 11h.1M6 13.5h8"/>"#
             }
@@ -114,7 +123,7 @@ pub(super) fn selected_icon(symbol: Icon, selected: bool) -> Element<'static, Me
 }
 
 fn rendered_icon(symbol: Icon, enabled: bool, selected: bool) -> Element<'static, Message> {
-    static HANDLES: OnceLock<[svg::Handle; 20]> = OnceLock::new();
+    static HANDLES: OnceLock<[svg::Handle; Icon::ALL.len()]> = OnceLock::new();
     let handles = HANDLES
         .get_or_init(|| Icon::ALL.map(|icon| svg::Handle::from_memory(icon.source().into_bytes())));
     svg(handles[symbol as usize].clone())

@@ -51,6 +51,7 @@ Android Hub không kèm SDK, Java hay ảnh hệ thống Android (system image).
 | --- | --- |
 | Tìm và điều khiển máy | Nhấn **⌘F** để tìm máy. Nhấp vào màn hình cần điều khiển trước khi gõ, kéo, vuốt hoặc cuộn. |
 | Nhập tiếng Việt có dấu | Sao chép văn bản trên Mac, gửi nội dung bảng nhớ tạm đến máy đã chọn, rồi nhấn giữ ô nhập trong Android để dán. Gõ trực tiếp chỉ hỗ trợ ASCII. |
+| Chỉnh âm lượng | Dùng các nút loa dưới màn hình từng máy để giảm, tăng hoặc tắt/bật tiếng. Kéo thanh âm lượng hiện ra trong Android để chỉnh nhanh. |
 | Cài ứng dụng | Chọn **Cài APK…** và mở một tệp `.apk`. Hub chưa hỗ trợ XAPK, bộ APK tách phần hay cập nhật ứng dụng đã cài qua APK. |
 | Điều chỉnh hiệu năng | Dừng máy trước khi đổi CPU, RAM, độ phân giải, hướng màn hình hoặc giới hạn FPS. Cấu hình Tablet mặc định dùng 2560 × 1600. |
 | Quản lý dung lượng | Trong **Thiết lập SDK**, xem các phiên bản Android đã cài và gỡ ảnh do Hub quản lý khi không còn máy hay bản sao lưu nào cần đến. |

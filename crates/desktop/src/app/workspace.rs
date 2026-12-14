@@ -38,7 +38,7 @@ impl Slots {
 pub(super) const STAGE_PADDING: f32 = 16.;
 pub(super) const SLOT_GAP: f32 = 20.;
 pub(super) const CARD_GAP: f32 = 8.;
-pub(super) const NAVIGATION_HEIGHT: f32 = 44.;
+
 pub(super) const DEVICE_HEADER_HEIGHT: f32 = 42.;
 pub(super) const RETRY_HEIGHT: f32 = 36.;
 pub(super) const FRAME: f32 = 14.;
@@ -48,9 +48,26 @@ pub(super) fn split_header_width(device_width: f32, slot_width: f32) -> f32 {
     device_width.max(220.).min(slot_width)
 }
 
-/// Six 20pt icons, six 2pt gaps, a 9pt divider and 8pt outer padding.
-pub(super) fn navigation_padding(slot_width: f32) -> f32 {
-    ((slot_width - 149.) / 12.).clamp(2., 8.)
+pub(super) struct NavigationLayout {
+    pub stacked: bool,
+    pub padding: f32,
+}
+
+impl NavigationLayout {
+    pub fn new(width: f32) -> Self {
+        // 20pt icons, 9pt dividers, 2pt gaps and 8pt outer padding.
+        let full = 9. * 20. + 2. * 9. + 10. * 2. + 8.;
+        let stacked = width < full + 9. * 4.;
+        let (fixed, buttons) = if stacked { (149., 6.) } else { (full, 9.) };
+        Self {
+            stacked,
+            padding: ((width - fixed) / (buttons * 2.)).clamp(2., 8.),
+        }
+    }
+
+    pub fn height(&self) -> f32 {
+        if self.stacked { 82. } else { 44. }
+    }
 }
 
 /// Always fit inside the stage; account for host pixel boundaries at any DPI.
@@ -127,10 +144,18 @@ mod tests {
                                 / columns,
                             viewport.height - 57. - STAGE_PADDING * 2.,
                         );
-                        assert!(149. + 12. * navigation_padding(slot.width) <= slot.width + 0.01);
+                        let nav = NavigationLayout::new(slot.width);
+                        let button = 20. + 2. * nav.padding;
+                        let width = if nav.stacked {
+                            6. * button + 29.
+                        } else {
+                            9. * button + 46.
+                        };
+                        assert!(width <= slot.width + 0.01);
+                        assert_eq!(nav.stacked, slot.width < 262.);
                         for frame in [(720, 1280), (1280, 720), (2560, 1600), (1600, 2560)] {
                             for host_scale in [1., 1.25, 1.5, 2., 3.] {
-                                let chrome = NAVIGATION_HEIGHT
+                                let chrome = nav.height()
                                     + CARD_GAP
                                     + if columns == 2. {
                                         DEVICE_HEADER_HEIGHT + CARD_GAP
