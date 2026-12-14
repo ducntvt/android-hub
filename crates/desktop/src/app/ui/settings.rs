@@ -259,12 +259,15 @@ pub(super) fn disclosure(label: &str, open: bool, message: Message) -> Element<'
     button(
         row![
             text(label).size(BODY).width(Length::Fill),
-            text(if open { "−" } else { "+" }).size(BODY),
+            text(if open { "−" } else { "+" })
+                .size(BODY)
+                .width(16)
+                .align_x(Alignment::Center),
         ]
         .spacing(8)
         .align_y(Alignment::Center),
     )
-    .padding([8, 0])
+    .padding([8, 12])
     .width(Length::Fill)
     .style(quiet)
     .on_press(message)

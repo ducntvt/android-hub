@@ -5,6 +5,15 @@ see [Releasing](docs/RELEASING.md).
 
 ## Unreleased
 
+## [0.4.0] - 2026-12-14
+
+- Keep keyboard input on the focused device when its view is rebuilt. Support
+  spaces, shifted ASCII characters and additional editing keys. Use clipboard
+  paste for Vietnamese text with diacritics and other Unicode input.
+- Inset settings labels and expand icons from the hover background. Center the
+  Stop confirmation and give Cancel and Stop equal widths and theme colors.
+- Replace heavy outlines on focused close icons with a subtle accent tint in
+  dialogs, notifications and side panels.
 - Add a Tablet preset using existing Android images. New tablets default to
   2560 × 1600 with HiDPI density. Advanced creation also offers 1280 × 800.
 - Older Hub versions cannot read a device list containing tablet profiles.

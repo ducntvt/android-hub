@@ -9,13 +9,23 @@ use iced::{Event, Rectangle, Renderer, Size, event, keyboard};
 pub(super) struct Button<'a> {
     inner: iced::widget::Button<'a, Message>,
     action: Option<Message>,
+    indicator: FocusIndicator,
+}
+enum FocusIndicator {
+    Ring,
+    Tint { modal_focus: bool },
 }
 impl<'a> Button<'a> {
     pub fn new(content: impl Into<Element<'a, Message>>) -> Self {
         Self {
             inner: iced::widget::button(content),
             action: None,
+            indicator: FocusIndicator::Ring,
         }
+    }
+    pub fn tinted_focus(mut self, modal_focus: bool) -> Self {
+        self.indicator = FocusIndicator::Tint { modal_focus };
+        self
     }
     pub fn width(mut self, width: impl Into<Length>) -> Self {
         self.inner = self.inner.width(width);
@@ -45,6 +55,7 @@ impl<'a> From<Button<'a>> for Element<'a, Message> {
     fn from(button: Button<'a>) -> Self {
         Element::new(Control {
             identity: format!("{:?}", button.action),
+            indicator: button.indicator,
             inner: button.inner.into(),
             action: button.action,
             arrows: None,
@@ -54,6 +65,7 @@ impl<'a> From<Button<'a>> for Element<'a, Message> {
     }
 }
 struct Control<'a> {
+    indicator: FocusIndicator,
     inner: Element<'a, Message>,
     action: Option<Message>,
     identity: String,
@@ -181,6 +193,25 @@ impl Widget<Message, Theme, Renderer> for Control<'_> {
         cursor: mouse::Cursor,
         viewport: &Rectangle,
     ) {
+        let focused = tree.state.downcast_ref::<State>().focused && self.enabled();
+        // Close icons use an accent tint behind the glyph. Dialogs route Tab
+        // themselves, while panels and notifications use widget focus.
+        if let FocusIndicator::Tint { modal_focus } = self.indicator
+            && (focused || modal_focus)
+            && self.enabled()
+        {
+            use iced::advanced::Renderer as _;
+            let mut tint = theme.palette().primary;
+            tint.a = 0.12;
+            renderer.fill_quad(
+                renderer::Quad {
+                    bounds: layout.bounds(),
+                    border: Border::default().rounded(CONTROL_RADIUS),
+                    ..Default::default()
+                },
+                tint,
+            );
+        }
         self.inner.as_widget().draw(
             &tree.children[0],
             renderer,
@@ -190,7 +221,7 @@ impl Widget<Message, Theme, Renderer> for Control<'_> {
             cursor,
             viewport,
         );
-        if tree.state.downcast_ref::<State>().focused && self.enabled() {
+        if focused && matches!(self.indicator, FocusIndicator::Ring) {
             use iced::advanced::Renderer as _;
             if let Some(clip) = viewport.intersection(&layout.bounds()) {
                 renderer.with_layer(clip, |renderer| {
@@ -358,6 +389,7 @@ impl<'a> From<Checkbox<'a>> for Element<'a, Message> {
     fn from(value: Checkbox<'a>) -> Self {
         Element::new(Control {
             identity: format!("{:?}", value.action),
+            indicator: FocusIndicator::Ring,
             // Leave room for the focus ring without crossing the label/checkmark.
             inner: container(value.inner).padding(5).into(),
             action: value.action,
@@ -448,6 +480,7 @@ where
     fn from(value: Picker<'a, T, L, V>) -> Self {
         Element::new(Control {
             identity: format!("{:?}:{:?}", value.previous, value.next),
+            indicator: FocusIndicator::Ring,
             inner: value.inner.into(),
             action: None,
             arrows: Some((value.previous, value.next)),
@@ -497,6 +530,7 @@ impl<'a> From<TextInput<'a>> for Element<'a, Message> {
     fn from(input: TextInput<'a>) -> Self {
         Element::new(Control {
             inner: input.0.into(),
+            indicator: FocusIndicator::Ring,
             identity: "text-input".into(),
             action: None,
             arrows: None,
