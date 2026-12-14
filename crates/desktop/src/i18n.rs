@@ -687,6 +687,9 @@ impl Language {
             "Lưu cấu hình trước khi chuyển sang máy khác." => {
                 "Save settings before switching to another device."
             }
+            "Giảm âm lượng" => "Volume down",
+            "Tăng âm lượng" => "Volume up",
+            "Tắt/bật tiếng" => "Mute/unmute",
             "Màn hình chính" => "Home",
             "Ứng dụng gần đây" => "Recent apps",
             "Chép vào clipboard Android; nhấn giữ ô nhập để dán." => {

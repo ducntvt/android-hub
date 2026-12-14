@@ -51,6 +51,7 @@ The app ships without the Android SDK, Java or system images. We recommend using
 | --- | --- |
 | Find and control a device | Press **⌘F** to search. Click the screen you want to control before typing, dragging, swiping or scrolling. |
 | Enter Unicode text | Copy text on your Mac, send the clipboard to the selected device, then long-press the Android text field to paste. Direct typing supports ASCII only. |
+| Adjust volume | Use the speaker buttons below each device to lower, raise or toggle sound. Drag the volume slider in Android for larger adjustments. |
 | Install an app | Choose **Install APK…** and open a single `.apk` file. XAPK, split APKs and APK updates to installed apps are unsupported. |
 | Tune performance | Stop the device before changing CPU, RAM, resolution, orientation or the FPS limit. Tablets default to 2560 × 1600. |
 | Manage storage | Open **SDK setup** to inspect installed Android versions and remove unused Hub-managed images once all references are cleared. |
