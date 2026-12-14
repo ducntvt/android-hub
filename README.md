@@ -4,60 +4,81 @@
 
 # Android Hub
 
-A Rust desktop app for managing independent Android devices on macOS Apple Silicon.
-Android screens and controls live inside one Hub window, powered by Android Emulator.
+**Run two Android devices side by side on an Apple Silicon Mac.**
 
-**English** · [Tiếng Việt](README.vi.md)
+**English** · [Tiếng Việt](README.vi.md) &nbsp; | &nbsp; [Download the latest release](https://github.com/ducntvt/android-hub/releases/latest) · [Setup guide](docs/SETUP.md) · [Changelog](CHANGELOG.md)
 
-Private repository: **[ducntvt/android-hub](https://github.com/ducntvt/android-hub)**.
-Repository access is required to clone or download private releases. Releases provide
-source plus an Apple Silicon app ZIP and DMG (macOS 15+), signed ad-hoc and not notarized.
+Android Hub brings phones and tablets powered by Android Emulator into one window.
+Compare the same app on Android 12 and 16, or check how a layout adapts from phone to tablet.
+Each device has its own storage and keeps its apps, accounts and settings between sessions.
 
-## What it does
+## Install on macOS
 
-- Create Android 12–16 devices with a fixed version, then rename, configure, start, stop or delete them.
-- Download selected images and remove unused Hub-managed images with reference checks.
-- Choose a phone or tablet preset. New tablets default to 2560 × 1600.
-- View one or two devices side by side. Each screen fits its space as the window moves or resizes.
-- Use touch/drag, scrolling, keyboard input, Android navigation and rotation.
-- Send the macOS clipboard to a selected device and install a single APK.
-- Configure CPU, RAM, resolution, orientation and a requested FPS limit.
-- Back up stopped devices, restore compatible backups and manage old archives.
-- Choose SDK/Java, inspect disk usage and run an on-demand guest connectivity check.
-- Switch English/Vietnamese and System/Light/Dark appearance.
+Release builds require **Apple Silicon and macOS 15 or later**.
+You need access to the private [ducntvt/android-hub](https://github.com/ducntvt/android-hub) repository to download the app or clone the source.
 
-Closing Hub normally stops its registered Android engines before exiting. Force
-Quit/crashes cannot perform that cleanup. Apps and sign-ins belong to each Android
-device; they are not included in this repository.
+1. Open [GitHub Releases](https://github.com/ducntvt/android-hub/releases/latest) and download the **DMG**.
+2. Open the DMG, drag **Android Hub.app** to **Applications**, then launch it from there.
+3. Set up the SDK and Java as described below. Skip this step if Hub already detects both correctly.
 
-## Download the app
+The `.app.zip` contains the same app. Each release includes `INSTALL.txt` and `SHA256SUMS`.
+Builds are ad-hoc signed and have no Apple notarization, so Gatekeeper may prevent the app from opening.
+You can also build from source.
 
-Open [Releases](https://github.com/ducntvt/android-hub/releases), download the DMG
-or `.app.zip`, then copy **Android Hub.app** to Applications. The ZIP contains the
-same app as the DMG. `SHA256SUMS` and `INSTALL.txt` accompany each release.
-Gatekeeper may block these personal, non-notarized builds; building from source
-remains available. SDK/Java/images must be configured separately (see First launch).
+## Create your first Android device
 
-## Requirements
+The app ships without the Android SDK, Java or system images. We recommend using
+**SDK Manager in Android Studio**. Hub’s built-in SDK installer is still being tested on fresh Macs.
 
-| Purpose | Requirements |
+| Component | What you need |
 | --- | --- |
-| Build Hub | macOS on Apple Silicon, Xcode Command Line Tools, Rust/Cargo with rustfmt and Clippy, Python 3.11+ |
-| Run Android | Android SDK with Emulator, Platform-Tools, Command-line Tools and a selected Google Play ARM64 Android 12–16 image |
-| Create devices | Java 17+ ARM64; Android Studio's bundled JBR is the default |
-| Disk space | At least 12 GiB free before creating a device; games and backups require additional space |
+| Android SDK | Android Emulator, Platform-Tools and Command-line Tools (latest) |
+| Java | Java 17 or later for ARM64. Hub uses Android Studio’s bundled JBR by default. |
+| System image | Google Play ARM64 for your chosen Android version. You can download it during device creation. |
+| Free space | At least 12 GiB at device creation. Allow extra space for image downloads and extraction, apps and backups. |
 
-The currently verified Rust toolchain is **1.96.1**. It is a reproducible starting
-point, not a minimum-supported-Rust claim. Intel Macs, Windows and Linux are not
-supported targets. A minimum macOS version has not been validated.
+1. **Verify your paths.** With all devices stopped, open **Hub settings → SDK setup**.
+   Choose **Verify and save SDK**, then **Verify and save Java**. Check the [default paths](docs/SETUP.md) if detection fails.
+2. **Choose a configuration.** Press **⌘N**, name your device, choose **Phone** or **Tablet** and select Android 12–16 (default 16).
+   To switch Android versions later, create another device.
+3. **Create and start.** If the image is installed, choose **Create device**. Otherwise, review the download size and license before choosing **Download and create**.
+   Select **Start** if the device is stopped. Sign in to Google Play inside Android as needed.
+4. **Run two devices together.** Create another device, choose **Split view** (⌘2) and select a device for each side. Press **⌘1** to return to a single device.
 
-Android SDK/Java are **not required to compile Hub** from its checked-in resources.
-They are required for device operations. No SDK or Android system image is bundled.
+## Everyday controls
 
-## Build from source
+| Task | How to do it |
+| --- | --- |
+| Find and control a device | Press **⌘F** to search. Click the screen you want to control before typing, dragging, swiping or scrolling. |
+| Enter Unicode text | Copy text on your Mac, send the clipboard to the selected device, then long-press the Android text field to paste. Direct typing supports ASCII only. |
+| Install an app | Choose **Install APK…** and open a single `.apk` file. XAPK, split APKs and APK updates to installed apps are unsupported. |
+| Tune performance | Stop the device before changing CPU, RAM, resolution, orientation or the FPS limit. Tablets default to 2560 × 1600. |
+| Manage storage | Open **SDK setup** to inspect installed Android versions and remove unused Hub-managed images once all references are cleared. |
 
-Install [Rust](https://www.rust-lang.org/tools/install) and Apple's command-line tools
-if needed (`xcode-select --install`), then:
+Each screen fits the window automatically. Hub supports English and Vietnamese with light, dark and system themes.
+Game compatibility, Google Play availability and actual frame rates depend on the app, system image and Mac.
+Choosing 90 or 120 FPS sets a requested limit. Key mapping, multi-touch, cloning and live snapshots are unavailable.
+
+## Updates and device data
+
+Hub stores device disks, the device registry, preferences, backups and logs in
+`~/Library/Application Support/Android Hub/`, separate from the app and source checkout.
+
+- **Update manually.** Stop and back up your devices, quit Hub, then replace the app in **Applications**. Versions before 0.4.0 cannot read a device list containing tablets.
+- **Restore a backup.** The destination device must still be registered and stopped, with a compatible SDK and system image. **Deleting a device is permanent.** Choosing **Back up first…** only creates a backup.
+- **Quit normally.** Hub stops its registered engines before exiting. Force Quit or a crash may leave Android running.
+
+For connection checks, logs and recovery steps, see [troubleshooting](docs/SETUP.md).
+Keep the data directory intact when resolving SDK or build errors.
+
+## For developers
+
+<details>
+<summary>Build from source on Apple Silicon</summary>
+
+[Configure GitHub access](docs/GITHUB.md) and install Xcode Command Line Tools
+(`xcode-select --install`), [Rust via rustup](https://www.rust-lang.org/tools/install) and Python 3.11 or later.
+You can compile Hub without the Android SDK or Java.
 
 ```bash
 git clone https://github.com/ducntvt/android-hub.git
@@ -68,72 +89,28 @@ bash scripts/build-android-hub.sh
 open 'Android Hub.app'
 ```
 
-Authenticate Git for the private repository first; see [repository access](docs/GITHUB.md).
-To reproduce a source release, run `git switch --detach v0.1.0` before building
-**only after that tag has been published**. Use `main` until then.
+The default build uses an optimized development profile. For a release build,
+run `bash scripts/package-release.sh`. The script writes the app, ZIP and DMG to `dist/v<version>-macos-arm64/`.
+Use `ANDROID_HUB_ROOT` to isolate test data as described in the [setup guide](docs/SETUP.md).
 
-The default build script uses an optimized **development profile**. Use
-`bash scripts/package-release.sh` for a release-profile app, ZIP and DMG under
-`dist/v<version>-macos-arm64/`. Both paths sign ad-hoc without notarization.
-Checks do not boot Android or install SDK packages. Build caches can be removed
-after packaging; keep the generated app if you use it.
+</details>
 
-## First launch
-
-1. Prepare the SDK components listed in [Setup](docs/SETUP.md).
-2. In Hub settings, open **SDK setup** and verify your SDK/Java paths.
-3. Use **+**, choose Android 12–16 (default 16), then create and start the device.
-   If the image is missing, review **Download and create**, its size and license first.
-   A device keeps its Android version; create another device to use a different version.
-4. Sign in to Google Play directly inside Android when needed.
-5. Create a second device and select **2 devices** for concurrent use.
-
-The managed SDK installer is available but its complete fresh-machine install/boot
-flow is still being validated. Using an existing compatible SDK is the documented
-starting path.
-
-## Your data
-
-Hub stores device disks, registry, preferences, backups and logs directly in:
-
-```text
-~/Library/Application Support/Android Hub/
-```
-
-This location is independent of the source checkout. `ANDROID_HUB_ROOT` overrides
-it for an explicitly isolated QA run. Do not delete app data to troubleshoot SDK
-or build problems. Deleting a device requires confirmation and is permanent;
-**Back up first** does not automatically proceed to deletion.
-
-## Current limits
-
-- Game compatibility, Play Store availability and FPS depend on the Android image,
-  game and host. Selecting 90/120 FPS is a request, not a measured performance guarantee.
-- Direct keyboard text input is ASCII; use the explicit clipboard action for Unicode.
-- No key mapping, multi-touch, cloning, live VM snapshots or automatic updates.
-- Backup/restore requires stopped devices and compatible SDK/image metadata. The
-  current restore UI targets a device that is still registered.
-- A single APK is supported; XAPK/split APK and an app-update workflow are not.
-- Long two-game benchmarks and native accessibility coverage remain incomplete.
-
-## CI and releases
+<details>
+<summary>CI and releases</summary>
 
 PRs and pushes to `main`/`develop` run the shared checks and app packaging on
-macOS ARM64. Rust is pinned in `rust-toolchain.toml`. Pushing a prepared `v*` tag
+macOS ARM64. Rust is pinned in `rust-toolchain.toml`. Pushing a regular `v*` tag
 validates its version, main ancestry and changelog, reruns CI, then publishes a
 release with verified app ZIP, DMG, install notes and checksums. See [release preparation](docs/RELEASING.md) before tagging.
 
-## Documentation
+For local packaging alongside main CI, see [local release instructions](docs/RELEASING.md).
+Preview with `./scripts/release.sh 0.5.0`. Adding `--ship` on develop commits release
+metadata, pushes, opens and merges the checked PR, then publishes from the Mac.
+Tags created this way only run tag validation on GitHub.
 
-- [Setup and troubleshooting](docs/SETUP.md) · [Thiết lập tiếng Việt](docs/SETUP.vi.md)
-- [Development and source map](docs/DEVELOPMENT.md)
-- [Contribution workflow](CONTRIBUTING.md)
-- [Versions, tags and releases](docs/RELEASING.md)
-- [Changelog](CHANGELOG.md)
-- [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/PLAN.md)
-- [Third-party notices](THIRD_PARTY_NOTICES.md) · [Security reporting](SECURITY.md)
+</details>
 
-Architecture decisions and historical implementation evidence may be in Vietnamese.
-This private project currently grants no general open-source license; access and
-sharing are controlled by the repository owner. Third-party components retain
-their own notices and licenses.
+[Development](docs/DEVELOPMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/PLAN.md) · [Contributing](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)
+
+The repository owner controls access and redistribution. This project grants no general open-source license.
+[Third-party components](THIRD_PARTY_NOTICES.md) retain their own licenses.
