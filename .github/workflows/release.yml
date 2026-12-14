@@ -16,6 +16,8 @@ jobs:
     name: Validate tag and release notes
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      local: ${{ steps.route.outputs.local }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,7 +28,18 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: python3 scripts/release.py validate "$RELEASE_TAG"
 
+      - name: Leave explicitly local tags to the Mac publisher
+        id: route
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          subject="$(git for-each-ref --format='%(contents:subject)' "refs/tags/$RELEASE_TAG")"
+          if [[ "$subject" == "Android Hub $RELEASE_TAG [local-release]" ]]; then
+            echo "local=true" >> "$GITHUB_OUTPUT"
+          fi
+
   checks:
+    if: needs.validate.outputs.local != 'true'
     needs: validate
     uses: ./.github/workflows/ci.yml
     permissions:
@@ -52,15 +65,16 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - name: Restore Cargo dependencies
+      # Tagged runners cannot share a release target cache across different tags.
+      - name: Cache release dependency sources
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
-            tools/metrics/target
-          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml', '**/Cargo.lock', '**/Cargo.toml') }}
+          key: cargo-sources-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            cargo-sources-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('rust-toolchain.toml') }}-
       - name: Build and verify ARM64 app, ZIP and DMG
         run: |
           rustup show active-toolchain
