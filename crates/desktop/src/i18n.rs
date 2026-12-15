@@ -524,7 +524,8 @@ impl Language {
             "Tên máy đã có trong danh sách. Chọn tên khác trước khi tạo." => {
                 "This device name is already in use. Choose another name."
             }
-            "Đã tìm thấy SDK và Java." => "SDK and Java found.",
+            "Sẵn sàng tạo máy" => "Ready to create",
+            "Quay lại tạo máy" => "Back to device creation",
             "Thiếu thành phần SDK/Java hoặc cấu hình không còn hợp lệ." => {
                 "SDK/Java components are missing or settings are no longer valid."
             }
@@ -533,6 +534,9 @@ impl Language {
             "Cần ít nhất 12 GiB trống để tạo máy." => {
                 "Allow at least 12 GiB of free space to create a device."
             }
+            "Đã kiểm tra và lưu" => "Verified and saved",
+            "Không thể lưu đường dẫn SDK" => "Couldn’t save the SDK path",
+            "Không thể lưu đường dẫn Java" => "Couldn’t save the Java path",
             "Đã chọn thư mục" => "Folder selected",
             "Chưa chọn đường dẫn" => "No path selected",
             "Đường dẫn và thông số" => "Paths and details",

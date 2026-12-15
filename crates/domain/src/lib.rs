@@ -22,6 +22,14 @@ pub struct Profile {
     pub image: Option<ImageIdentity>,
 }
 impl Profile {
+    pub fn validate_name(name: &str) -> Result<(), String> {
+        if name.trim().is_empty() || name.chars().count() > 48 || name.chars().any(char::is_control)
+        {
+            return Err("Tên máy phải có 1–48 ký tự".into());
+        }
+        Ok(())
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         if let Some(image) = &self.image {
             image.validate()?;
@@ -37,12 +45,7 @@ impl Profile {
         {
             return Err("ID máy không hợp lệ".into());
         }
-        if self.name.trim().is_empty()
-            || self.name.chars().count() > 48
-            || self.name.chars().any(char::is_control)
-        {
-            return Err("Tên máy phải có 1–48 ký tự".into());
-        }
+        Self::validate_name(&self.name)?;
         if !(5580..=5680).contains(&self.port) || !self.port.is_multiple_of(2) {
             return Err("Port máy không hợp lệ".into());
         }

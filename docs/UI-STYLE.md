@@ -1,5 +1,7 @@
 # Android Hub UI style
 
+[Light and dark color and type samples](THEME.svg) · [Colors, typography and UI review in Vietnamese](THEME.vi.md)
+
 Use a restrained macOS-inspired desktop style with a neutral canvas, modest
 rounding, a single blue accent and compact controls. Rust is the implementation
 language; the visual system lives in Iced's shared styles and widgets. This is
@@ -11,11 +13,19 @@ an app-specific treatment, not a claim that Iced controls are native AppKit.
 | Input border | 1 pt muted border; 1.5 pt accent on keyboard focus |
 | Input surface | Base surface, panel surface when disabled |
 | Input placeholder | Readable secondary text in both themes |
-| Body / button / caption | 14 / 13 / 12 pt |
+| Dialog and empty state titles | 20 pt medium (500) |
+| Panel, sidebar and toolbar titles | 18 pt medium (500) |
+| Notification title | 14 pt medium (500) |
+| Body / compact labels and actions / captions | 14 / 13 / 12 pt regular (400) |
+| Disabled buttons | Secondary text on Raised, Text border at 20% opacity |
+| Current language and appearance | Checkmark in a fixed 16 pt slot and Raised background |
 | Icon | 20 pt SVG viewport, 1.6 pt rounded strokes; filled Android navigation glyphs |
 | Icon hover | Subtle neutral fill and accent tint on press. Close icons use a soft accent fill for focus without an outline. Other icons retain the focus ring. |
 | Tooltip | 12 pt text, 260 pt maximum content width, 6 pt padding, 8 pt gap |
 | Tooltip surface | Opaque theme background, 8 pt corners, thin border, small shadow |
+
+Show name errors directly below the input. Suppress background tooltips and
+menus while a blocking dialog is open. Keep the dialog’s own menus available.
 
 Keep labels and hints short. Preserve field labels and validation messages:
 placeholder text disappears when people type. Tooltips explain an icon, while
@@ -35,10 +45,10 @@ uses one clear arrow around the device, with all strokes inside its viewport.
 Normal, hovered and pressed icons share the same geometry.
 
 Running device cards use one navigation bar: Back, Home, Recents, then Rotate,
-Clipboard and Install APK. Stopped cards show only Start, plus an actionable
+Clipboard and Install APK, then volume down, up and mute. Below 262 pt per slot, volume moves to a second row. Stopped cards show only Start, plus an actionable
 failure if present; omit the disabled navigation bar and ANDROID label.
 Center the complete device/control group vertically within 16pt stage padding.
-Fit reserves only visible chrome: 44pt navigation, 42pt split header and 36pt retry
+Fit reserves only visible chrome: 44pt navigation (82pt with two rows), a 3pt bezel per edge, 42pt split header and 36pt retry
 action, with 8pt between elements. Do not retain empty footer/status space.
 Always fit the device to its available stage and preserve aspect ratio. Omit the
 zoom picker, percentage controls and Native 1:1. Host DPI determines physical
@@ -91,7 +101,7 @@ contextual help; important validation and conflict warnings remain visible.
 
 Inspectors share `ui/panels.rs`: a fixed 18pt heading with a right-aligned 36pt
 close control, a separator, and an independently scrolling body. Keep actions at
-13pt and explanatory text at 12–13pt. SDK and Java use distinct cards; common
+13pt and explanatory text at 12–13pt. SDK and Java use flat sections separated by a rule; common
 save restrictions appear once, while technical prerequisites live in Details.
 Path fields use 12pt monospace text, 10×12pt padding, and a wrapping full-path
 tooltip. Inputs keep their existing edit, validation and save behavior. Settings,
@@ -115,3 +125,14 @@ pointer coordinates consistent as the device fits its slot.
 Workspace view-mode buttons use a single rounded frame and two side-by-side frames.
 Both share the 20pt SVG viewport and 1.6pt stroke. Mode names live in localized
 tooltips; the selected mode retains its accent background with contrasting icon.
+
+### Compact creation and settings
+
+Keep device type and Android version on the same row. Show readiness only when
+creation is allowed. Keep download sizes, insufficient storage and probe errors
+visible. Preserve the form across SDK setup and probe again on return. Keep
+Cancel and Create outside the scrolling form.
+
+Use neutral selection fills for language and appearance. Device settings keep
+the saved device name in the heading and pin unsaved actions below the scroll
+area. Distinguish a selected folder from a verified and saved path in SDK setup.

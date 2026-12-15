@@ -30,7 +30,7 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
         if hub.state.as_ref().is_none_or(|s| s.profiles.is_empty()) {
             return container(
                 column![
-                    text(lang.tr("Chưa có máy Android")).size(24),
+                    heading_text(lang.tr("Chưa có máy Android"), DIALOG_TITLE),
                     muted(lang.tr("Tạo máy đầu tiên để bắt đầu.")),
                     tool(lang.tr("Tạo máy Android"), Message::Create)
                         .style(primary)
@@ -154,7 +154,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
             })
             .placeholder(lang.tr("Chọn máy"))
             .compact()
-            .text_size(13)
+            .text_size(LABEL)
             .padding([6, 8])
             .width(picker_width)
             .into()
@@ -221,7 +221,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
                 .width(fit.width)
                 .height(fit.height),
             )
-            .padding(7)
+            .padding(FRAME / 2.)
             .style(move |theme| {
                 // The guest framebuffer has square corners. Keep its bezel
                 // square too, without masking pixels or adding per-frame work.
@@ -400,7 +400,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
             container(bar)
                 .padding(4)
                 .height(nav.height())
-                .style(|theme| surface(theme, Surface::Raised, 14.)),
+                .style(|theme| surface(theme, Surface::Panel, CONTROL_RADIUS)),
         );
     }
     if let Some(error) = retry_error {

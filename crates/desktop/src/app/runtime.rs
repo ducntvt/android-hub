@@ -31,6 +31,10 @@ pub(super) fn frame_interval(fps: u32) -> Duration {
 pub(crate) fn run() -> iced::Result {
     quit::install();
     iced::application("Android Hub", Hub::update, Hub::view)
+        .settings(iced::Settings {
+            default_text_size: super::ui::BODY.into(),
+            ..Default::default()
+        })
         .theme(|hub: &Hub| appearance::theme(hub.appearance.is_dark(hub.system_dark)))
         .subscription(|hub: &Hub| {
             let boots = hub

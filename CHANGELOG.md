@@ -5,6 +5,10 @@ see [Releasing](docs/RELEASING.md).
 
 ## Unreleased
 
+- A more compact sidebar and creation form leave more room for Android.
+  Return from SDK setup without losing your draft. Save and discard stay
+  visible while scrolling through edited device settings.
+
 - Shorter setup and workspace instructions in English and Vietnamese. Expand
   **Advanced settings** for device specifications or **Paths and details** in
   SDK setup to edit SDK and Java paths. Verification errors reveal the fields.

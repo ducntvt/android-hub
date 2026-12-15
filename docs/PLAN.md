@@ -30,6 +30,10 @@ người dùng xử lý. Sau sự cố hoặc buộc thoát, máy Android có th
 
 ## Giao diện trong mã nguồn sau v0.5.0
 
+- Khi mở **Thiết lập SDK** từ form tạo máy, chọn **Quay lại tạo máy** để tiếp tục
+  bản nháp trong cùng phiên. Hub kiểm tra lại môi trường trước khi cho phép tạo.
+- Tiêu đề cấu hình giữ tên máy đã lưu. Khi sửa, nút lưu và hủy ở cuối bảng
+  vẫn hiển thị khi cuộn.
 - Màn hình chính giữ các nút điều khiển và rút gọn hướng dẫn.
 - Khi tạo máy, thông số chỉ hiện trong **Cấu hình nâng cao**. Trong cấu hình máy,
   tên và hướng màn hình luôn hiện. Mở **Cấu hình nâng cao** để xem độ phân giải,

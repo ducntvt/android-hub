@@ -53,7 +53,7 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
         fields = fields
             .push(
                 text(lang.tr("Cấu hình đã thay đổi bên ngoài. Bản nháp của bạn vẫn được giữ."))
-                    .size(13)
+                    .size(LABEL)
                     .style(warning_text),
             )
             .push(tool(lang.tr("Nạp lại cấu hình"), Message::DiscardSettings));
@@ -181,24 +181,26 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
             }
         }
     }
-    if dirty {
-        fields = fields
+    let footer = dirty.then(|| {
+        column![horizontal_rule(1)]
+            .spacing(8)
             .push_maybe((p.fps > 60).then(|| muted(lang.tr("FPS cao có thể tăng tải CPU/GPU."))))
             .push(muted(lang.tr("Áp dụng khi khởi động lại.")))
             .push(
                 row![
-                    button(text(lang.tr("Lưu cấu hình")).size(13))
+                    button(text(lang.tr("Lưu cấu hình")).size(LABEL))
                         .style(primary)
                         .padding(10)
                         .on_press_maybe(hub.can_save_settings().then_some(Message::Save)),
-                    button(text(lang.tr("Hủy thay đổi")).size(13))
+                    button(text(lang.tr("Hủy thay đổi")).size(LABEL))
                         .style(pill)
                         .padding(10)
                         .on_press_maybe((!hub.busy).then_some(Message::DiscardSettings)),
                 ]
                 .spacing(8),
-            );
-    }
+            )
+            .into()
+    });
     fields = fields.push(horizontal_rule(1)).push(disclosure(
         lang.tr("Dữ liệu"),
         hub.settings_data_open,
@@ -246,12 +248,14 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
         }
         fields = fields.push(connectivity::view(hub));
     }
-    side_panel(
+    let saved_name = hub.device_name(&p.id).unwrap_or_else(|| p.name.clone());
+    panels::panel_with_footer(
         panel_header(
-            lang.tr("Cấu hình thiết bị"),
+            format!("{} · {}", lang.tr("Cấu hình"), saved_name),
             close_button(lang, Message::ToggleSettings),
         ),
         fields,
+        footer,
         320.,
     )
 }

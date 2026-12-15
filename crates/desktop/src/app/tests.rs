@@ -1318,3 +1318,24 @@ fn disclosures_preserve_device_and_path_edits_and_reveal_invalid_paths() {
     let _ = hub.update(Message::SdkSaved(Err("invalid".into())));
     assert!(hub.sdk_paths_open);
 }
+
+#[test]
+fn sdk_verification_is_scoped_to_the_current_paths() {
+    let (mut hub, _) = Hub::new();
+    let _ = hub.update(Message::Loaded(Ok(stopped_snapshot("A")), Work::Initialize));
+    let _ = hub.update(Message::SdkSaved(Ok(PathBuf::from("/fixture/sdk"))));
+    assert!(hub.sdk_verified);
+    let _ = hub.update(Message::Loaded(Ok(stopped_snapshot("A")), Work::Initialize));
+    let _ = hub.update(Message::JavaSaved(Ok(PathBuf::from("/fixture/java"))));
+    assert!(hub.java_verified);
+    let _ = hub.update(Message::Loaded(Ok(stopped_snapshot("A")), Work::Initialize));
+    let _ = hub.update(Message::SdkPath("/other/sdk".into()));
+    assert!(!hub.sdk_verified);
+    let _ = hub.update(Message::SdkSaved(Ok(PathBuf::from("/other/sdk"))));
+    assert!(hub.sdk_verified && !hub.java_verified);
+    let _ = hub.update(Message::Loaded(Ok(stopped_snapshot("A")), Work::Initialize));
+    let _ = hub.update(Message::JavaSaved(Ok(PathBuf::from("/fixture/java"))));
+    let _ = hub.update(Message::Loaded(Ok(stopped_snapshot("A")), Work::Initialize));
+    let _ = hub.update(Message::JavaPath("/other/java".into()));
+    assert!(!hub.java_verified && hub.sdk_verified);
+}
