@@ -82,6 +82,14 @@ Hub yêu cầu ít nhất 12 GiB trống trên filesystem chứa AVD trước kh
 
 ## Log engine
 
+Chọn máy rồi bấm **Logs** ở góc dưới bên trái vùng máy ảo để mở hoặc đóng bảng nhật ký.
+**Máy ảo** hiển thị cuối tệp log hiện tại, kể cả khi máy đã dừng. Khi máy đang chạy
+và kết nối được ADB, chọn **Crash** để xem lỗi trong bộ đệm crash của Android
+hoặc **Logcat** để xem thêm các sự kiện hệ thống và ứng dụng.
+Hub đọc lại tối đa 200 dòng gần nhất (64 KiB) sau mỗi 3 giây khi bảng mở.
+Dùng **Tạm dừng** để đọc và **Sao chép** để lấy nội dung đang hiển thị.
+Kiểm tra thông tin riêng tư trước khi chia sẻ. Hub không lưu bản sao Logcat xuống đĩa.
+
 Hub ghi stdout/stderr engine vào data-root/<id>.log. Trước lần khởi động tiếp theo, nếu file đạt 8 MiB, Hub chuyển nó thành .log.1, dịch bản cũ sang .log.2/.log.3 và xóa .log.3 cũ nhất. Tối đa ba archive được giữ cho mỗi máy; sao chép log ra ngoài trước lần mở máy tiếp theo nếu cần giữ lịch sử lâu dài. Không xoay hoặc cắt log khi engine đang chạy, nên một phiên dài vẫn có thể tạo log lớn hơn 8 MiB. Panel Dung lượng dữ liệu tính cả archive vào Log engine.
 
 ## Chọn SDK trong Hub

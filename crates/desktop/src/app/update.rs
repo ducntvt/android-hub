@@ -136,6 +136,7 @@ impl Hub {
                 let previous_toast = self.feedback.toast.as_ref().map(|n| n.id);
                 let task = self.update_normal(message);
                 self.reconcile_connectivity();
+                self.reconcile_logs();
                 self.modal_transition(was_modal);
                 let timer = match self.feedback.toast.as_ref().map(|n| n.id) {
                     Some(id) if Some(id) != previous_toast => Task::perform(
@@ -197,6 +198,31 @@ impl Hub {
             Message::ConfirmUninstall => return self.confirm_uninstall(),
             Message::FormTab(backwards) if self.uninstall.is_some() => {
                 return shortcuts::focus(backwards, true);
+            }
+            Message::ToggleLogs => {
+                self.logs.open = !self.logs.open;
+                self.logs.reset();
+            }
+            Message::LogSource(source) if self.logs.open => {
+                self.logs.source = source;
+                self.logs.reset();
+            }
+            Message::PauseLogs if self.logs.open => {
+                self.logs.paused = !self.logs.paused;
+                self.logs.epoch += 1;
+            }
+            Message::LogsLoaded(epoch, value)
+                if epoch == self.logs.epoch && self.logs.open && !self.logs.paused =>
+            {
+                self.logs.failed = value.is_none();
+                if let Some(value) = value {
+                    self.logs.content = Some(value);
+                }
+            }
+            Message::CopyLogs if self.logs.open => {
+                if let Some(value) = &self.logs.content {
+                    return iced::clipboard::write(value.clone());
+                }
             }
             Message::CheckConnectivity => self.start_connectivity(),
             Message::CancelConnectivity => self.connectivity = None,

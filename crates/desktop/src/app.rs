@@ -6,6 +6,7 @@ mod deletion;
 mod feedback;
 mod host_display;
 mod lifecycle;
+mod logs;
 mod message;
 mod runtime;
 mod sdk;
@@ -135,6 +136,7 @@ struct DisplayState {
     input_generation: Option<u64>,
 }
 struct Hub {
+    logs: logs::Panel,
     uninstall: Option<uninstall::Dialog>,
     connectivity: Option<connectivity::Check>,
     connectivity_epoch: u64,
@@ -267,6 +269,7 @@ impl Hub {
         (
             Self {
                 uninstall: None,
+                logs: logs::Panel::default(),
                 connectivity: None,
                 connectivity_epoch: 0,
                 quit_requested: false,
