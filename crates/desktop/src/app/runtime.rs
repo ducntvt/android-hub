@@ -93,6 +93,7 @@ pub(crate) fn run() -> iced::Result {
                     Subscription::none()
                 },
                 hub.connectivity_subscription(),
+                hub.log_subscription(),
                 iced::time::every(Duration::from_secs(3)).map(|_| Message::Tick),
                 Subscription::run_with_id(
                     "native-quit",

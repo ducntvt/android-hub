@@ -470,6 +470,18 @@ impl Language {
             "Bản sao lưu" => "Backups",
             "Dữ liệu thao tác dở" => "Incomplete operation data",
             "Dữ liệu trước khôi phục" => "Pre-restore data",
+            "Nhật ký thiết bị" => "Device logs",
+            "Máy ảo" => "Emulator",
+            "Tạm dừng" => "Pause",
+            "Tiếp tục" => "Resume",
+            "Sao chép" => "Copy",
+            "Đang đọc log…" => "Reading logs…",
+            "Chưa có log." => "No logs yet.",
+            "Chưa có crash trong bộ đệm Android." => "No crashes in the Android buffer.",
+            "Bật máy để đọc log Android." => "Start the device to read Android logs.",
+            "Không cập nhật được log. Đang thử lại…" => {
+                "Could not refresh logs. Retrying…"
+            }
             "Nhật ký máy" => "Engine logs",
             "Dữ liệu runtime khác" => "Other runtime data",
             "Đo lúc" => "Measured at",
