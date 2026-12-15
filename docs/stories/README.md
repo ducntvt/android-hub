@@ -168,3 +168,7 @@ If you want automation, a 10-line bash script can parse and run them — but the
 - [US-071 — Preserve native display detail](US-071-native-display-resolution.md) — implemented
 - [US-072 — HiDPI tablet preview](US-072-hidpi-tablet-preview.md) — implemented
 - [US-073 — Automatic host display fit](US-073-automatic-display-fit.md) — implemented
+
+## Everyday use
+
+- [US-074 — Simpler controls and product guidance](US-074-general-audience.md) — implemented

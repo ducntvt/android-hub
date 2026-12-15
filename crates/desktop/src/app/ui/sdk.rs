@@ -199,7 +199,13 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     let java_editable = !hub.busy && !java_overridden;
     let stopped = hub.state.as_ref().is_some_and(|s| s.runtime.is_empty());
     let editable = !hub.busy && !overridden;
-    let mut content = column![].spacing(14);
+    let details_open = hub.sdk_paths_open;
+    let mut content = column![settings::disclosure(
+        lang.tr("Đường dẫn và thông số"),
+        details_open,
+        Message::ToggleSdkPaths,
+    )]
+    .spacing(14);
     let mut images = column![
         tool(
             lang.tr(if hub.images_loading {
@@ -219,7 +225,12 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
         Ok(items) => {
             for item in items {
                 let mut details = column![
-                    text(format!("{} · API {}", item.version, item.version.api())).size(BODY)
+                    text(if details_open {
+                        format!("{} · API {}", item.version, item.version.api())
+                    } else {
+                        item.version.to_string()
+                    })
+                    .size(BODY)
                 ]
                 .spacing(6);
                 if let Some(error) = &item.error {
@@ -227,10 +238,14 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
                         details.push(text(lang.diagnostic(error)).size(CAPTION).style(error_text));
                 } else if let Some([major, minor, micro]) = item.revision {
                     details = details.push(
-                        text(format!(
-                            "{} · r{major}.{minor}.{micro}",
-                            lang.tr("Image đã sẵn sàng")
-                        ))
+                        text(if details_open {
+                            format!(
+                                "{} · r{major}.{minor}.{micro}",
+                                lang.tr("Đã có bản Android này")
+                            )
+                        } else {
+                            lang.tr("Đã có bản Android này").to_owned()
+                        })
                         .size(CAPTION)
                         .style(secondary_text),
                     );
@@ -313,7 +328,6 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     images = images.push(muted(lang.tr(
         "Image đã cài tách biệt với cache tải. Hub không tự gỡ image khi xóa máy.",
     )));
-    content = content.push(section(lang.tr("Phiên bản Android"), images));
     if !stopped {
         content = content.push(
             text(lang.tr("Dừng tất cả máy trước khi lưu SDK hoặc Java."))
@@ -322,13 +336,28 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
         );
     }
     let mut sdk = column![
-        muted(lang.tr("Đường dẫn Android SDK đã cài")),
-        path_field(
-            &hub.sdk_draft,
-            "/Users/…/Library/Android/sdk",
-            editable,
-            Message::SdkPath
-        ),
+        if details_open {
+            column![
+                muted(lang.tr("Đường dẫn Android SDK đã cài")),
+                path_field(
+                    &hub.sdk_draft,
+                    "/Users/…/Library/Android/sdk",
+                    editable,
+                    Message::SdkPath
+                ),
+            ]
+            .spacing(8)
+        } else {
+            column![hint(
+                muted(lang.tr(if hub.sdk_draft.trim().is_empty() {
+                    "Chưa chọn đường dẫn"
+                } else {
+                    "Đã chọn thư mục"
+                })),
+                &hub.sdk_draft,
+                iced::widget::tooltip::Position::Top,
+            )]
+        },
         tool(lang.tr("Kiểm tra và lưu SDK"), Message::SaveSdk)
             .style(primary)
             .on_press_maybe((editable && stopped).then_some(Message::SaveSdk)),
@@ -346,16 +375,31 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     );
     content = content.push(section("Android SDK", sdk));
     let mut java = column![
-        muted("Java 17+ · ARM64"),
-        path_field(
-            &hub.java_draft,
-            "/…/Contents/Home",
-            java_editable,
-            Message::JavaPath
-        ),
-        text(lang.tr("Chọn thư mục chứa bin/java."))
-            .size(CAPTION)
-            .style(secondary_text),
+        if details_open {
+            column![
+                muted("Java 17+ · ARM64"),
+                path_field(
+                    &hub.java_draft,
+                    "/…/Contents/Home",
+                    java_editable,
+                    Message::JavaPath
+                ),
+                text(lang.tr("Chọn thư mục chứa bin/java."))
+                    .size(CAPTION)
+                    .style(secondary_text),
+            ]
+            .spacing(8)
+        } else {
+            column![hint(
+                muted(lang.tr(if hub.java_draft.trim().is_empty() {
+                    "Chưa chọn đường dẫn"
+                } else {
+                    "Đã chọn thư mục"
+                })),
+                &hub.java_draft,
+                iced::widget::tooltip::Position::Top,
+            )]
+        },
         tool(lang.tr("Kiểm tra và lưu Java"), Message::SaveJava)
             .style(primary)
             .on_press_maybe((java_editable && stopped).then_some(Message::SaveJava)),
@@ -364,7 +408,8 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     if java_overridden {
         java = java.push(muted(lang.tr("Biến môi trường Java đang ưu tiên. Bỏ ANDROID_HUB_JAVA_HOME/P0_JAVA_HOME rồi mở lại Hub để đổi Java tại đây.")));
     }
-    content = content.push(section("Java home", java));
+    content = content.push(section("Java", java));
+    content = content.push(section(lang.tr("Phiên bản Android"), images));
     let mut catalog = column![
         tool(
             lang.tr(if hub.managed_loading {

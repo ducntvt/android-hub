@@ -134,7 +134,7 @@ impl Hub {
                         self.accepted_licenses.clear();
                         self.sdk_review_open = false;
                         let title = if installed.reused {
-                            "Image đã sẵn sàng"
+                            "Đã có bản Android này"
                         } else {
                             "Đã cài image Android"
                         };
@@ -157,12 +157,16 @@ impl Hub {
                 self.history_open = false;
                 self.sdk_open = true;
                 self.sdk_details = false;
+                self.sdk_paths_open = false;
                 self.sdk_review_open = false;
                 self.sdk_cache_reset = None;
                 self.accepted_licenses.clear();
                 match self.backend.java_home() {
                     Ok(path) => self.java_draft = path.to_string_lossy().into_owned(),
-                    Err(error) => self.error("Thao tác chưa hoàn tất", error),
+                    Err(error) => {
+                        self.sdk_paths_open = true;
+                        self.error("Thao tác chưa hoàn tất", error)
+                    }
                 }
                 self.sdk_draft = self.backend.sdk.to_string_lossy().into_owned();
                 self.settings_open = false;
@@ -495,7 +499,10 @@ impl Hub {
                         self.busy = true;
                         return Self::task(self.backend.clone(), Work::Initialize);
                     }
-                    Err(error) => self.error("Thao tác chưa hoàn tất", error),
+                    Err(error) => {
+                        self.sdk_paths_open = true;
+                        self.error("Thao tác chưa hoàn tất", error)
+                    }
                 }
             }
             Message::SaveSdk if !self.busy => {
@@ -533,7 +540,10 @@ impl Hub {
                             Self::task(self.backend.clone(), Work::Initialize),
                         ]);
                     }
-                    Err(error) => self.error("Thao tác chưa hoàn tất", error),
+                    Err(error) => {
+                        self.sdk_paths_open = true;
+                        self.error("Thao tác chưa hoàn tất", error)
+                    }
                 }
             }
             _ => {}

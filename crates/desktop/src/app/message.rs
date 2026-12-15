@@ -69,6 +69,8 @@ pub(super) enum Message {
     FocusSearch,
     ToggleSearch,
     ToggleSettings,
+    ToggleSettingsAdvanced,
+    ToggleSdkPaths,
     ToggleSettingsData,
     ToggleSettingsDiagnostics,
     ToggleShortcuts,
