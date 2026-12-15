@@ -38,7 +38,10 @@ jobs:
   check:
     needs: route
     if: >-
-      !cancelled() && (needs.route.result == 'skipped' ||
+      !cancelled() &&
+      !(github.event_name == 'pull_request' && github.base_ref == 'develop') &&
+      !(github.event_name == 'push' && github.ref == 'refs/heads/develop') &&
+      (needs.route.result == 'skipped' ||
       (needs.route.result == 'success' && needs.route.outputs.mac != 'trusted'))
     name: macOS ARM64 checks and build
     runs-on: macos-15

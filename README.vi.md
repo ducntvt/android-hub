@@ -103,8 +103,10 @@ Dùng `ANDROID_HUB_ROOT` để tách dữ liệu khi kiểm thử. Xem [hướng
 <details>
 <summary>CI và quy trình phát hành</summary>
 
-PR và push vào `main`/`develop` chạy bộ kiểm tra chung và đóng gói app trên
-macOS ARM64. Rust được cố định trong `rust-toolchain.toml`. Khi push tag `v*` thông thường,
+Trên Mac Apple Silicon, chạy `bash scripts/install-mac-ci.sh` một lần cho mỗi
+bản clone để kiểm tra và đóng gói app trước khi push feature hoặc develop.
+GitHub vẫn kiểm tra các công cụ Android cho develop và chạy kiểm tra macOS
+cho PR vào main. Rust được cố định trong `rust-toolchain.toml`. Khi push tag `v*` thông thường,
 workflow kiểm tra version, commit thuộc lịch sử `main` và changelog, chạy lại CI
 rồi tạo release có app ZIP, DMG, ghi chú cài đặt và checksum. Xem [cách chuẩn bị release](docs/RELEASING.md)
 trước khi tạo tag.
