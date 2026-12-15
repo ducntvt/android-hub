@@ -135,6 +135,18 @@ impl Hub {
     }
 }
 
+fn next_boot_delay(elapsed: Duration, observed: bool) -> Duration {
+    if observed {
+        Duration::from_millis(500)
+    } else if elapsed < Duration::from_secs(30) {
+        // ADB often comes online between the first few probes. Avoid sleeping
+        // through the rest of a normal cold boot after an offline response.
+        Duration::from_secs(2)
+    } else {
+        Duration::from_secs(5)
+    }
+}
+
 /// Subscription cancellation drops observe_boot and kills its current child.
 /// No readiness polling remains after success or the two-minute observation cap.
 pub(super) fn boot_updates(
@@ -145,15 +157,16 @@ pub(super) fn boot_updates(
     compact_on_ready: bool,
 ) -> impl iced::futures::Stream<Item = Message> {
     iced::futures::stream::unfold(
-        (backend, profile, Instant::now(), false, false),
+        (backend, profile, Instant::now(), Duration::ZERO, false),
         move |(backend, profile, since, delay, finished)| async move {
             if finished {
                 return None;
             }
-            if delay {
-                tokio::time::sleep(Duration::from_secs(5)).await;
+            if !delay.is_zero() {
+                tokio::time::sleep(delay).await;
             }
             let result = backend.observe_boot(&profile, pid).await;
+            let delay = next_boot_delay(since.elapsed(), result.is_ok());
             let complete = result.as_ref().is_ok_and(|v| v.completed);
             let expired = since.elapsed() >= Duration::from_secs(120);
             let result = if expired && !complete {
@@ -172,7 +185,7 @@ pub(super) fn boot_updates(
             };
             Some((
                 message,
-                (backend, profile, since, true, complete || expired),
+                (backend, profile, since, delay, complete || expired),
             ))
         },
     )
@@ -205,6 +218,18 @@ pub(super) fn shutdown_updates(backend: Backend) -> impl iced::futures::Stream<I
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn boot_polling_backs_off_offline_and_recovers_on_observation() {
+        for (elapsed, offline) in [(0, 2), (29, 2), (30, 5), (90, 5)] {
+            let elapsed = Duration::from_secs(elapsed);
+            assert_eq!(
+                next_boot_delay(elapsed, false),
+                Duration::from_secs(offline)
+            );
+            assert_eq!(next_boot_delay(elapsed, true), Duration::from_millis(500));
+        }
+    }
+
     fn observation() -> BootObservation {
         BootObservation {
             boot_id: "12345678-1234-1234-1234-123456789abc".into(),

@@ -1051,7 +1051,10 @@ impl Hub {
                                 self.choose(id);
                             }
                         }
-                        self.sync_displays();
+                        self.sync_displays_for_start(match &work {
+                            Work::Start(id) => Some(id.as_str()),
+                            _ => None,
+                        });
                         if matches!(work, Work::Initialize)
                             && let Some(note) = &self.location_notice
                         {
