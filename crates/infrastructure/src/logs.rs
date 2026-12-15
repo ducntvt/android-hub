@@ -1,4 +1,4 @@
-//! Rotate engine logs only under the lifecycle lock, before starting the engine.
+//! Read bounded device logs and rotate engine logs under the lifecycle lock.
 use crate::{Backend, err};
 use android_hub_domain::Profile;
 use std::{fs, os::unix::fs::MetadataExt, path::Path};
@@ -17,6 +17,126 @@ fn regular_log(path: &Path) -> Result<Option<fs::Metadata>, String> {
         Err(e) => Err(err(e)),
     }
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LogSource {
+    #[default]
+    Engine,
+    Crash,
+    Logcat,
+}
+
+const MAX_BYTES: usize = 64 * 1024;
+const MAX_LINES: usize = 200;
+
+fn tail(bytes: &[u8]) -> String {
+    let bytes = &bytes[bytes.len().saturating_sub(MAX_BYTES)..];
+    let value = String::from_utf8_lossy(bytes);
+    let mut lines: Vec<_> = value.lines().rev().take(MAX_LINES).collect();
+    lines.reverse();
+    lines.join("\n")
+}
+
+impl Backend {
+    fn engine_tail(&self, profile: &Profile) -> Result<String, String> {
+        use std::{
+            io::{Read, Seek, SeekFrom},
+            os::unix::fs::OpenOptionsExt,
+        };
+        profile.validate()?;
+        let path = self.runtime().join(format!("{}.log", profile.id));
+        let Some(meta) = regular_log(&path)? else {
+            return Ok(String::new());
+        };
+        let mut file = fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+            .open(path)
+            .map_err(err)?;
+        let opened = file.metadata().map_err(err)?;
+        if !opened.is_file()
+            || opened.nlink() != 1
+            || opened.dev() != meta.dev()
+            || opened.ino() != meta.ino()
+        {
+            return Err("Engine log changed".into());
+        }
+        file.seek(SeekFrom::Start(
+            opened.len().saturating_sub(MAX_BYTES as u64),
+        ))
+        .map_err(err)?;
+        let mut bytes = Vec::new();
+        file.take(MAX_BYTES as u64)
+            .read_to_end(&mut bytes)
+            .map_err(err)?;
+        Ok(tail(&bytes))
+    }
+
+    pub async fn device_log(
+        &self,
+        profile: &Profile,
+        pid: Option<u32>,
+        source: LogSource,
+    ) -> Result<String, String> {
+        use tokio::io::AsyncReadExt;
+        if source == LogSource::Engine {
+            let backend = self.clone();
+            let profile = profile.clone();
+            return tokio::task::spawn_blocking(move || backend.engine_tail(&profile))
+                .await
+                .map_err(err)?;
+        }
+        let pid = pid.ok_or("Device stopped")?;
+        tokio::time::timeout(std::time::Duration::from_secs(8), async {
+            let transport = self.boot_transport(profile, pid).await?;
+            let buffer = if source == LogSource::Crash {
+                "crash"
+            } else {
+                "default"
+            };
+            let mut child = tokio::process::Command::new(self.sdk.join("platform-tools/adb"))
+                .args([
+                    "-t",
+                    &transport,
+                    "shell",
+                    "-T",
+                    "logcat",
+                    "-b",
+                    buffer,
+                    "-v",
+                    "threadtime",
+                    "-t",
+                    &MAX_LINES.to_string(),
+                ])
+                .stdin(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .stdout(std::process::Stdio::piped())
+                .kill_on_drop(true)
+                .spawn()
+                .map_err(err)?;
+            let mut stdout = child.stdout.take().ok_or("No logcat output")?;
+            let mut bytes = Vec::new();
+            let mut chunk = [0; 8192];
+            loop {
+                let n = stdout.read(&mut chunk).await.map_err(err)?;
+                if n == 0 {
+                    break;
+                }
+                bytes.extend_from_slice(&chunk[..n]);
+                if bytes.len() > MAX_BYTES * 2 {
+                    bytes.drain(..bytes.len() - MAX_BYTES);
+                }
+            }
+            if !child.wait().await.map_err(err)?.success() {
+                return Err("Logcat unavailable".into());
+            }
+            self.probe_engine(profile, pid).await?;
+            Ok(tail(&bytes))
+        })
+        .await
+        .map_err(|_| "Logcat timeout".to_owned())?
+    }
+}
+
 impl Backend {
     pub(super) fn rotate_engine_log(&self, profile: &Profile) -> Result<(), String> {
         profile.validate()?;
@@ -66,6 +186,23 @@ mod tests {
             backend,
             Profile::standard("hub-log".into(), "Log".into(), 5584),
         )
+    }
+    #[test]
+    fn reads_only_recent_lines_from_a_private_regular_engine_log() {
+        let (b, p) = fixture();
+        assert_eq!(b.engine_tail(&p).unwrap(), "");
+        let path = b.runtime().join("hub-log.log");
+        let lines = (0..250).map(|i| format!("{i}\n")).collect::<String>();
+        fs::write(&path, format!("{}{lines}", "x".repeat(MAX_BYTES))).unwrap();
+        let result = b.engine_tail(&p).unwrap();
+        assert_eq!(result.lines().count(), MAX_LINES);
+        assert!(result.starts_with("50\n") && result.ends_with("249"));
+        fs::hard_link(&path, b.root.join("other")).unwrap();
+        assert!(b.engine_tail(&p).is_err());
+        fs::remove_file(&path).unwrap();
+        std::os::unix::fs::symlink(b.root.join("other"), &path).unwrap();
+        assert!(b.engine_tail(&p).is_err());
+        fs::remove_dir_all(b.root).unwrap();
     }
     #[test]
     fn rotates_only_at_threshold_retains_three_and_preserves_other_guests() {

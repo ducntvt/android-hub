@@ -9,6 +9,7 @@ mod focus;
 pub(super) mod focus_reveal;
 use focus::{checkbox, pick_list, text_input};
 mod icons;
+mod logs;
 mod modal;
 mod panels;
 mod preferences;
@@ -503,6 +504,9 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         );
     }
     content = content.push(workspace.height(Length::Fill));
+    if !hub.workspace_focus && (hub.selected.is_some() || hub.logs.open) {
+        content = content.push(horizontal_rule(1)).push(logs::view(hub));
+    }
     let mut layout = row![];
     if !hub.sidebar_collapsed && !hub.workspace_focus {
         layout = layout.push(sidebar);

@@ -162,6 +162,14 @@ containing the fix, reopen Hub and create a new device. Incomplete files from th
 failed attempt remain retained, not automatically registered or deleted. Do not
 reset the SDK or remove the whole app data directory to work around this error.
 
+Select a device and click **Logs** at the bottom left of the device workspace to open or close the panel.
+**Emulator** shows the end of the current engine log even after the device stops.
+With the device running and ADB connected, choose **Crash** for the Android crash
+buffer or **Logcat** for recent system and app events. The panel reads up to
+200 recent lines (64 KiB) every three seconds while open. Use **Pause** to
+inspect a snapshot and **Copy** to copy its contents. Review private data before
+sharing. Hub does not save a copy of Logcat to disk.
+
 Before starting an engine, a log of at least 8 MiB rotates to `.log.1`; Hub keeps up
 to three rotated logs. It does not truncate a running session's log, which can grow
 beyond that size. Copy logs you need before subsequent launches rotate them away.

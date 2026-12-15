@@ -29,10 +29,11 @@ pub(super) enum Icon {
     VolumeDown,
     VolumeUp,
     VolumeMute,
+    Terminal,
 }
 
 impl Icon {
-    const ALL: [Self; 23] = [
+    const ALL: [Self; 24] = [
         Self::Plus,
         Self::Minus,
         Self::Sidebar,
@@ -56,10 +57,12 @@ impl Icon {
         Self::VolumeDown,
         Self::VolumeUp,
         Self::VolumeMute,
+        Self::Terminal,
     ];
 
     fn source(self) -> String {
         let shape = match self {
+            Self::Terminal => r#"<path d="m3 5 5 5-5 5m7 0h7"/>"#,
             Self::Search => r#"<circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/>"#,
             Self::History => r#"<path d="M3 7a7 7 0 1 1-.2 5M3 3v4h4M10 6v4l3 2"/>"#,
             Self::Stop => r#"<path d="M5 5a7 7 0 1 0 10 0M10 2v8"/>"#,

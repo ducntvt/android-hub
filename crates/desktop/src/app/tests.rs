@@ -1339,3 +1339,33 @@ fn sdk_verification_is_scoped_to_the_current_paths() {
     let _ = hub.update(Message::JavaPath("/other/java".into()));
     assert!(!hub.java_verified && hub.sdk_verified);
 }
+
+#[test]
+fn log_panel_rejects_late_results_on_pause_selection_source_and_close() {
+    use android_hub_infrastructure::LogSource;
+    let (mut hub, _) = Hub::new();
+    let _ = hub.update(Message::Loaded(
+        Ok(three_stopped_devices()),
+        Work::Initialize,
+    ));
+    assert!(!hub.logs.open);
+    let _ = hub.update(Message::ToggleLogs);
+    let first = hub.logs.epoch;
+    let _ = hub.update(Message::LogsLoaded(first, Some("first".into())));
+    let _ = hub.update(Message::PauseLogs);
+    let _ = hub.update(Message::LogsLoaded(first, Some("late".into())));
+    assert_eq!(hub.logs.content.as_deref(), Some("first"));
+    let _ = hub.update(Message::PauseLogs);
+    let resumed = hub.logs.epoch;
+    let _ = hub.update(Message::Select("second".into()));
+    let _ = hub.update(Message::LogsLoaded(resumed, Some("old device".into())));
+    assert!(hub.logs.content.is_none());
+    let second = hub.logs.epoch;
+    let _ = hub.update(Message::LogSource(LogSource::Crash));
+    let _ = hub.update(Message::LogsLoaded(second, Some("engine".into())));
+    assert!(hub.logs.content.is_none());
+    let crash = hub.logs.epoch;
+    let _ = hub.update(Message::ToggleLogs);
+    let _ = hub.update(Message::LogsLoaded(crash, Some("old crash".into())));
+    assert!(!hub.logs.open && hub.logs.content.is_none());
+}
