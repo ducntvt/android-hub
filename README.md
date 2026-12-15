@@ -103,8 +103,9 @@ Use `ANDROID_HUB_ROOT` to isolate test data as described in the [setup guide](do
 <details>
 <summary>CI and releases</summary>
 
-PRs and pushes to `main`/`develop` run the shared checks and app packaging on
-macOS ARM64. Rust is pinned in `rust-toolchain.toml`. Pushing a regular `v*` tag
+On Apple Silicon, run `bash scripts/install-mac-ci.sh` once per clone to check
+and package feature and develop commits before pushing. GitHub runs the Android
+helper checks for develop and keeps macOS checks for main PRs. Rust is pinned in `rust-toolchain.toml`. Pushing a regular `v*` tag
 validates its version, main ancestry and changelog, reruns CI, then publishes a
 release with verified app ZIP, DMG, install notes and checksums. See [release preparation](docs/RELEASING.md) before tagging.
 

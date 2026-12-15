@@ -99,8 +99,9 @@ On a push to main, hosted Linux reads the owner's commit status for about
 20 seconds before starting hosted macOS. A pending check extends the wait
 to about 50 minutes. A failed local check blocks publication. A delayed
 signal can result in both local and hosted checks running. Hosted Linux
-always verifies the Android helpers. PRs, develop pushes, ordinary tags
-and manual workflows keep hosted macOS.
+always verifies the Android helpers. PRs into main, ordinary release tags
+and manual workflows keep hosted macOS. For feature branches and develop,
+install the [local pre-push checks](../CONTRIBUTING.md).
 
 Use `--ship --hosted` to leave macOS CI on GitHub for a new merge.
 `--publish` waits for the existing main push CI and avoids starting a
