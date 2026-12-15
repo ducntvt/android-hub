@@ -1293,3 +1293,28 @@ fn image_removal_requires_explicit_confirmation_and_discards_duplicate_results()
     let _ = hub.update(Message::ImageRemovalFinished(submitted, Ok(())));
     assert!(hub.feedback.toast.is_none());
 }
+
+#[test]
+fn disclosures_preserve_device_and_path_edits_and_reveal_invalid_paths() {
+    let (mut hub, _) = Hub::new();
+    let _ = hub.update(Message::Loaded(Ok(stopped_snapshot("A")), Work::Initialize));
+    assert!(!hub.settings_advanced && !hub.sdk_paths_open);
+    let _ = hub.update(Message::ToggleSettingsAdvanced);
+    assert!(hub.settings_advanced);
+    let _ = hub.update(Message::Fps(60));
+    let _ = hub.update(Message::ToggleSettingsAdvanced);
+    assert!(!hub.settings_advanced && hub.can_save_settings());
+    assert_eq!(hub.draft.as_ref().unwrap().fps, 60);
+    let _ = hub.update(Message::DiscardSettings);
+    let _ = hub.update(Message::ToggleSdkPaths);
+    assert!(hub.sdk_paths_open);
+    let _ = hub.update(Message::JavaPath("/fixture/java".into()));
+    let _ = hub.update(Message::ToggleSdkPaths);
+    assert!(!hub.sdk_paths_open);
+    assert_eq!(hub.java_draft, "/fixture/java");
+    let _ = hub.update(Message::JavaSaved(Err("invalid".into())));
+    assert!(hub.sdk_paths_open);
+    let _ = hub.update(Message::ToggleSdkPaths);
+    let _ = hub.update(Message::SdkSaved(Err("invalid".into())));
+    assert!(hub.sdk_paths_open);
+}

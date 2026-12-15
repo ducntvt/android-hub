@@ -59,9 +59,7 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
     body = body
         .push(text(lang.tr("Phiên bản Android")).size(13))
         .push(selector);
-    body = body.push(muted(lang.tr(
-        "Phiên bản Android cố định sau khi tạo. Muốn dùng bản khác, hãy tạo máy mới.",
-    )));
+    body = body.push(muted(lang.tr("Không thể đổi phiên bản sau khi tạo.")));
     if let Some(error) = hub.creation_validation() {
         body = body.push(
             text(lang.tr(&error).to_owned())
@@ -72,7 +70,7 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
     if let Some(environment) = &editor.environment {
         body = body.push(
             text(lang.tr(if environment.components.is_ok() {
-                "Đã tìm thấy các thành phần SDK và Java."
+                "Đã tìm thấy SDK và Java."
             } else {
                 "Thiếu thành phần SDK/Java hoặc cấu hình không còn hợp lệ."
             }))
@@ -82,7 +80,7 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
             body = body.push(text(lang.diagnostic(error)).size(CAPTION));
         }
         body = body.push(match &environment.image {
-            Ok(Some(_)) => muted(lang.tr("Image đã sẵn sàng")),
+            Ok(Some(_)) => muted(lang.tr("Đã có bản Android này")),
             Ok(None) => {
                 let bytes = android_hub_infrastructure::SdkPlan::for_image(request.android_version)
                     .map(|p| p.download_bytes())
@@ -110,9 +108,7 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
     } else {
         body = body.push(muted(lang.tr("Đang kiểm tra môi trường…")));
     }
-    body = body.push(muted(lang.tr(
-        "Cần tối thiểu 12 GiB trống để tạo máy; không bảo đảm dung lượng cho game về sau.",
-    )));
+    body = body.push(muted(lang.tr("Cần ít nhất 12 GiB trống để tạo máy.")));
     body = body.push(
         row![
             button(text(lang.tr("Kiểm tra lại")).size(CAPTION))
@@ -198,15 +194,6 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
                 .text_size(13),
             ]
             .spacing(GAP),
-        );
-    } else {
-        body = body.push(
-            text(format!(
-                "{} MiB · {} CPU · {} × {} · {} FPS",
-                request.ram_mb, request.cpus, request.width, request.height, request.fps
-            ))
-            .size(CAPTION)
-            .style(secondary_text),
         );
     }
     body = body.push(

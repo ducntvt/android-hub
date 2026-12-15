@@ -4,7 +4,7 @@ Theo [ADR 0051](decisions/0051-data-catalog-and-usage-presentation.md), catalog 
 
 ## Stack hiện tại
 
-Rust workspace với Iced 0.13.1 (wgpu/Metal) cho Android Hub trên macOS Apple Silicon. Android Emulator dùng chung cho Google Play ARM64 Android 12–16 (API 31/33/34/35/36); game trước đây đã chạy trên Android 16; không có dependency hoặc checkout AVO trong source đang dùng. Nghiên cứu engine trước đây chỉ còn trong báo cáo lịch sử. Không có HTTP backend riêng.
+Rust workspace với Iced 0.13.1 (wgpu/Metal) cho Android Hub trên macOS Apple Silicon. Android Emulator dùng chung cho Google Play ARM64 Android 12–16 (API 31/33/34/35/36); không có dependency hoặc checkout AVO trong source đang dùng. Nghiên cứu engine trước đây chỉ còn trong báo cáo lịch sử. Không có HTTP backend riêng.
 
 ## Ranh giới
 
@@ -13,7 +13,7 @@ Rust workspace với Iced 0.13.1 (wgpu/Metal) cho Android Hub trên macOS Apple 
 - `crates/desktop`: Iced state/update/view; gọi Backend qua tác vụ nền. Không chạy lệnh shell từ widget.
 - `tools/metrics`: sampler hiệu năng riêng, không thuộc workspace Cargo app. Dữ liệu nằm ngoài source theo ADR 0054.
 
-Đây là phạm vi manager theo [ADR 0004](decisions/0004-rust-device-hub-manager.md). Các lớp application/interface riêng chưa cần tách trong bản đầu. Các hướng engine lâu dài xem [PLAN](PLAN.md).
+Đây là phạm vi manager theo [ADR 0004](decisions/0004-rust-device-hub-manager.md). Các lớp application/interface riêng chưa cần tách trong bản đầu. Xem [phạm vi sản phẩm](PLAN.md) và [lộ trình](ROADMAP.md).
 
 ## Dữ liệu và vòng đời
 
@@ -47,7 +47,7 @@ US-041 đã triển khai theo [ADR 0052](decisions/0052-guest-connectivity-probe
 
 Refresh mỗi 3 giây; CPU là số đo process từ ps (100% = một core), RSS chưa gồm GPU/helper. UI phân biệt engine xuất hiện với Android boot xong. Lỗi được hiển thị trong Hub, log engine nằm ở runtime/<id>.log. Không thu thập mật khẩu Google hoặc nội dung game.
 
-Màn hình Android nhúng theo ADR 0005: infrastructure/display dùng tonic gRPC localhost có token, stream RGBA giữ frame mới nhất, input cảm ứng có hàng đợi giới hạn. Desktop dùng canvas wgpu, tọa độ từ event và focus theo thiết bị; hủy session khi không hiển thị. Engine mở -no-window, cổng gRPC = ADB console port + 3000. Đã có gỡ/undo giữ dữ liệu trong archive và luồng chuẩn bị SDK với consent theo lượt; native setup trên SDK candidate còn chờ kiểm chứng. Đã có xóa máy trực tiếp và xóa archive với xác nhận; chưa có clone, keymap hay auto-update. Benchmark hai game và lựa chọn engine dài hạn vẫn thuộc P0 chưa hoàn tất.
+Màn hình Android nhúng theo ADR 0005: infrastructure/display dùng tonic gRPC localhost có token, stream RGBA giữ frame mới nhất, input cảm ứng có hàng đợi giới hạn. Desktop dùng canvas wgpu, tọa độ từ event và focus theo thiết bị; hủy session khi không hiển thị. Engine mở -no-window, cổng gRPC = ADB console port + 3000. Đã có gỡ/undo giữ dữ liệu trong archive và luồng chuẩn bị SDK với consent theo lượt; native setup trên SDK candidate còn chờ kiểm chứng. Đã có xóa máy trực tiếp và xóa archive với xác nhận; chưa có clone, keymap hay auto-update. Các phép đo tài nguyên được mô tả trong [Metrics](METRICS.md).
 
 Theo ADR 0006, UI nhận thông báo frame/error thay vì poll 33 ms; mỗi session giữ một thông báo chờ và một frame mới nhất. Nhịp nhận thông báo được giới hạn theo FPS đã lưu (15/30/60/90/120); subscription gồm ID, PID và FPS để thay đổi đúng session, không chạy theo draft chưa lưu. Đồng bộ session khi trạng thái/lựa chọn đổi.
 

@@ -780,6 +780,8 @@ impl Hub {
                 }
                 self.removed_open = false;
             }
+            Message::ToggleSettingsAdvanced => self.settings_advanced = !self.settings_advanced,
+            Message::ToggleSdkPaths => self.sdk_paths_open = !self.sdk_paths_open,
             Message::ToggleSettingsData => self.settings_data_open = !self.settings_data_open,
             Message::ToggleSettingsDiagnostics => {
                 self.settings_diagnostics_open = !self.settings_diagnostics_open;

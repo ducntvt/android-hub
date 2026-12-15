@@ -1,8 +1,10 @@
-# Tasks triển khai
+# Tasks triển khai — Lịch sử
+
+> Tài liệu này ghi lại kế hoạch tại thời điểm viết. Xem [phạm vi hiện tại](PLAN.md) và [ưu tiên mới](ROADMAP.md).
 
 Bắt đầu: 2026-11-13. Đối chiếu source: 2026-11-18.
 
-## Trạng thái hiện tại
+## Trạng thái khi ghi nhật ký
 
 Dùng [PLAN](PLAN.md), [story index](stories/README.md) và [README](../README.md) cho phạm vi hiện tại. Bảng dưới là nhật ký triển khai, các số test/trạng thái tại từng mốc không phải tổng mới nhất. Đã có xóa máy trực tiếp, recovery tạo máy, UI/UX US-033–042; US-043 accessibility và các gate SDK/benchmark còn riêng. Chuẩn hóa Rust/code/docs: [US-044](stories/US-044-rust-source-consistency.md). Reset runtime được người dùng cho phép và chuyển dữ liệu mới ra Application Support: [US-045](stories/US-045-retire-experiments-runtime.md).
 

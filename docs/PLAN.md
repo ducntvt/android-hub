@@ -1,79 +1,41 @@
-# Kế hoạch Android Hub
+# Android Hub hiện tại
 
-Cập nhật theo source ngày 2026-11-18. Tài liệu này mô tả app hiện tại và phần còn
-lại; nghiên cứu engine ban đầu được giữ trong [báo cáo P0](reports/p0-engine-validation.md).
-Không còn kế hoạch build/tích hợp AVO trong source đang dùng.
+Cập nhật ngày 15/12/2026. Bản phát hành gần nhất là [v0.5.0](../CHANGELOG.md).
+Các thay đổi giao diện sau bản này được ghi riêng ở cuối trang.
+Xem [lộ trình](ROADMAP.md) để biết thứ tự ưu tiên.
 
-## Mục tiêu và kiến trúc hiện tại
+## Dành cho ai?
 
-Ứng dụng cá nhân trên macOS Apple Silicon, quản lý ít nhất hai máy Android độc
-lập để dùng Play Store và chơi Top Heroes/Hunt Royale. Tái sử dụng Android
-Emulator Google Play ARM64 API 36; Rust + Iced cung cấp cửa sổ quản lý và màn
-hình Android nhúng. Không có HTTP backend hoặc dịch vụ nền riêng.
+Android Hub giúp người dùng phổ thông chạy ứng dụng Android trên Mac dùng chip
+Apple Silicon. Người dùng có thể mở một máy hoặc đặt hai máy cạnh nhau,
+chuyển qua lại giữa các ứng dụng và giữ dữ liệu riêng cho từng máy.
+Mục tiêu là để người dùng tạo, điều khiển và quản lý máy mà ít phải chỉnh
+thông số kỹ thuật.
 
-Workspace giữ ba crate: `domain` cho cấu hình/validation, `infrastructure` cho
-SDK/process/storage/display và `desktop` cho state/update/view. Desktop dùng
-infrastructure/domain; domain không phụ thuộc I/O hay UI. Không thêm crate
-application/CLI hoặc abstraction nhiều engine khi chưa có nhu cầu thật.
-Chi tiết: [Architecture](ARCHITECTURE.md), [Development](DEVELOPMENT.md),
-[ADR 0053](decisions/0053-rust-module-conventions.md).
+## Những gì người dùng có thể làm trong v0.5.0
 
-Mỗi máy có AVD, process, port và dữ liệu riêng. Stream/input gắn đúng ID/PID và
-phiên kết nối; dừng một máy không chủ động dừng máy khác. Đóng Hub bình thường
-sẽ dừng các engine đã đăng ký trước khi thoát; lỗi dừng giữ app mở. Force Quit
-hoặc crash nằm ngoài luồng này.
+| Nhu cầu | Cách Hub hỗ trợ | Giới hạn cần biết |
+| --- | --- | --- |
+| Bắt đầu | Chọn SDK và Java, kiểm tra công cụ, tải bản Android sau khi xem dung lượng và điều khoản | Cần macOS 15 trở lên. Hub chưa đóng gói sẵn SDK, Java hoặc ảnh hệ thống. Bản tải hiện cần quyền truy cập kho riêng |
+| Tạo máy | Đặt tên, chọn điện thoại hoặc máy tính bảng, chọn Android 12–16, mặc định 16 | Muốn đổi phiên bản Android phải tạo máy mới |
+| Sử dụng hằng ngày | Tìm, mở, dừng máy, xem một hoặc hai màn hình tự vừa cửa sổ, chỉnh âm lượng riêng từng máy | Chọn màn hình trước khi gõ. Dùng bảng nhớ tạm cho tiếng Việt có dấu |
+| Cài ứng dụng | Dùng Google Play khi khả dụng hoặc cài một tệp APK vào máy đã chọn | Chưa hỗ trợ XAPK, APK chia nhỏ hoặc cập nhật qua tệp APK |
+| Tùy chỉnh | Đổi tên, hướng màn hình, CPU, RAM, giới hạn FPS và độ phân giải được hỗ trợ khi máy dừng | Giới hạn FPS là mức yêu cầu. Độ phân giải máy tính bảng được chọn lúc tạo |
+| Quản lý dữ liệu | Sao lưu khi máy dừng, kiểm tra tính toàn vẹn, khôi phục và xem dung lượng | Chỉ khôi phục vào máy còn đăng ký và tương thích. Xóa vĩnh viễn không thể hoàn tác |
+| Xử lý sự cố | Xem thông báo, lịch sử, tài nguyên và kiểm tra kết nối theo yêu cầu | Kết quả kiểm tra mạng chỉ phản ánh điểm truy cập được kiểm tra |
 
-## Phần đã triển khai
+Hub có giao diện tiếng Việt và tiếng Anh, hỗ trợ chế độ sáng, tối hoặc theo hệ thống.
+Khi thoát bình thường, Hub dừng các máy đã đăng ký. Nếu dừng thất bại, Hub ở lại để
+người dùng xử lý. Sau sự cố hoặc buộc thoát, máy Android có thể vẫn chạy.
 
-- Danh sách máy, tìm kiếm, tạo mới, đổi tên, khởi động/dừng và xóa có xác nhận.
-- Một/hai màn hình Android bên trong Hub; fit/zoom, input, cuộn, navigation,
-  xoay thiết bị, clipboard theo thao tác và cài APK theo đúng máy.
-- Cấu hình CPU/RAM/độ phân giải/chiều màn hình/FPS, kiểm soát thay đổi chưa lưu.
-  Có mức 15/30/60/90/120; mặc định 30. Đây là giới hạn yêu cầu, chưa phải FPS đo được.
-- EN/VI, System/Light/Dark, panel cấu hình/SDK/dữ liệu, thông báo và lịch sử.
-- Backup offline có checksum; restore với compatibility gate, journal/rollback;
-  recovery tạo máy, archive cũ và xóa dữ liệu có xác nhận.
-- Chọn SDK/Java, kiểm tra môi trường; luồng SDK riêng có review/consent,
-  tải/hủy/retry, kiểm tra archive và catalog. Xác thực trên máy sạch còn thiếu.
-- Đo CPU/RSS, dung lượng theo yêu cầu, kiểm tra kết nối guest và xoay log engine.
-- Bundle `.app` cho máy cá nhân, check script cho app, metrics và script Python.
+## Giao diện trong mã nguồn sau v0.5.0
 
-Người dùng đã xác nhận gameplay và hai app đồng thời. Điều này không thay cho
-benchmark hai game trong 60 phút. Bằng chứng/giới hạn theo từng phần nằm trong
-[story index](stories/README.md) và [đối chiếu MVP](reports/mvp-coverage.md).
+- Màn hình chính giữ các nút điều khiển và rút gọn hướng dẫn.
+- Khi tạo máy, thông số chỉ hiện trong **Cấu hình nâng cao**. Trong cấu hình máy,
+  tên và hướng màn hình luôn hiện. Mở **Cấu hình nâng cao** để xem độ phân giải,
+  RAM, CPU và giới hạn FPS.
+- Trong **Thiết lập SDK**, mở **Đường dẫn và thông số** để sửa đường dẫn SDK,
+  Java hoặc xem API và số bản sửa đổi. Các nút kiểm tra và lưu luôn hiện.
 
-## Ưu tiên tiếp theo
-
-Theo yêu cầu hiện tại, để người dùng dùng bản chính và phản hồi lỗi thực tế.
-US-044 đã chuẩn hóa source/style/docs; US-045 chuyển công cụ và reset runtime theo yêu cầu. Không tự mở rộng
-feature hoặc chạy thêm guest/QA dài hạn.
-
-| Phần còn lại | Điều kiện và đầu ra |
-| --- | --- |
-| Lỗi sử dụng thực tế | Tái hiện đúng lỗi người dùng báo, sửa nhỏ và kiểm tra phạm vi liên quan |
-| Native accessibility (US-043) | Kiểm chứng cầu nối accessibility của framework; keyboard support không đồng nghĩa VoiceOver đã đạt |
-| Setup trên máy sạch (US-025) | Người dùng xem điều khoản; kiểm chứng tải/retry/recovery, tạo và boot guest bằng SDK candidate |
-| Benchmark hai game | Khi người dùng sẵn sàng: ghi engine/image/game version, cấu hình và cảnh chơi; đo ≥60 phút |
-| Input/crash/sleep-wake | Bổ sung các ca gián đoạn còn thiếu trong US-011/012; dùng dữ liệu QA riêng |
-| Migration dữ liệu đã có | Default đã ở Application Support sau reset US-045; chuyển dữ liệu đang dùng sang vị trí khác vẫn cần migration riêng |
-| Khôi phục máy đã xóa | UI tạo lại máy từ backup; restore hiện tại chỉ dành cho máy còn đăng ký |
-| Phát hành công khai | Xem lại giấy phép/quyền phân phối engine và image, bundle độc lập, signing/notarization, onboarding và kiểm chứng máy sạch |
-
-Key mapping, đa chạm, clone, snapshot RAM/thiết bị, auto-update và đa nền tảng
-chưa có. Chỉ tách story triển khai khi có yêu cầu; backup dữ liệu không phải
-snapshot toàn bộ máy đang chạy.
-
-## Kiểm chứng hiệu năng và dữ liệu
-
-Benchmark cần phân biệt CPU/RSS của một process với toàn bộ footprint/GPU;
-phân biệt tần số stream/VSYNC với FPS gameplay. Ghi cold boot, mở game, frame
-time nếu đo được, memory pressure/swap, lỗi input/audio/network và khả năng
-phục hồi sau sleep/wake. Mục tiêu ban đầu 30 FPS ở 720p trên hai máy vẫn cần
-bằng chứng, không phải kết quả đã đạt. Không dùng pause để tính là hai máy chơi
-đồng thời, hoặc quy khác biệt giữa hai image cho riêng engine.
-
-Bài thử dữ liệu dùng fixture/guest riêng. Không reset guest thật để dọn QA.
-SDK, registry, AVD, backup, recovery receipt và tài nguyên DEX/manifest/protocol
-là dữ liệu cần giữ. Dữ liệu mới nằm tại `~/Library/Application Support/Android Hub`; runtime P0 cũ
-đã được xóa theo yêu cầu reset, không còn là dữ liệu đang dùng. Chỉ dọn target và artifact tạm đã xác định sau mỗi
-lượt; đóng bản QA đã mở trước khi bàn giao.
+Xem [thiết lập](SETUP.vi.md), [kiến trúc](ARCHITECTURE.md) và
+[hướng dẫn phát triển](DEVELOPMENT.md) để tra cứu chi tiết.

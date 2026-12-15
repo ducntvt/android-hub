@@ -8,9 +8,13 @@
 
 [English](README.md) · **Tiếng Việt** &nbsp; | &nbsp; [Tải bản mới nhất](https://github.com/ducntvt/android-hub/releases/latest) · [Hướng dẫn thiết lập](docs/SETUP.vi.md) · [Lịch sử phiên bản](CHANGELOG.md)
 
-Android Hub dùng Android Emulator để chạy điện thoại và máy tính bảng trong cùng một cửa sổ.
-Bạn có thể mở cùng một ứng dụng trên Android 12 và 16, hoặc thử giao diện trên hai kích thước
-màn hình. Mỗi máy có bộ nhớ riêng, giữ lại ứng dụng, tài khoản và cài đặt sau khi tắt.
+Dùng ứng dụng Android trên Mac trong một cửa sổ. Tạo điện thoại hoặc máy tính bảng,
+mở một máy hoặc đặt hai máy cạnh nhau. Mỗi máy giữ riêng ứng dụng, tài khoản và
+cài đặt của bạn giữa các lần sử dụng.
+
+> **Sau v0.5.0** · Trong bản dựng từ mã nguồn, mở **Cấu hình nâng cao** để chỉnh
+> hiệu năng và **Thiết lập SDK → Đường dẫn và thông số** để sửa đường dẫn SDK hoặc Java.
+> Bản v0.5.0 hiển thị trực tiếp các trường này trong cài đặt máy và thiết lập SDK.
 
 ## Cài đặt trên macOS
 
@@ -57,7 +61,7 @@ Android Hub không kèm SDK, Java hay ảnh hệ thống Android (system image).
 | Quản lý dung lượng | Trong **Thiết lập SDK**, xem các phiên bản Android đã cài và gỡ ảnh do Hub quản lý khi không còn máy hay bản sao lưu nào cần đến. |
 
 Màn hình Android tự vừa với cửa sổ. Hub hỗ trợ tiếng Việt, tiếng Anh và giao diện sáng, tối hoặc theo hệ thống.
-Khả năng chạy trò chơi, dịch vụ Google Play và FPS thực tế phụ thuộc vào ứng dụng, ảnh hệ thống và máy Mac.
+Khả năng chạy ứng dụng, dịch vụ Google Play và FPS thực tế phụ thuộc vào ứng dụng, ảnh hệ thống và máy Mac.
 Mức 90 hoặc 120 FPS chỉ là giới hạn yêu cầu. Hub chưa hỗ trợ gán phím, cảm ứng đa điểm, nhân bản máy hay chụp trạng thái máy đang chạy.
 
 ## Cập nhật và bảo vệ dữ liệu
@@ -112,7 +116,7 @@ rồi phát hành. Tag do script tạo chỉ chạy xác thực trên GitHub.
 
 </details>
 
-[Phát triển](docs/DEVELOPMENT.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Lộ trình](docs/PLAN.md) · [Đóng góp](CONTRIBUTING.md) · [Báo lỗi bảo mật](SECURITY.md)
+[Phát triển](docs/DEVELOPMENT.md) · [Kiến trúc](docs/ARCHITECTURE.md) · [Lộ trình](docs/ROADMAP.md) · [Đóng góp](CONTRIBUTING.md) · [Báo lỗi bảo mật](SECURITY.md)
 
 Chủ sở hữu quản lý quyền truy cập và chia sẻ mã nguồn. Dự án chưa cấp giấy phép nguồn mở.
 Các [thành phần bên thứ ba](THIRD_PARTY_NOTICES.md) giữ giấy phép riêng.

@@ -5,6 +5,10 @@ see [Releasing](docs/RELEASING.md).
 
 ## Unreleased
 
+- Shorter setup and workspace instructions in English and Vietnamese. Expand
+  **Advanced settings** for device specifications or **Paths and details** in
+  SDK setup to edit SDK and Java paths. Verification errors reveal the fields.
+
 ## [0.5.0] - 2026-12-14
 
 - Use the speaker buttons below each running Android device to lower, raise

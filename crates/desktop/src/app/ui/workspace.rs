@@ -31,7 +31,7 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
             return container(
                 column![
                     text(lang.tr("Chưa có máy Android")).size(24),
-                    muted(lang.tr("Tạo máy để bắt đầu sử dụng Android trong Hub.")),
+                    muted(lang.tr("Tạo máy đầu tiên để bắt đầu.")),
                     tool(lang.tr("Tạo máy Android"), Message::Create)
                         .style(primary)
                         .on_press_maybe((!hub.busy && !hub.stale).then_some(Message::Create))
@@ -188,7 +188,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
         );
     }
     let Some(p) = profile else {
-        return container(content.push(muted(lang.tr("Chọn một máy để hiển thị tại đây."))))
+        return container(content.push(muted(lang.tr("Chọn máy để hiển thị."))))
             .width(size.width)
             .center_y(size.height)
             .into();
@@ -246,7 +246,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
             } else if d.received_frame {
                 "Đang kết nối lại…"
             } else {
-                "Đang khởi động Android…"
+                "Đang mở Android…"
             };
             let waiting = waiting_screen(
                 lang.tr(label),
@@ -267,7 +267,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
             .is_some_and(|action| action.id == p.id && action.starting)
     {
         content = content.push(waiting_screen(
-            lang.tr("Đang khởi động Android…"),
+            lang.tr("Đang mở Android…"),
             true,
             device_width,
             fit.height,
