@@ -553,6 +553,9 @@ impl Hub {
         Self::task(self.backend.clone(), work)
     }
     fn sync_displays(&mut self) {
+        self.sync_displays_for_start(None);
+    }
+    fn sync_displays_for_start(&mut self, started: Option<&str>) {
         if self.quit_requested {
             self.displays.clear();
             return;
@@ -589,7 +592,11 @@ impl Hub {
                 .entry(p.id.clone())
                 .or_insert_with(|| DisplayState {
                     pid,
-                    session: Session::open(self.backend.clone(), p, pid),
+                    session: if started == Some(p.id.as_str()) {
+                        Session::open_after_start(self.backend.clone(), p, pid)
+                    } else {
+                        Session::open(self.backend.clone(), p, pid)
+                    },
                     image: None,
                     received_frame: false,
                     size: (480, 854),

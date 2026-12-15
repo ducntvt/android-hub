@@ -27,24 +27,54 @@ fn smallest_density(physical: u32) -> u32 {
     ((physical as f32 * 0.85) as u32) & !1
 }
 
-fn apply_script(boot: &str, target: u32) -> Result<String, String> {
-    let boot = boot_identity(boot)?;
-    if !(60..=1700).contains(&target) {
-        return Err(INVALID_DENSITY.into());
-    }
-    Ok(format!(
-        r#"guard() {{ [ "$(cat /proc/sys/kernel/random/boot_id)" = '{boot}' ] && [ "$(getprop sys.boot_completed)" = 1 ]; }}
-guard || exit 1
-user=$(am get-current-user) || exit 1
+// Read both values in one transport-pinned shell. The last two lines match
+// verify's readback format. Reject a user switch or a reboot during the read.
+const READ_DISPLAY: &str = r#"user=$(am get-current-user) || exit 1
 case "$user" in ''|*[!0-9]*) exit 1 ;; esac
-wm density {target} || exit 1
-guard && [ "$(am get-current-user)" = "$user" ] || exit 1
-settings --user "$user" put system font_scale 0.85 || exit 1
-guard && [ "$(am get-current-user)" = "$user" ] || exit 1
+echo "$user"
 wm density || exit 1
 settings --user "$user" get system font_scale || exit 1
+[ "$(am get-current-user)" = "$user" ] && [ "$(getprop sys.boot_completed)" = 1 ] || exit 1
+cat /proc/sys/kernel/random/boot_id"#;
+
+fn display_changes(value: &str, boot: &str) -> Result<Option<(u32, String)>, String> {
+    let boot = boot_identity(boot)?;
+    let user = value
+        .lines()
+        .next()
+        .and_then(|v| v.parse::<u32>().ok())
+        .ok_or(NOT_CONFIRMED)?;
+    let target = smallest_density(density(value, "Physical density: ")?);
+    let mut lines = value.trim().lines().rev();
+    if lines.next() != Some(boot) {
+        return Err(NOT_CONFIRMED.into());
+    }
+    let font = match lines.next() {
+        Some("null") => None, // Android has no explicit font scale yet.
+        Some(v) => Some(v.parse::<f32>().map_err(|_| NOT_CONFIRMED)?),
+        None => return Err(NOT_CONFIRMED.into()),
+    };
+    let has_override = value.lines().any(|s| s.starts_with("Override density: "));
+    let mut writes = String::new();
+    if !has_override || density(value, "Override density: ")? != target {
+        writes.push_str(&format!("guard && wm density {target} || exit 1\n"));
+    }
+    if font != Some(0.85) {
+        writes.push_str(&format!(
+            "guard && settings --user {user} put system font_scale 0.85 || exit 1\n"
+        ));
+    }
+    if writes.is_empty() {
+        return Ok(None);
+    }
+    let script = format!(
+        r#"guard() {{ [ "$(cat /proc/sys/kernel/random/boot_id)" = '{boot}' ] && [ "$(getprop sys.boot_completed)" = 1 ] && [ "$(am get-current-user)" = '{user}' ]; }}
+{writes}guard || exit 1
+wm density || exit 1
+settings --user {user} get system font_scale || exit 1
 cat /proc/sys/kernel/random/boot_id"#
-    ))
+    );
+    Ok(Some((target, script)))
 }
 
 fn verify(value: &str, boot: &str, target: u32) -> Result<(), String> {
@@ -70,15 +100,17 @@ impl Backend {
         tokio::time::timeout(Duration::from_secs(20), async {
             let boot = boot_identity(boot)?;
             let transport = self.boot_transport(profile, pid).await?;
-            let value = self
-                .boot_adb(&["-t", &transport, "shell", "wm", "density"])
-                .await?;
-            let target = smallest_density(density(&value, "Physical density: ")?);
+            let shell = |script: &str| {
+                let mut command = tokio::process::Command::new(self.sdk.join("platform-tools/adb"));
+                command.args(["-t", &transport, "shell", script]);
+                crate::lifecycle::output_bounded(command, Duration::from_secs(10))
+            };
+            let value = shell(READ_DISPLAY).await?;
             self.probe_engine(profile, pid).await?;
-            let script = apply_script(boot, target)?;
-            let mut command = tokio::process::Command::new(self.sdk.join("platform-tools/adb"));
-            command.args(["-t", &transport, "shell", &script]);
-            let result = crate::lifecycle::output_bounded(command, Duration::from_secs(10)).await?;
+            let Some((target, script)) = display_changes(&value, boot)? else {
+                return Ok(());
+            };
+            let result = shell(&script).await?;
             verify(&result, boot, target)?;
             self.probe_engine(profile, pid).await
         })
@@ -125,7 +157,31 @@ mod tests {
         assert!(verify(&value.replace("0.85", "1.0"), BOOT, 272).is_err());
         assert!(verify(&value.replace("272", "320"), BOOT, 272).is_err());
         assert!(verify(&value, "other boot", 272).is_err());
-        assert!(apply_script("'; reboot; '", 272).is_err());
+        assert!(display_changes(&value, "'; reboot; '").is_err());
+    }
+
+    #[test]
+    fn matching_display_skips_writes_and_partial_changes_are_independent() {
+        let current = format!("10\nPhysical density: 320\nOverride density: 272\n0.85\n{BOOT}\n");
+        assert_eq!(display_changes(&current, BOOT).unwrap(), None);
+        let (_, font) = display_changes(&current.replace("0.85", "null"), BOOT)
+            .unwrap()
+            .unwrap();
+        assert!(font.contains("settings --user 10 put system font_scale 0.85"));
+        assert!(!font.contains("wm density 272"));
+        let (_, dpi) = display_changes(&current.replace("272", "400"), BOOT)
+            .unwrap()
+            .unwrap();
+        assert!(dpi.contains("wm density 272"));
+        assert!(!dpi.contains("put system font_scale"));
+        for invalid in [
+            current.replace(BOOT, "another-boot"),
+            current.replace("0.85", "invalid"),
+            current.replace("272", "invalid"),
+            current.replace("10\n", "10; exit\n"),
+        ] {
+            assert!(display_changes(&invalid, BOOT).is_err());
+        }
     }
 
     #[test]
@@ -134,17 +190,24 @@ mod tests {
         let stubs = r#"
 cat() { printf '%s\n' "$FIXTURE_BOOT"; }
 getprop() { printf '%s\n' "$FIXTURE_READY"; }
-am() { printf '0\n'; }
+am() { printf '%s\n' "$FIXTURE_USER"; }
 wm() { if [ "$#" = 2 ]; then printf 'DENSITY_WRITE\n' >&2; else printf 'Physical density: 320\nOverride density: 272\n'; fi; }
 settings() { if [ "$3" = put ]; then printf 'FONT_WRITE\n' >&2; else printf '0.85\n'; fi; }
 "#;
-        let script = format!("{stubs}\n{}", apply_script(BOOT, 272).unwrap());
-        for (boot, ready, allowed) in [(BOOT, "1", true), (BOOT, "0", false), ("other", "1", false)]
-        {
+        let value = format!("0\nPhysical density: 320\n1.0\n{BOOT}\n");
+        let (_, changes) = display_changes(&value, BOOT).unwrap().unwrap();
+        let script = format!("{stubs}\n{changes}");
+        for (boot, ready, user, allowed) in [
+            (BOOT, "1", "0", true),
+            (BOOT, "0", "0", false),
+            ("other", "1", "0", false),
+            (BOOT, "1", "10", false),
+        ] {
             let output = std::process::Command::new("/bin/sh")
                 .args(["-c", &script])
                 .env("FIXTURE_BOOT", boot)
                 .env("FIXTURE_READY", ready)
+                .env("FIXTURE_USER", user)
                 .output()
                 .unwrap();
             assert_eq!(output.status.success(), allowed);

@@ -4,7 +4,7 @@ use android_hub_domain::Profile;
 use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tokio::{
     sync::{Notify, mpsc},
@@ -121,8 +121,62 @@ impl Drop for Session {
         }
     }
 }
+const STARTUP_WINDOW: Duration = Duration::from_secs(20);
+const STREAM_TIMEOUT: Duration = Duration::from_secs(8);
+
+struct DisplayTarget {
+    profile: Profile,
+    pid: u32,
+    boot_deadline: Option<Instant>,
+}
+
+impl DisplayTarget {
+    // Android may not send stream headers until it draws its first surface.
+    // Discovery retries share one startup window, never a new one per attempt.
+    fn take_stream_timeout(&mut self, now: Instant) -> Duration {
+        self.boot_deadline
+            .take()
+            .map(|end| end.saturating_duration_since(now))
+            .unwrap_or_default()
+            .max(STREAM_TIMEOUT)
+    }
+}
+
+// During startup the discovery file may not exist yet, or the first stream
+// may time out just before Android draws. Keep normal reconnects conservative.
+fn display_retry_delay(starting: bool, elapsed: Duration, failures: u32) -> Duration {
+    if starting && elapsed < STARTUP_WINDOW {
+        Duration::from_millis((100 << failures.min(3)).min(500))
+    } else {
+        Duration::from_secs(2)
+    }
+}
+
 impl Session {
     pub fn open(backend: Backend, profile: Profile, pid: u32) -> Self {
+        Self::connect(
+            backend,
+            DisplayTarget {
+                profile,
+                pid,
+                boot_deadline: None,
+            },
+        )
+    }
+
+    /// Only for the first display requested by a successful explicit Start.
+    pub fn open_after_start(backend: Backend, profile: Profile, pid: u32) -> Self {
+        Self::connect(
+            backend,
+            DisplayTarget {
+                profile,
+                pid,
+                boot_deadline: Some(Instant::now() + STARTUP_WINDOW),
+            },
+        )
+    }
+
+    fn connect(backend: Backend, mut target: DisplayTarget) -> Self {
         let shared = Arc::new(Mutex::new(Latest::default()));
         let output = shared.clone();
         let updates = Arc::new(Notify::new());
@@ -131,17 +185,20 @@ impl Session {
         let gate = Arc::new(Mutex::new(InputGate::default()));
         let connection = gate.clone();
         let task = runtime().spawn(async move {
+            let opened = Instant::now();
+            let mut starting = true;
+            let mut failures = 0;
             loop {
                 let result = run(
                     &backend,
-                    &profile,
-                    pid,
+                    &mut target,
                     &output,
                     &changed,
                     &mut events,
                     &connection,
                 )
                 .await;
+                starting &= !connection.lock().unwrap().ready;
                 let disconnected = suspend_input(&connection, &mut events);
                 if result.is_ok() || disconnected {
                     break;
@@ -153,7 +210,9 @@ impl Session {
                     state.error = Some(error);
                     changed.notify_one();
                 }
-                tokio::time::sleep(Duration::from_secs(2)).await;
+                let delay = display_retry_delay(starting, opened.elapsed(), failures);
+                failures += 1;
+                tokio::time::sleep(delay).await;
             }
         });
         Self {
@@ -295,16 +354,16 @@ fn discovery(pid: u32) -> Result<(u16, String), String> {
 #[allow(clippy::result_large_err)] // tonic interceptor requires its concrete Status type.
 async fn run(
     backend: &Backend,
-    p: &Profile,
-    pid: u32,
+    target: &mut DisplayTarget,
     shared: &Arc<Mutex<Latest>>,
     changed: &Notify,
     events: &mut mpsc::Receiver<Input>,
     gate: &Mutex<InputGate>,
 ) -> Result<(), String> {
+    let pid = target.pid;
     // Reject discovery files for a process no longer belonging to this profile.
     let b = backend.clone();
-    let id = p.id.clone();
+    let id = target.profile.id.clone();
     let valid = tokio::task::spawn_blocking(move || {
         b.snapshot()
             .map(|s| s.runtime.get(&id).and_then(|r| r.pid) == Some(pid))
@@ -315,7 +374,7 @@ async fn run(
         return Err("Engine đã dừng hoặc thay đổi".into());
     }
     let (port, token) = discovery(pid)?;
-    if port != p.port + 3000 {
+    if port != target.profile.port + 3000 {
         return Err("Cổng màn hình không thuộc phiên Hub này; mở lại máy từ Hub".into());
     }
     let channel = Endpoint::from_shared(format!("http://127.0.0.1:{port}"))
@@ -333,8 +392,10 @@ async fn run(
             Ok(req)
         })
         .max_decoding_message_size(MAX_FRAME_MESSAGE_BYTES);
+    let timeout = target.take_stream_timeout(Instant::now());
+    let p = &target.profile;
     let bounds = FrameBounds::for_profile(p);
-    let mut stream = establish_input(&mut client, bounds).await?;
+    let mut stream = establish_input(&mut client, bounds, timeout).await?;
     gate.lock().unwrap().ready = true;
     // Poll frames independently: guest input setup/ack must never stall rendering.
     let frames = async {
@@ -490,6 +551,7 @@ fn next_rotation(current: proto::PhysicalModelValue) -> Result<proto::PhysicalMo
 async fn establish_input<T>(
     client: &mut EmulatorControllerClient<T>,
     bounds: FrameBounds,
+    stream_timeout: Duration,
 ) -> Result<tonic::Streaming<proto::Image>, String>
 where
     T: tonic::client::GrpcService<tonic::body::BoxBody>,
@@ -505,7 +567,7 @@ where
     });
     request.set_timeout(Duration::from_secs(24 * 60 * 60));
     // Bound establishment, not the lifetime of the long-running image stream.
-    let stream = tokio::time::timeout(Duration::from_secs(8), client.stream_screenshot(request))
+    let stream = tokio::time::timeout(stream_timeout, client.stream_screenshot(request))
         .await
         .map_err(|_| "Mở stream màn hình quá thời gian")?
         .map_err(|_| "Không mở được stream màn hình")?
@@ -679,6 +741,49 @@ mod tests {
         }
     }
 
+    #[test]
+    fn only_first_start_stream_can_use_remaining_boot_time() {
+        let now = Instant::now();
+        let mut target = DisplayTarget {
+            profile: Profile::standard("hub-test".into(), "Test".into(), 5584),
+            pid: 42,
+            boot_deadline: None,
+        };
+        assert_eq!(target.take_stream_timeout(now), STREAM_TIMEOUT);
+        target.boot_deadline = Some(now + STARTUP_WINDOW);
+        assert_eq!(
+            target.take_stream_timeout(now + Duration::from_secs(3)),
+            Duration::from_secs(17)
+        );
+        assert_eq!(
+            target.take_stream_timeout(now + Duration::from_secs(4)),
+            STREAM_TIMEOUT
+        );
+        for seconds in [18, 25] {
+            target.boot_deadline = Some(now + STARTUP_WINDOW);
+            assert_eq!(
+                target.take_stream_timeout(now + Duration::from_secs(seconds)),
+                STREAM_TIMEOUT
+            );
+        }
+    }
+
+    #[test]
+    fn fast_retries_are_limited_to_initial_display_setup() {
+        for (failures, ms) in [100, 200, 400, 500, 500].into_iter().enumerate() {
+            assert_eq!(
+                display_retry_delay(true, Duration::from_secs(10), failures as u32),
+                Duration::from_millis(ms)
+            );
+        }
+        for (starting, elapsed) in [(true, 20), (false, 1), (false, 30)] {
+            assert_eq!(
+                display_retry_delay(starting, Duration::from_secs(elapsed), 0),
+                Duration::from_secs(2)
+            );
+        }
+    }
+
     #[tokio::test]
     async fn silent_rpc_headers_cannot_stall_display_handshake_forever() {
         for (stall_stream, expected, call_count) in [
@@ -700,6 +805,7 @@ mod tests {
                         edge: 2560,
                         pixels: 2560 * 1600,
                     },
+                    STREAM_TIMEOUT,
                 ),
             )
             .await
