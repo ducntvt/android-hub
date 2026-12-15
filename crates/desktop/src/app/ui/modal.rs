@@ -8,10 +8,22 @@ use iced::advanced::{
 use iced::{Event, Rectangle, Renderer, Size, event, keyboard};
 
 pub(super) fn blocking(content: Element<'_, Message>, form: bool) -> Element<'_, Message> {
-    Element::new(Blocking(content, form))
+    Element::new(Layer(content, if form { Mode::Form } else { Mode::Dialog }))
 }
-struct Blocking<'a>(Element<'a, Message>, bool);
-impl Widget<Message, Theme, Renderer> for Blocking<'_> {
+
+// Iced paints tooltip and picker overlays above the entire stack. Keep the
+// underlying widget tree intact, but suppress those overlays until dismissal.
+pub(super) fn background(content: Element<'_, Message>) -> Element<'_, Message> {
+    Element::new(Layer(content, Mode::Background))
+}
+
+enum Mode {
+    Background,
+    Form,
+    Dialog,
+}
+struct Layer<'a>(Element<'a, Message>, Mode);
+impl Widget<Message, Theme, Renderer> for Layer<'_> {
     fn tag(&self) -> tree::Tag {
         self.0.as_widget().tag()
     }
@@ -60,8 +72,11 @@ impl Widget<Message, Theme, Renderer> for Blocking<'_> {
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) -> event::Status {
+        if matches!(self.1, Mode::Background) {
+            return event::Status::Ignored;
+        }
         if let Event::Keyboard(key) = &event {
-            if self.1 {
+            if matches!(self.1, Mode::Form) {
                 if let keyboard::Event::KeyPressed {
                     key: keyboard::Key::Named(key),
                     modifiers,
@@ -134,6 +149,9 @@ impl Widget<Message, Theme, Renderer> for Blocking<'_> {
         renderer: &Renderer,
         translation: iced::Vector,
     ) -> Option<iced::advanced::overlay::Element<'a, Message, Theme, Renderer>> {
+        if matches!(self.1, Mode::Background) {
+            return None;
+        }
         self.0
             .as_widget_mut()
             .overlay(state, layout, renderer, translation)

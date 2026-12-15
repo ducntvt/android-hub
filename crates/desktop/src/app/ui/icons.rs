@@ -135,14 +135,7 @@ fn rendered_icon(symbol: Icon, enabled: bool, selected: bool) -> Element<'static
             } else if enabled {
                 theme.palette().text
             } else {
-                // SVG tinting does not preserve alpha in every renderer.
-                let foreground = theme.palette().text;
-                let background = theme.palette().background;
-                Color::from_rgb(
-                    foreground.r * 0.4 + background.r * 0.6,
-                    foreground.g * 0.4 + background.g * 0.6,
-                    foreground.b * 0.4 + background.b * 0.6,
-                )
+                secondary_text(theme).color.unwrap()
             }),
         })
         .into()

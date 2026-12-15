@@ -40,6 +40,7 @@ pub(super) fn layers<'a>(hub: &'a Hub, base: Element<'a, Message>) -> Element<'a
         );
     }
     if let Some(dialog) = dialog(hub) {
+        layers = layers.into_iter().map(super::modal::background).collect();
         layers.push(super::modal::blocking(
             container(dialog)
                 .id(container::Id::new("hub-modal"))
@@ -78,7 +79,7 @@ fn notification<'a>(hub: &'a Hub, n: &'a Notification, count: usize) -> Element<
     };
     let mut card = column![
         row![
-            text(heading).size(BODY).width(Length::Fill),
+            heading_text(heading, BODY).width(Length::Fill),
             hint(
                 panels::close_icon(Message::DismissNotification(n.id), false).padding(4),
                 lang.tr("Đóng"),
@@ -150,35 +151,30 @@ fn dialog(hub: &Hub) -> Option<Element<'_, Message>> {
             .map(|p| p.name.as_str())
             .unwrap_or("");
         let focus = hub.modal_focus;
-        let mut content = column![
-            text(localized_format!(
-                lang,
-                "Lưu thay đổi của {}?",
-                "Save changes to {}?",
-                name
-            ))
-            .size(22),
-        ]
+        let mut content = column![heading_text(
+            localized_format!(lang, "Lưu thay đổi của {}?", "Save changes to {}?", name),
+            DIALOG_TITLE
+        ),]
         .spacing(16);
         if hub.settings_conflict() {
-            content = content.push(text(lang.tr("Cấu hình đã thay đổi bên ngoài. Ở lại để xem bản nháp hoặc bỏ thay đổi để dùng cấu hình mới nhất.")).size(13));
+            content = content.push(text(lang.tr("Cấu hình đã thay đổi bên ngoài. Ở lại để xem bản nháp hoặc bỏ thay đổi để dùng cấu hình mới nhất.")).size(LABEL));
         } else if !hub.can_save_settings() {
             content = content.push(
                 text(lang.tr(
                     "Chỉ lưu được cấu hình hợp lệ khi máy đã dừng và Hub có trạng thái mới nhất.",
                 ))
-                .size(13),
+                .size(LABEL),
             );
         }
         content = content.push(
             row![
                 tool(lang.tr("Ở lại"), Message::CancelModal)
                     .style(move |theme, status| focused(pill(theme, status), focus == 0)),
-                button(text(lang.tr("Bỏ thay đổi")).size(13))
+                button(text(lang.tr("Bỏ thay đổi")).size(LABEL))
                     .padding([9, 14])
                     .style(move |theme, status| focused(pill(theme, status), focus == 1))
                     .on_press_maybe((!hub.busy).then_some(Message::DiscardAndContinue)),
-                button(text(lang.tr("Lưu và tiếp tục")).size(13))
+                button(text(lang.tr("Lưu và tiếp tục")).size(LABEL))
                     .padding([9, 14])
                     .style(move |theme, status| focused(primary(theme, status), focus == 2))
                     .on_press_maybe(hub.can_save_settings().then_some(Message::SaveAndContinue)),
@@ -259,16 +255,17 @@ fn dialog(hub: &Hub) -> Option<Element<'_, Message>> {
     };
     let heading: Element<'_, Message> = if hub.detail_id.is_some() {
         let focus = hub.modal_focus;
-        panel_header(
+        panels::header(
             title,
             hint(
                 panels::close_icon(Message::CancelModal, focus == 0),
                 lang.tr("Đóng"),
                 tooltip::Position::Bottom,
             ),
+            DIALOG_TITLE,
         )
     } else {
-        text(title).size(22).into()
+        heading_text(title, DIALOG_TITLE).into()
     };
     let mut fields = column![heading, text(explanation).size(BODY)].spacing(16);
     if let Some(detail) = detail {
@@ -293,7 +290,7 @@ fn dialog(hub: &Hub) -> Option<Element<'_, Message>> {
     }
     fields = fields.push(
         actions.push(
-            button(text(lang.tr(confirm)).size(13))
+            button(text(lang.tr(confirm)).size(LABEL))
                 .padding([9, 14])
                 .style(move |theme, status| {
                     focused(
@@ -350,11 +347,13 @@ fn stop_dialog<'a>(hub: &'a Hub, name: &str) -> Element<'a, Message> {
             style
         })
         .on_press_maybe(hub.modal_primary_action());
-    let heading = text(localized_format!(lang, "Dừng {}?", "Stop {}?", name))
-        .size(20)
-        .width(Length::Fill)
-        .align_x(Alignment::Center)
-        .wrapping(text::Wrapping::WordOrGlyph);
+    let heading = heading_text(
+        localized_format!(lang, "Dừng {}?", "Stop {}?", name),
+        DIALOG_TITLE,
+    )
+    .width(Length::Fill)
+    .align_x(Alignment::Center)
+    .wrapping(text::Wrapping::WordOrGlyph);
     let message = text(lang.tr("Các ứng dụng trên máy này sẽ đóng."))
         .size(BODY)
         .style(secondary_text)
@@ -380,7 +379,7 @@ fn delete_dialog<'a>(
     let lang = hub.language;
     let ready = !hub.busy && !hub.stale && hub.delete_plan.is_some() && hub.delete_target_current();
     let mut fields = column![
-        text(localized_format!(lang, "Xóa {}?", "Delete {}?", profile.name)).size(22),
+        heading_text(localized_format!(lang, "Xóa {}?", "Delete {}?", profile.name), DIALOG_TITLE),
         text(lang.tr("Toàn bộ ứng dụng, tài khoản và dữ liệu trong máy này sẽ bị xóa, không thể hoàn tác. SDK/image dùng chung và backup riêng được giữ nguyên.")).size(BODY),
     ].spacing(16);
     if let Some(plan) = &hub.delete_plan {
@@ -398,7 +397,7 @@ fn delete_dialog<'a>(
     if hub.busy {
         fields = fields.push(
             text(lang.diagnostic(&hub.notice))
-                .size(13)
+                .size(LABEL)
                 .style(secondary_text),
         );
     }
@@ -468,7 +467,7 @@ pub(super) fn history(hub: &Hub) -> Element<'_, Message> {
                 } else {
                     "đã khôi phục thành công"
                 }))
-                .size(13),
+                .size(LABEL),
             ]
             .spacing(4),
         );

@@ -1167,7 +1167,14 @@ impl Hub {
             Message::Created(epoch, start, result) if self.creation_in_flight == Some(epoch) => {
                 return self.creation_finished(start, result);
             }
-            Message::CreateSdk if !self.busy && self.creation.is_some() => {
+            Message::CreateSdk
+                if !self.busy && self.creation.is_some() && !self.creation_image_review() =>
+            {
+                // A detour through setup must never carry an old environment check.
+                self.creation_draft = self.creation.take().map(|mut editor| {
+                    editor.environment = None;
+                    editor
+                });
                 self.cancel_modal();
                 return self.update_normal(Message::OpenSdk);
             }
