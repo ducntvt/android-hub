@@ -20,6 +20,7 @@ pub(super) enum Message {
     PauseLogs,
     CopyLogs,
     LogsLoaded(u64, Option<String>),
+    Resources(super::resources::Reading),
     CheckConnectivity,
     CancelConnectivity,
     ToggleConnectivityDetails,

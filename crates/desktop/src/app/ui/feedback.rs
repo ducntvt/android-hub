@@ -170,18 +170,14 @@ fn dialog(hub: &Hub) -> Option<Element<'_, Message>> {
         }
         content = content.push(
             row![
-                tool(lang.tr("Ở lại"), Message::CancelModal)
-                    .style(move |theme, status| focused(pill(theme, status), focus == 0)),
-                button(text(lang.tr("Bỏ thay đổi")).size(LABEL))
-                    .padding([9, 14])
-                    .style(move |theme, status| focused(pill(theme, status), focus == 1))
+                dialog_action(lang.tr("Ở lại"), ActionStyle::Secondary, focus == 0)
+                    .on_press(Message::CancelModal),
+                dialog_action(lang.tr("Bỏ thay đổi"), ActionStyle::Secondary, focus == 1)
                     .on_press_maybe((!hub.busy).then_some(Message::DiscardAndContinue)),
-                button(text(lang.tr("Lưu và tiếp tục")).size(LABEL))
-                    .padding([9, 14])
-                    .style(move |theme, status| focused(primary(theme, status), focus == 2))
+                dialog_action(lang.tr("Lưu và tiếp tục"), ActionStyle::Primary, focus == 2)
                     .on_press_maybe(hub.can_save_settings().then_some(Message::SaveAndContinue)),
             ]
-            .spacing(10),
+            .spacing(GAP),
         );
         return Some(
             container(content)
@@ -284,26 +280,20 @@ fn dialog(hub: &Hub) -> Option<Element<'_, Message>> {
     let mut actions = row![].spacing(GAP).align_y(Alignment::Center);
     if hub.detail_id.is_none() {
         actions = actions.push(
-            tool(lang.tr("Hủy"), Message::CancelModal)
-                .style(move |theme, status| focused(pill(theme, status), !primary_focused)),
+            dialog_action(lang.tr("Hủy"), ActionStyle::Secondary, !primary_focused)
+                .on_press(Message::CancelModal),
         );
     } else {
         actions = actions.push(Space::with_width(Length::Fill));
     }
+    let style = if destructive {
+        ActionStyle::Danger
+    } else {
+        ActionStyle::Primary
+    };
     fields = fields.push(
         actions.push(
-            button(text(lang.tr(confirm)).size(LABEL))
-                .padding([9, 14])
-                .style(move |theme, status| {
-                    focused(
-                        if destructive {
-                            danger(theme, status)
-                        } else {
-                            primary(theme, status)
-                        },
-                        primary_focused,
-                    )
-                })
+            dialog_action(lang.tr(confirm), style, primary_focused)
                 .on_press_maybe(hub.modal_primary_action()),
         ),
     );
@@ -316,38 +306,54 @@ fn dialog(hub: &Hub) -> Option<Element<'_, Message>> {
     )
 }
 
+pub(super) enum ActionStyle {
+    Secondary,
+    Primary,
+    Danger,
+}
+
+pub(super) fn dialog_action(label: &str, kind: ActionStyle, focused: bool) -> focus::Button<'_> {
+    button(
+        container(text(label).size(BODY).align_x(Alignment::Center))
+            .center(Length::Fill)
+            .height(38),
+    )
+    .width(Length::Fill)
+    .padding(0)
+    .style(move |theme, status| kind.style(theme, status, focused))
+}
+
+impl ActionStyle {
+    pub(super) fn style(
+        &self,
+        theme: &Theme,
+        status: button_style::Status,
+        focused: bool,
+    ) -> button_style::Style {
+        let mut style = match self {
+            Self::Secondary => pill(theme, status),
+            Self::Primary => primary(theme, status),
+            Self::Danger => danger(theme, status),
+        };
+        if status == button_style::Status::Disabled {
+            return style;
+        }
+        if matches!(self, Self::Secondary) {
+            style.border = control_border(theme, focused, status == button_style::Status::Hovered);
+        } else if focused {
+            style.border.color = style.text_color;
+            style.border.width = 1.5;
+        }
+        style
+    }
+}
+
 fn stop_dialog<'a>(hub: &'a Hub, name: &str) -> Element<'a, Message> {
     let lang = hub.language;
     let stop_focused = hub.modal_focus == 1;
-    let action = |label: &'static str| {
-        button(
-            container(text(lang.tr(label)).size(BODY))
-                .center(Length::Fill)
-                .height(38),
-        )
-        .width(Length::Fill)
-        .padding(0)
-    };
-    let cancel = action("Hủy")
-        .style(move |theme, status| {
-            let mut style = pill(theme, status);
-            style.border = control_border(
-                theme,
-                !stop_focused,
-                status == button_style::Status::Hovered,
-            );
-            style
-        })
+    let cancel = dialog_action(lang.tr("Hủy"), ActionStyle::Secondary, !stop_focused)
         .on_press(Message::CancelModal);
-    let stop = action("Dừng máy")
-        .style(move |theme, status| {
-            let mut style = primary(theme, status);
-            if stop_focused && status != button_style::Status::Disabled {
-                style.border.color = style.text_color;
-                style.border.width = 1.5;
-            }
-            style
-        })
+    let stop = dialog_action(lang.tr("Dừng máy"), ActionStyle::Primary, stop_focused)
         .on_press_maybe(hub.modal_primary_action());
     let heading = heading_text(
         localized_format!(lang, "Dừng {}?", "Stop {}?", name),
@@ -427,34 +433,30 @@ fn delete_dialog<'a>(
     }
     fields = fields.push(
         row![
-            tool(lang.tr("Hủy"), Message::CancelModal)
-                .style(move |theme, status| focused(pill(theme, status), hub.modal_focus == 0)),
-            button(lang.tr("Sao lưu trước…"))
-                .padding([9, 14])
-                .style(move |theme, status| focused(pill(theme, status), hub.modal_focus == 1))
-                .on_press_maybe(
-                    (ready && hub.delete_backup.is_none()).then_some(Message::BackupBeforeDelete)
-                ),
-            button(lang.tr("Xóa vĩnh viễn"))
-                .padding([9, 14])
-                .style(move |theme, status| focused(danger(theme, status), hub.modal_focus == 2))
-                .on_press_maybe(ready.then_some(Message::ConfirmDelete)),
+            dialog_action(lang.tr("Hủy"), ActionStyle::Secondary, hub.modal_focus == 0)
+                .on_press(Message::CancelModal),
+            dialog_action(
+                lang.tr("Sao lưu trước…"),
+                ActionStyle::Secondary,
+                hub.modal_focus == 1
+            )
+            .on_press_maybe(
+                (ready && hub.delete_backup.is_none()).then_some(Message::BackupBeforeDelete)
+            ),
+            dialog_action(
+                lang.tr("Xóa vĩnh viễn"),
+                ActionStyle::Danger,
+                hub.modal_focus == 2
+            )
+            .on_press_maybe(ready.then_some(Message::ConfirmDelete)),
         ]
-        .spacing(8),
+        .spacing(GAP),
     );
     container(fields)
         .padding(24)
         .max_width(580)
         .style(|theme| surface(theme, Surface::Base, 16.))
         .into()
-}
-
-pub(super) fn focused(mut style: button_style::Style, active: bool) -> button_style::Style {
-    if active {
-        style.border.color = style.text_color;
-        style.border.width = 3.;
-    }
-    style
 }
 
 pub(super) fn history(hub: &Hub) -> Element<'_, Message> {
@@ -497,4 +499,32 @@ pub(super) fn history(hub: &Hub) -> Element<'_, Message> {
         .spacing(14),
         320.,
     )
+}
+
+#[test]
+fn dialog_actions_share_focus_width_and_skip_disabled_focus() {
+    use button_style::Status;
+    for dark in [false, true] {
+        let theme = crate::appearance::theme(dark);
+        for kind in [
+            ActionStyle::Secondary,
+            ActionStyle::Primary,
+            ActionStyle::Danger,
+        ] {
+            let active = kind.style(&theme, Status::Active, false);
+            let focused = kind.style(&theme, Status::Active, true);
+            assert_eq!(focused.border.width, 1.5);
+            assert_eq!(focused.background, active.background);
+            assert_eq!(focused.border.radius, active.border.radius);
+            let disabled = kind.style(&theme, Status::Disabled, true);
+            assert_eq!(disabled.border, pill(&theme, Status::Disabled).border);
+        }
+        assert_eq!(
+            ActionStyle::Secondary
+                .style(&theme, Status::Active, true)
+                .border
+                .color,
+            theme.palette().primary
+        );
+    }
 }

@@ -898,9 +898,9 @@ impl Language {
             }
             "Đang chờ cập nhật trạng thái thiết bị." => "Waiting for device status.",
             "Dừng máy để chỉnh cấu hình." => "Stop the device to edit settings.",
-            "Tài nguyên đang dùng" => "Resource usage",
-            "CPU 100% = một core.\nRSS chưa gồm GPU/helper." => {
-                "CPU 100% = one core.\nRSS excludes GPU/helper processes."
+            "Tài nguyên Android" => "Android resource usage",
+            "CPU tính trên tất cả lõi ảo.\nRAM đang dùng / tổng RAM Android nhận diện." => {
+                "CPU across all virtual cores.\nRAM used / total memory visible to Android."
             }
             "Sao lưu dữ liệu" => "Back up data",
             "Tạo bản sao khi máy đã dừng. Có thể cần vài phút và dung lượng tương đương dữ liệu máy." => {

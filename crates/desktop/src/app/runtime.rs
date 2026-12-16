@@ -103,6 +103,7 @@ pub(crate) fn run() -> iced::Result {
                 } else {
                     Subscription::none()
                 },
+                hub.resource_subscription(),
                 hub.connectivity_subscription(),
                 hub.log_subscription(),
                 #[cfg(target_os = "macos")]
