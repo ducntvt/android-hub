@@ -7,7 +7,19 @@ Android dependencies and data on your own Mac. Hub does not include an SDK/image
 
 ## 1. Prepare Android SDK and Java
 
-On an Apple Silicon Mac, use Android Studio's SDK Manager to install:
+On builds after v0.6.0, Hub offers setup when a new workspace lacks tools. Use
+**⌘N → Set up Android** to return after choosing **Later**. Hub looks for a configured,
+managed or standard SDK, then checks for ARM64 Java 17+ including JBR, managed Java,
+`JAVA_HOME`, macOS and Homebrew installations.
+
+Review each license and accept it if you agree. **Set up Android** downloads missing
+Java (Eclipse Temurin 21 in `managed-java/`) or prepares a separate SDK toolset
+in `managed-sdks/` for an incomplete SDK. Both together take about 636 MB to download.
+Cancel and retry to reuse the SDK cache. An interrupted Java download starts over.
+Hub verifies and saves the tools, then opens the device form. Google Play images
+are separate. Fresh installation and boot on a clean Mac still need validation.
+
+For manual installation, use Android Studio's SDK Manager.
 
 | Component | Expected location/package |
 | --- | --- |

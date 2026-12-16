@@ -321,7 +321,7 @@ impl Backend {
         crate::restore::sync_dir(&directory)?;
         Ok(complete)
     }
-    fn run_sdk_transfer(
+    pub(super) fn run_sdk_transfer(
         &self,
         mut command: Command,
         partial: &Path,

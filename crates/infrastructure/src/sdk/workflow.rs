@@ -1,7 +1,9 @@
-//! User-initiated, consent-gated SDK setup. Never selects the resulting SDK automatically.
+//! User-initiated, consent-gated SDK setup. Only the first-run wizard activates after verification.
+mod environment;
 use crate::{
     Backend, ManagedSdk, SdkDownloadControl, SdkInstallControl, SdkInstallPackage, SdkPlan, err,
 };
+pub use environment::EnvironmentPlan;
 use std::{
     collections::BTreeSet,
     path::Path,
@@ -17,6 +19,7 @@ const EXTRACT_HEADROOM: u64 = 6 * 1024 * 1024 * 1024;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SdkSetupStage {
     Ready,
+    DownloadingJava,
     CheckingJava,
     CheckingSpace,
     Downloading(usize),
@@ -30,6 +33,7 @@ pub struct SdkSetupControl {
     started: Arc<AtomicBool>,
     canceled: Arc<AtomicBool>,
     stage: Arc<AtomicUsize>,
+    java: SdkDownloadControl,
     downloads: [SdkDownloadControl; 8],
     assembly: SdkInstallControl,
 }
@@ -39,6 +43,7 @@ impl Default for SdkSetupControl {
             started: Arc::default(),
             canceled: Arc::default(),
             stage: Arc::default(),
+            java: SdkDownloadControl::default(),
             downloads: std::array::from_fn(|_| SdkDownloadControl::default()),
             assembly: SdkInstallControl::default(),
         }
@@ -47,6 +52,7 @@ impl Default for SdkSetupControl {
 impl SdkSetupControl {
     pub fn cancel(&self) {
         self.canceled.store(true, Ordering::Release);
+        self.java.cancel();
         for download in &self.downloads {
             download.cancel();
         }
@@ -60,20 +66,23 @@ impl SdkSetupControl {
             n @ 3..=10 => SdkSetupStage::Downloading(n - 2),
             11 => SdkSetupStage::Assembling,
             12 => SdkSetupStage::Complete,
+            15 => SdkSetupStage::DownloadingJava,
             14 => SdkSetupStage::Canceled,
             _ => SdkSetupStage::Failed,
         }
     }
     pub fn downloaded_bytes(&self) -> u64 {
-        self.downloads
-            .iter()
-            .map(SdkDownloadControl::received_bytes)
-            .sum()
+        self.java.received_bytes()
+            + self
+                .downloads
+                .iter()
+                .map(SdkDownloadControl::received_bytes)
+                .sum::<u64>()
     }
     pub fn extracted_bytes(&self) -> u64 {
         self.assembly.written_bytes()
     }
-    fn check(&self) -> Result<(), String> {
+    pub(super) fn check(&self) -> Result<(), String> {
         if self.canceled.load(Ordering::Acquire) {
             Err("Đã hủy chuẩn bị SDK; dữ liệu tải dở được giữ để thử lại".into())
         } else {

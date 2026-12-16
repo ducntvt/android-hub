@@ -31,8 +31,9 @@ You can also build from source.
 
 ## Create your first Android device
 
-The app ships without the Android SDK, Java or system images. We recommend using
-**SDK Manager in Android Studio**. Hub’s built-in SDK installer is still being tested on fresh Macs.
+Starting with v0.7.0, Hub checks for Android tools and Java before you create your first
+device. Android Studio is optional. The v0.6.0 release still requires
+[manual setup](docs/SETUP.md).
 
 | Component | What you need |
 | --- | --- |
@@ -41,8 +42,9 @@ The app ships without the Android SDK, Java or system images. We recommend using
 | System image | Google Play ARM64 for your chosen Android version. You can download it during device creation. |
 | Free space | At least 12 GiB at device creation. Allow extra space for image downloads and extraction, apps and backups. |
 
-1. **Verify your paths.** With all devices stopped, open **Hub settings → SDK setup**.
-   Choose **Verify and save SDK**, then **Verify and save Java**. Check the [default paths](docs/SETUP.md) if detection fails.
+1. **Prepare the environment.** Choose **Review** for each license and accept it if you agree.
+   Choose **Set up Android** to see download progress. Hub verifies the tools and opens device creation.
+   For existing tools, choose **Verify and use** if prompted.
 2. **Choose a configuration.** Press **⌘N**, name your device, choose **Phone** or **Tablet** and select Android 12–16 (default 16).
    To switch Android versions later, create another device.
 3. **Create and start.** If the image is installed, choose **Create device**. Otherwise, review the download size and license before choosing **Download and create**.

@@ -31,8 +31,9 @@ Bạn cũng có thể tự biên dịch từ mã nguồn.
 
 ## Tạo máy Android đầu tiên
 
-Android Hub không kèm SDK, Java hay ảnh hệ thống Android (system image). Cách được khuyến nghị là dùng
-**SDK Manager trong Android Studio**. Trình cài SDK tích hợp trong Hub vẫn đang được kiểm thử trên máy Mac mới.
+Từ v0.7.0, Hub tự tìm SDK và Java khi bạn chưa có máy Android. Nếu thiếu,
+Hub mở trình thiết lập. Bạn không cần cài Android Studio. Bản phát hành v0.6.0
+vẫn cần [chuẩn bị công cụ thủ công](docs/SETUP.vi.md).
 
 | Thành phần | Cần chuẩn bị |
 | --- | --- |
@@ -41,8 +42,9 @@ Android Hub không kèm SDK, Java hay ảnh hệ thống Android (system image).
 | Ảnh hệ thống | Google Play ARM64 cho phiên bản Android đã chọn. Có thể tải khi tạo máy. |
 | Dung lượng | Ít nhất 12 GiB trống khi tạo máy. Cần thêm chỗ để tải và giải nén ảnh hệ thống, cài ứng dụng và sao lưu. |
 
-1. **Kiểm tra đường dẫn.** Khi tất cả máy đã dừng, mở **Cài đặt Hub → Thiết lập SDK**.
-   Chọn **Kiểm tra và lưu SDK**, rồi **Kiểm tra và lưu Java**. Xem [đường dẫn mặc định](docs/SETUP.vi.md) nếu Hub chưa nhận diện được công cụ.
+1. **Chuẩn bị môi trường.** Chọn **Xem** và chấp nhận từng điều khoản nếu đồng ý.
+   Nhấn **Cài đặt môi trường Android**. Hub hiển thị tiến trình, kiểm tra công cụ rồi mở màn hình tạo máy.
+   Nếu đã có sẵn công cụ, chọn **Kiểm tra và sử dụng** khi được hỏi.
 2. **Chọn cấu hình.** Nhấn **⌘N**, đặt tên, chọn **Điện thoại** hoặc **Tablet** và phiên bản Android từ 12 đến 16 (mặc định là 16).
    Muốn dùng phiên bản khác sau này, hãy tạo máy mới.
 3. **Tạo và khởi động.** Nếu đã có ảnh hệ thống, chọn **Tạo máy**. Nếu chưa, kiểm tra dung lượng và điều khoản trước khi chọn **Tải và tạo máy**.
