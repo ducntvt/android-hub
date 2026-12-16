@@ -10,7 +10,7 @@ use crate::app::{
 use android_hub_infrastructure::display::{Input, VolumeKey};
 use iced::{
     Size,
-    widget::{canvas, column, responsive, tooltip},
+    widget::{column, responsive, svg, tooltip},
 };
 
 #[derive(Clone, PartialEq, Eq)]
@@ -415,7 +415,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
 fn waiting_screen(label: &str, animate: bool, width: f32, height: f32) -> Element<'_, Message> {
     let mut status = column![].spacing(12).align_x(Alignment::Center);
     if animate {
-        status = status.push(canvas(Spinner).width(24).height(24));
+        status = status.push(spinner());
     }
     status = status.push(
         text(label)
@@ -431,40 +431,34 @@ fn waiting_screen(label: &str, animate: bool, width: f32, height: f32) -> Elemen
         .into()
 }
 
-struct Spinner;
-struct SpinnerState(std::time::Instant);
-impl Default for SpinnerState {
-    fn default() -> Self {
-        Self(std::time::Instant::now())
-    }
-}
-impl canvas::Program<Message> for Spinner {
-    type State = SpinnerState;
+// Rotate the vector before rasterization. Iced samples rotated SVG textures
+// with nearest filtering, which would reintroduce jagged edges.
+fn spinner() -> Element<'static, Message> {
+    use std::sync::OnceLock;
+    use std::time::Instant;
 
-    fn draw(
-        &self,
-        state: &Self::State,
-        renderer: &iced::Renderer,
-        theme: &Theme,
-        bounds: iced::Rectangle,
-        _cursor: iced::mouse::Cursor,
-    ) -> Vec<canvas::Geometry> {
-        let mut frame = canvas::Frame::new(renderer, bounds.size());
-        let angle = state.0.elapsed().as_secs_f32() * std::f32::consts::TAU;
-        let arc = canvas::Path::new(|path| {
-            path.arc(canvas::path::Arc {
-                center: frame.center(),
-                radius: 9.,
-                start_angle: iced::Radians(angle),
-                end_angle: iced::Radians(angle + std::f32::consts::TAU * 0.75),
-            });
-        });
-        frame.stroke(
-            &arc,
-            canvas::Stroke::default()
-                .with_width(2.)
-                .with_color(theme.palette().primary),
-        );
-        vec![frame.into_geometry()]
-    }
+    const FRAMES: usize = 25;
+    static START: OnceLock<Instant> = OnceLock::new();
+    static ARCS: OnceLock<[svg::Handle; FRAMES]> = OnceLock::new();
+
+    let arcs = ARCS.get_or_init(|| {
+        std::array::from_fn(|i| {
+            let angle = i as f32 * 360. / FRAMES as f32;
+            let source = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+                <path transform="rotate({angle} 12 12)" d="M21 12 A9 9 0 1 1 12 3"
+                    fill="none" stroke="black" stroke-width="2" stroke-linecap="round"/>
+                </svg>"#
+            );
+            svg::Handle::from_memory(source.into_bytes())
+        })
+    });
+    let phase = START.get_or_init(Instant::now).elapsed().subsec_millis() as usize;
+    svg(arcs[phase * FRAMES / 1000].clone())
+        .width(24)
+        .height(24)
+        .style(|theme: &Theme, _| svg::Style {
+            color: Some(theme.palette().primary),
+        })
+        .into()
 }

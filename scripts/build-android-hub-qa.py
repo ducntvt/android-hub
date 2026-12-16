@@ -87,10 +87,11 @@ def package(destination, source, window_size=None, *, present_mode=None, p2=Fals
         base = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
         resources = app / 'Contents/Resources'
         resources.mkdir()
-        icon = root / 'Android Hub.app/Contents/Resources/AndroidHub.icns'
-        if icon.is_file():
-            shutil.copy2(icon, resources)
-            info['CFBundleIconFile'] = 'AndroidHub'
+        subprocess.run(
+            ['bash', root / 'scripts/build-android-hub-icon.sh', resources / 'AndroidHub.icns'],
+            check=True,
+        )
+        info['CFBundleIconFile'] = 'AndroidHub'
         shutil.copy2(root / 'crates/desktop/assets/THIRD-PARTY-NOTICES.txt', resources)
         info['CFBundleIdentifier'] = 'local.androidhub.develop' if develop else 'local.androidhub.qa.p2'
         info['AndroidHubCommit' if develop else 'AndroidHubBaseCommit'] = base

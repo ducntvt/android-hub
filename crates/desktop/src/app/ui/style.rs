@@ -9,6 +9,21 @@ pub(super) const DIALOG_TITLE: u16 = 20;
 pub(super) const SECTION: u16 = 18;
 pub(super) const GAP: u16 = 12;
 
+pub(super) fn inter<'a>(
+    value: impl text::IntoFragment<'a>,
+    size: u16,
+    weight: iced::font::Weight,
+) -> iced::widget::Text<'a> {
+    text(value)
+        .size(size)
+        .font(iced::Font {
+            family: iced::font::Family::Name("Inter"),
+            weight,
+            ..iced::Font::DEFAULT
+        })
+        .shaping(text::Shaping::Advanced)
+}
+
 // Shape localized headings and user-provided device names with glyph fallback.
 pub(super) fn heading_text<'a>(
     value: impl text::IntoFragment<'a>,
@@ -138,12 +153,13 @@ pub(super) fn picker_style(
 
 pub(super) fn tooltip_style(theme: &Theme) -> container::Style {
     let mut style = surface(theme, Surface::Base, 8.);
-    style.border = control_border(theme, false, false);
-    style.border.radius = 8.0.into();
-    style.shadow = iced::Shadow {
-        color: Color::from_rgba(0., 0., 0., 0.12),
-        offset: iced::Vector::new(0., 2.),
-        blur_radius: 8.,
+    // Keep the outline opaque so dividers behind the tooltip cannot bleed
+    // through the rounded corners. The renderer smooths the outer edge.
+    style.border.width = 1.;
+    style.border.color = if theme.extended_palette().is_dark {
+        Color::from_rgb8(66, 72, 82)
+    } else {
+        Color::from_rgb8(216, 222, 232)
     };
     style
 }
@@ -296,6 +312,17 @@ pub(super) fn danger(theme: &Theme, status: button_style::Status) -> button_styl
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn tooltip_outline_masks_the_divider_in_both_themes() {
+        for dark in [false, true] {
+            let theme = crate::appearance::theme(dark);
+            let style = tooltip_style(&theme);
+            assert_eq!(style.border.color.a, 1.);
+            assert_ne!(style.border.color, theme.palette().background);
+            assert_eq!(style.border.width, 1.);
+        }
+    }
+
     fn contrast(a: Color, b: Color) -> f32 {
         let luminance = |c: Color| {
             let f = |v: f32| {

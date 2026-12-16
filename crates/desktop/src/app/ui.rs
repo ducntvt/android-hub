@@ -304,18 +304,28 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
     let mut sidebar_content = column![
         row![
             logo(),
-            heading_text("Android Hub", SECTION),
+            row![
+                inter("Android", SECTION, iced::font::Weight::Bold),
+                inter("Hub", SECTION, iced::font::Weight::Bold).style(|theme: &Theme| {
+                    text::Style {
+                        color: Some(theme.palette().primary),
+                    }
+                }),
+            ]
+            .spacing(3),
             Space::with_width(Length::Fill),
             hint(
                 button(icon(Icon::Plus))
-                    .padding(7)
+                    .padding([7, 4])
                     .style(quiet)
                     .on_press_maybe(available.then_some(Message::Create)),
                 lang.tr("Tạo máy Android"),
                 iced::widget::tooltip::Position::Right
             ),
             hint(
-                icon_tool(Icon::Search, Message::ToggleSearch).style(quiet),
+                icon_tool(Icon::Search, Message::ToggleSearch)
+                    .padding([8, 4])
+                    .style(quiet),
                 lang.tr("Tìm thiết bị…"),
                 iced::widget::tooltip::Position::Right
             )

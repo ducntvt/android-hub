@@ -1,18 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <title>Android Hub</title>
-  <desc>Two connected device silhouettes form a white H on a blue and teal tile.</desc>
-  <defs>
-    <linearGradient id="tile" x1="80" y1="944" x2="944" y2="80" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#073ce5"/>
-      <stop offset=".52" stop-color="#008bea"/>
-      <stop offset="1" stop-color="#00b9c2"/>
-    </linearGradient>
-    <mask id="earpieces" maskUnits="userSpaceOnUse" x="230" y="270" width="564" height="490">
-      <rect x="230" y="270" width="564" height="490" fill="white"/>
-      <rect x="301" y="307" width="87" height="25" rx="12.5" fill="black"/>
-      <rect x="637" y="307" width="87" height="25" rx="12.5" fill="black"/>
-    </mask>
-  </defs>
-  <path fill="url(#tile)" d="M280 80H744C880 80 944 144 944 280V744C944 880 880 944 744 944H280C144 944 80 880 80 744V280C80 144 144 80 280 80Z"/>
-  <path fill="white" mask="url(#earpieces)" d="M299 277H391Q449 277 449 335V455H575V335Q575 277 633 277H727Q785 277 785 335V693Q785 751 727 751H633Q575 751 575 693V562H449V693Q449 751 391 751H299Q239 751 239 693V335Q239 277 299 277Z"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100"><defs><linearGradient id="wing" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#0A40BE"/><stop offset="0.5" stop-color="#0089D7"/><stop offset="1" stop-color="#11CFCA"/></linearGradient><linearGradient id="body" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#245BE9"/><stop offset="0.5" stop-color="#008AB6"/><stop offset="1" stop-color="#03C3A6"/></linearGradient></defs>
+<path fill="#1352BC" d="M54 60Q38 42 48 6Q54 26 62 32L66 40Z"/>
+<path fill="url(#body)" d="M18 94Q38 64 46 51Q55 41 62 33Q73 21 82 34L99 40L79 39Q73 40 70 50Q65 69 40 74Z"/>
+<path fill="#2255C8" d="M44 62L7 81Q23 81 35 76Z"/>
+<path fill="#03BFAF" d="M38 63Q21 62 10 47Q28 53 40 46L55 55Z"/>
+<path fill="white" fill-opacity=".94" d="M39 59Q54 40 62 36Q52 48 56 55Q50 59 39 59Z"/>
+<path fill="url(#wing)" d="M53 55C23 56 8 32 5 12C25 21 47 23 53 55Z"/>
+<path fill="#0846A5" d="M53 55Q32 52 16 27Q43 42 53 55Z"/>
+<circle cx="74" cy="33" r="2.1" fill="#fff"/></svg>

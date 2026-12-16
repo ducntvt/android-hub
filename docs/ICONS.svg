@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="928" viewBox="0 0 1120 928" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1147" viewBox="0 0 1120 1147" role="img" aria-labelledby="title desc">
 <title id="title">Android Hub · Bộ icon giao diện</title>
-<desc id="desc">23 icon đang dùng và Minus chưa dùng. Mỗi cặp hiển thị cùng một SVG trên nền sáng và tối.</desc>
+<desc id="desc">27 icon đang dùng và Minus chưa dùng. Mỗi cặp hiển thị cùng một SVG trên nền sáng và tối.</desc>
 <style>text{font-family:"Helvetica Neue",Arial,sans-serif;fill:#212429}.name{font-family:Menlo,monospace;font-size:16px;font-weight:bold}.label{font-size:15px;fill:#5A6678}.section{font-size:16px;font-weight:bold;fill:#2563EB}</style>
-<rect width="1120" height="928" fill="#F5F7FB"/>
+<rect width="1120" height="1147" fill="#F5F7FB"/>
 <text x="32" y="49" font-size="29" font-weight="bold">Android Hub · Bộ icon giao diện</text>
-<text x="32" y="79" class="label">23 SVG đang dùng   /   1 SVG chưa dùng</text>
+<text x="32" y="79" class="label">27 SVG đang dùng   /   1 SVG chưa dùng</text>
 <text x="1088" y="79" text-anchor="end" class="label">Sáng và tối   ·   20 × 20 pt   ·   Nét 1,6 pt</text>
 <text class="section" x="32" y="125">01   DANH SÁCH VÀ CÀI ĐẶT</text>
 <g id="Plus" transform="translate(32 140)">
@@ -129,4 +129,25 @@
 <g transform="translate(22 28)" fill="none" stroke="#212429" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h3l5-4v14l-5-4H2ZM13 8l4 4m0-4-4 4"/></g>
 <g transform="translate(70 28)" fill="none" stroke="#ECEFF5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h3l5-4v14l-5-4H2ZM13 8l4 4m0-4-4 4"/></g>
 <text x="120" y="32" class="name">VolumeMute</text><text x="120" y="55" class="label">Tắt hoặc bật tiếng</text></g>
+<text class="section" x="32" y="954">04   THÔNG BÁO</text>
+<g id="Success" transform="translate(32 969)">
+<rect width="344" height="76" rx="12" fill="#FFFFFF"/><rect x="58" y="16" width="44" height="44" rx="10" fill="#181B21"/>
+<g transform="translate(22 28)" fill="none" stroke="#146A42" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><path d="m6 10 2.7 2.7 5.3-5.4"/></g>
+<g transform="translate(70 28)" fill="none" stroke="#64D29E" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><path d="m6 10 2.7 2.7 5.3-5.4"/></g>
+<text x="120" y="32" class="name">Success</text><text x="120" y="55" class="label">Thành công</text></g>
+<g id="Info" transform="translate(388 969)">
+<rect width="344" height="76" rx="12" fill="#FFFFFF"/><rect x="58" y="16" width="44" height="44" rx="10" fill="#181B21"/>
+<g transform="translate(22 28)" fill="none" stroke="#2563EB" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6v.2"/></g>
+<g transform="translate(70 28)" fill="none" stroke="#78AAFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6v.2"/></g>
+<text x="120" y="32" class="name">Info</text><text x="120" y="55" class="label">Thông tin</text></g>
+<g id="Error" transform="translate(744 969)">
+<rect width="344" height="76" rx="12" fill="#FFFFFF"/><rect x="58" y="16" width="44" height="44" rx="10" fill="#181B21"/>
+<g transform="translate(22 28)" fill="none" stroke="#AA2323" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><path d="m7 7 6 6m0-6-6 6"/></g>
+<g transform="translate(70 28)" fill="none" stroke="#FF9696" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><path d="m7 7 6 6m0-6-6 6"/></g>
+<text x="120" y="32" class="name">Error</text><text x="120" y="55" class="label">Lỗi</text></g>
+<g id="Warning" transform="translate(32 1055)">
+<rect width="344" height="76" rx="12" fill="#FFFFFF"/><rect x="58" y="16" width="44" height="44" rx="10" fill="#181B21"/>
+<g transform="translate(22 28)" fill="none" stroke="#824E08" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 3a1.6 1.6 0 0 1 2.8 0l7 12a1.6 1.6 0 0 1-1.4 2.4H3A1.6 1.6 0 0 1 1.6 15ZM10 8v3.5M10 14v.2"/></g>
+<g transform="translate(70 28)" fill="none" stroke="#F0C473" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.6 3a1.6 1.6 0 0 1 2.8 0l7 12a1.6 1.6 0 0 1-1.4 2.4H3A1.6 1.6 0 0 1 1.6 15ZM10 8v3.5M10 14v.2"/></g>
+<text x="120" y="32" class="name">Warning</text><text x="120" y="55" class="label">Cảnh báo</text></g>
 </svg>

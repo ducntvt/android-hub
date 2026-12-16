@@ -2,7 +2,7 @@
 
 **16/12/2026 · `develop`**
 
-Hub dùng **23 icon SVG**. Bộ nguồn có thêm `Minus` chưa được gọi. Các nút mở và thu gọn vẫn dùng ký tự `+` và `−`.
+Hub dùng **27 icon SVG**. Bộ nguồn có thêm `Minus` chưa được gọi. Các nút mở và thu gọn vẫn dùng ký tự `+` và `−`.
 
 ![Icon Android Hub trên nền sáng và tối, nhóm theo vị trí sử dụng](ICONS.svg)
 
@@ -21,6 +21,7 @@ Sửa hình trong `Icon::source()` tại [icons.rs](../crates/desktop/src/app/ui
 | Nhật ký và nút đóng | `Terminal`, `Close` | [logs.rs](../crates/desktop/src/app/ui/logs.rs) và [nút đóng dùng chung](../crates/desktop/src/app/ui/panels.rs) |
 | Quay lại | `Back` | [Điều hướng Android](../crates/desktop/src/app/ui/workspace.rs) và [quay lại từ màn hình xem xét SDK](../crates/desktop/src/app/ui/sdk.rs) |
 | Điều hướng và thao tác trên máy | `Home`, `Recent`, `Rotate`, `Clipboard`, `InstallApk` | [workspace.rs](../crates/desktop/src/app/ui/workspace.rs) |
+| Thông báo | `Success`, `Info`, `Error`, `Warning` | [feedback.rs](../crates/desktop/src/app/ui/feedback.rs) |
 | Âm lượng | `VolumeDown`, `VolumeUp`, `VolumeMute` | [workspace.rs](../crates/desktop/src/app/ui/workspace.rs) |
 
 **Khi thay cả bộ**, giữ khung 20 × 20 pt, nét 1,6 pt, đầu nét và góc nối tròn. `Back`, `Home`, `Recent` và ba chấm của `More` dùng hình đặc. Iced tô màu khi hiển thị theo `rendered_icon()`. Mặc định dùng màu chữ, `enabled_icon(..., false)` dùng màu chữ phụ. Khi được chọn, `SingleView`, `SplitView` và `Focus` dùng màu chữ tương phản trên nền chính.
@@ -39,6 +40,6 @@ Sửa hình trong `Icon::source()` tại [icons.rs](../crates/desktop/src/app/ui
 
 ### Logo ứng dụng
 
-<img src="../crates/desktop/assets/android-hub.png" width="64" height="64" alt="Logo Android Hub">
+<img src="../crates/desktop/assets/android-hub.png" width="64" height="64" alt="Logo chim ruồi của Android Hub">
 
-[Logo SVG](../crates/desktop/assets/android-hub.svg) có [bản PNG 1024 × 1024](../crates/desktop/assets/android-hub.png) dùng cho thanh bên và để tạo `AndroidHub.icns` trên macOS. Khi đổi logo, [xuất lại PNG](../crates/desktop/assets/README.md) trước khi đóng gói.
+[Logo chim ruồi dạng SVG](../crates/desktop/assets/android-hub.svg) có [bản PNG 1024 × 1024](../crates/desktop/assets/android-hub.png) dùng cho thanh bên và để tạo `AndroidHub.icns` trên macOS. Khi đổi logo, [xuất lại PNG](../crates/desktop/assets/README.md) trước khi đóng gói.

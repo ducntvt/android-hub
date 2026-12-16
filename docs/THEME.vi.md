@@ -34,16 +34,24 @@ Giá trị HEX dùng hệ sRGB. Chọn theo vai trò và lấy cả cặp sáng,
 
 ### Cỡ chữ và độ đậm
 
+**Đã duyệt ngày 16/12/2026.** Dùng Inter 4.1 cho tên Android Hub trên thanh bên và thẻ thông báo. Ứng dụng nhúng [bốn tệp TTF](../crates/desktop/assets/inter) khi [khởi chạy](../crates/desktop/src/app/runtime.rs), nên người dùng không cần cài phông. Bảng SVG có thể dùng phông thay thế nếu trình xem không tải được Inter.
+
 | Thành phần | Cỡ chữ (font size) | Độ đậm (font weight) |
 | --- | --- | --- |
 | Tiêu đề hộp thoại và trạng thái trống | 20 pt | Medium 500 |
-| Tiêu đề thanh bên, thanh công cụ và bảng cài đặt | 18 pt | Medium 500 |
-| Tiêu đề thông báo | 14 pt | Medium 500 |
+| Tiêu đề thanh công cụ và bảng cài đặt | 18 pt | Medium 500 |
+| Android Hub trên thanh bên | 18 pt | Inter Bold 700 |
+| Tiêu đề thông báo | 14 pt | Inter SemiBold 600 |
+| Tên thiết bị hoặc tệp trong thông báo | 13 pt | Inter Regular 400 |
+| Nút Chi tiết trong thông báo | 13 pt | Inter Medium 500 |
+| Số thông báo còn lại | 12 pt | Inter Regular 400 |
 | Nội dung, giá trị ô nhập | 14 pt | Regular 400 |
 | Nhãn và nút thông thường | 13 pt | Regular 400 |
 | Chú thích, tooltip, lỗi tại ô nhập và đường dẫn | 12 pt | Regular 400 |
 
-Tiêu đề dùng Helvetica Neue và cho phép thay phông khi thiếu ký tự. Đường dẫn trong ô chỉ đọc dùng chữ đơn cách. Khi đổi phông, kiểm tra dấu trong “Cài đặt Hub”, “Tạo máy Android” và tên thiết bị do người dùng nhập.
+Trong [tên ứng dụng](../crates/desktop/src/app/ui.rs), chữ **Android** dùng màu chữ chính, chữ **Hub** dùng màu Primary theo giao diện sáng hoặc tối. Hai chữ cách nhau 3 pt. Trong [thẻ thông báo](../crates/desktop/src/app/ui/feedback.rs), tên thiết bị hoặc tệp nằm dưới tiêu đề và dùng màu chữ phụ.
+
+Các tiêu đề còn lại dùng Helvetica Neue và cho phép thay phông khi thiếu ký tự. Đường dẫn trong ô chỉ đọc dùng chữ đơn cách. Khi đổi phông, kiểm tra dấu trong “Cài đặt Hub”, “Tạo máy Android” và tên thiết bị do người dùng nhập.
 
 <a id="buttons"></a>
 
@@ -73,7 +81,8 @@ Mỗi ô ghi **nền / chữ / viền**. Đây là kết quả từ các hàm `p
 | Nút đóng khi nhận focus | Primary 12% |
 | Vòng focus bàn phím thông thường | Hai lớp trắng và đen để nổi trên cả hai nền |
 | Che nền khi mở hộp thoại | `#05080D` gần đúng ở 45%. Giá trị gốc RGBA là (0.02, 0.03, 0.05, 0.45) |
-| Bóng tooltip và thông báo | Đen 12% |
+| Viền tooltip | 1 pt, màu đặc `#D8DEE8` khi sáng và `#424852` khi tối, bo góc 8 pt, không đổ bóng |
+| Bóng thông báo | Đen 12% |
 | Biểu tượng bị vô hiệu hóa | Secondary |
 
 Màu có độ trong suốt phụ thuộc nền phía dưới. Xem [focus](../crates/desktop/src/app/ui/focus.rs), [biểu tượng](../crates/desktop/src/app/ui/icons.rs) và [thông báo](../crates/desktop/src/app/ui/feedback.rs).
