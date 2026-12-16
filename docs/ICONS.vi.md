@@ -8,6 +8,12 @@ Hub dùng **27 icon SVG**. Bộ nguồn có thêm `Minus` chưa được gọi. 
 
 [Mở bảng SVG](ICONS.svg) · [Màu và kiểu chữ](THEME.vi.md) · [Mã nguồn icon](../crates/desktop/src/app/ui/icons.rs)
 
+## Rotate · Xoay thiết bị
+
+![Rotate trên nền sáng và tối, kích thước 20 pt và phóng to 4 lần](ROTATE.svg)
+
+Điện thoại nghiêng 45° giữa hai mũi tên cong. Trên mỗi nền, mẫu bên trái giữ kích thước 20 × 20 pt của [thanh điều khiển Android](../crates/desktop/src/app/ui/workspace.rs), mẫu bên phải phóng to 4 lần để xem nét và khoảng cách.
+
 ## Thay icon ở đâu?
 
 Sửa hình trong `Icon::source()` tại [icons.rs](../crates/desktop/src/app/ui/icons.rs). Mỗi ô trong bảng SVG có `id` trùng tên trong mã. Hai mẫu sáng và tối dùng chung một hình. Khi đổi hình, cập nhật cả hai mẫu trong [ICONS.svg](ICONS.svg).
