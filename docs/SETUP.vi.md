@@ -4,13 +4,19 @@
 
 Build app theo [README](../README.vi.md) trước. Tài liệu này dành cho SDK và dữ liệu trên máy của bạn.
 
-Bản cá nhân hiện dùng SDK đã cài trên macOS Apple Silicon. Đã có luồng chuẩn bị SDK/image trong Hub nhưng chưa qua native setup/boot trên SDK tải mới; chưa phải gói mang sang máy khác chạy ngay.
+## Thiết lập lần đầu trên Apple Silicon (sau v0.6.0)
+
+Khi chưa có máy Android và thiếu công cụ, Hub mở trình thiết lập. Nếu chọn **Để sau**, nhấn **⌘N** rồi **Cài đặt môi trường Android** để mở lại. Hub tìm SDK đã cấu hình, SDK do Hub quản lý hoặc `ANDROID_HOME` và kiểm tra Java ARM64 17+ từ cấu hình, JBR, Java riêng của Hub, `JAVA_HOME`, macOS và Homebrew.
+
+Xem từng điều khoản và đánh dấu nếu đồng ý. Chỉ khi bạn nhấn **Cài đặt môi trường Android**, Hub mới tải phần cần thiết. Hub cài Eclipse Temurin 21 vào `managed-java/` nếu thiếu Java. Nếu SDK chưa đủ công cụ, Hub chuẩn bị bộ SDK riêng trong `managed-sdks/`, giữ nguyên SDK bên ngoài. Tổng tải khi thiếu cả hai khoảng 636 MB. Hub kiểm tra rồi lưu lựa chọn và đưa bạn về màn hình tạo máy. Ảnh Google Play được tải riêng theo phiên bản.
+
+Có thể hủy và thử lại. Hub giữ bộ nhớ đệm SDK và tải lại tệp Java nếu bị gián đoạn. Khi có dữ liệu máy hoặc bản lưu gắn với SDK cũ, hãy khôi phục SDK đó trong **Thiết lập SDK**. Luồng cài mới và khởi động trên máy Mac trống vẫn cần kiểm thử thực tế.
 
 ## Thành phần cần có
 
 Hub mặc định đọc SDK ở `~/Library/Android/sdk`. Có thể dùng `ANDROID_SDK_ROOT` khi khởi chạy từ môi trường có biến này. App mở từ Finder không tự kế thừa biến trong cấu hình shell.
 
-Trong SDK Manager của Android Studio, chuẩn bị:
+Nếu muốn cài thủ công bằng Android Studio, mở SDK Manager và chọn các mục sau.
 
 - Android Emulator (`emulator/emulator`).
 - Android SDK Platform-Tools (`platform-tools/adb`).
@@ -25,7 +31,7 @@ Hub kiểm tra file tồn tại, không rỗng và quyền execute cho công c�
 
 Mở `Android Hub.app` đã build. Dữ liệu nằm trực tiếp ở `~/Library/Application Support/Android Hub`, độc lập với thư mục source. Nút `+` tạo AVD sạch, không sao chép tài khoản. Chọn máy, cấu hình khi máy đã dừng, lưu rồi khởi động. Đăng nhập Play Store trực tiếp trong Android. Muốn dùng hai máy, tạo máy thứ hai rồi chọn chế độ **2 máy**.
 
-Khi thiếu thành phần, Hub báo danh sách đường dẫn cần kiểm tra và dừng trước avdmanager/launcher. Cài/khôi phục bằng SDK Manager rồi thử lại. Hub không tự chmod công cụ hoặc tải package trong thao tác này.
+Nếu thiếu thành phần, chọn **Cài đặt môi trường Android** khi tạo máy. Mở tùy chọn nâng cao để xem thông tin kỹ thuật.
 
 ## Dữ liệu
 
@@ -114,7 +120,7 @@ Cần dừng mọi máy và bỏ environment overrides trước khi chọn. Nế
 
 ## Xem bản kê SDK và điều khoản
 
-**Thiết lập SDK → Xem bản kê cài SDK** hiển thị ba package công cụ dùng chung đã cố định, tổng download và nguyên văn hai bộ điều khoản. Xem và tự chấp nhận từng bộ điều khoản, nhập Java home đã cài, rồi bấm **Tải và chuẩn bị SDK**. Checkbox không chọn sẵn và không lưu qua đóng/mở review. Chỉ mở màn hình không tải gì.
+**Thiết lập SDK → Xem bản kê cài SDK** hiển thị ba package công cụ dùng chung đã cố định, tổng download và nguyên văn điều khoản áp dụng. Xem và tự chấp nhận từng bộ điều khoản, nhập Java home đã cài, rồi bấm **Tải và chuẩn bị SDK**. Checkbox không chọn sẵn và không lưu qua đóng/mở review. Chỉ mở màn hình không tải gì.
 
 Trong lúc chuẩn bị SDK, panel hiển thị phase và số bytes, có nút **Hủy chuẩn bị SDK**. Hủy chờ thao tác hiện tại kết thúc; archive/partial được giữ. Có thể bấm bắt đầu lại để retry từ cache. Nếu cache checksum sai hoặc thiếu validator resume, chọn **Tải lại cache gói này** ở đúng package rồi xác nhận. Hub giữ cache cũ trong quarantine; bấm bắt đầu setup riêng để tải lại. Cache cũ vẫn chiếm dung lượng, không tự xóa.
 

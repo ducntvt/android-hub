@@ -105,6 +105,7 @@ impl Hub {
                             | Message::Created(..)
                             | Message::BackupFinished(..)
                             | Message::RestoreFinished(..)
+                            | Message::Wizard(wizard::Action::Finished(..))
                             | Message::SdkSetupFinished(..)
                             | Message::ImageSetupFinished(..)
                             | Message::ImageRemovalPrepared(..)
@@ -307,6 +308,7 @@ impl Hub {
                 self.feedback.pin_details(id);
                 self.detail_id = Some(id);
             }
+            Message::Wizard(action) => return self.update_wizard(action),
             Message::CancelModal => self.cancel_modal(),
             Message::CopyNotification(id) => {
                 if let Some(n) = self.feedback.find(id) {
@@ -1038,6 +1040,12 @@ impl Hub {
                 } else {
                     self.busy = false;
                 }
+                let first_run = matches!(work, Work::Initialize)
+                    && self.state.is_none()
+                    && !self.quit_requested
+                    && !self.modal_open()
+                    && result.as_ref().is_ok_and(|s| s.profiles.is_empty())
+                    && self.location_notice.is_none();
                 let succeeded = result.is_ok();
                 self.work_feedback(&work, result.as_ref().err());
                 if let Work::Start(id) | Work::Stop(id, _) = &work {
@@ -1167,6 +1175,9 @@ impl Hub {
                     work,
                     Work::Initialize | Work::Delete(_) | Work::UndoRemove(_)
                 ) {
+                    if first_run {
+                        return Task::batch([self.receipt_task(), self.check_first_run()]);
+                    }
                     return self.receipt_task();
                 }
             }
@@ -1174,13 +1185,15 @@ impl Hub {
                 self.choose(id);
             }
             Message::Create if !self.busy && !self.stale => return self.open_creation(),
-            Message::RefreshCreation if !self.busy => return self.probe_creation(),
+            Message::RefreshCreation if self.wizard.is_none() && !self.busy => {
+                return self.probe_creation();
+            }
             Message::CreationEnvironment(epoch, environment) if epoch == self.creation_epoch => {
                 if let Some(editor) = &mut self.creation {
                     editor.environment = Some(environment);
                 }
             }
-            Message::EditCreation(edit) if !self.busy => {
+            Message::EditCreation(edit) if self.wizard.is_none() && !self.busy => {
                 if let Some(editor) = &mut self.creation {
                     if editor.image_review {
                         return Task::none();
@@ -1192,6 +1205,7 @@ impl Hub {
                     }
                 }
             }
+            Message::ConfirmCreate if self.wizard.is_some() => return Task::none(),
             Message::ConfirmCreate => return self.submit_creation(),
             Message::Created(epoch, start, result) if self.creation_in_flight == Some(epoch) => {
                 return self.creation_finished(start, result);

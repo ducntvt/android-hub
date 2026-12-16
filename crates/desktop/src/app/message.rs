@@ -148,6 +148,7 @@ pub(super) enum Message {
             android_hub_infrastructure::CreationFailure,
         >,
     ),
+    Wizard(super::wizard::Action),
     CreateSdk,
     FormTab(bool),
     FocusNext(bool),

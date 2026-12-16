@@ -12,3 +12,11 @@ python3 scripts/prepare-sdk-manifest.py \
 ```
 
 Run from the workspace root. Review package/revision/architecture, checksums, sizes, URLs and license changes before replacing the canonical JSON. The generator refuses to overwrite its output. Keep acceptance false; user consent occurs in the app for the exact license hashes. Run `bash scripts/check.sh` and rebuild after replacing the resource. Do not embed an accepted license state or add a second live manifest under reports.
+
+## First-run Java
+
+`temurin-21-LICENSE.txt` is the unmodified LICENSE from the macOS aarch64
+JRE in [Eclipse Temurin 21.0.13.1+2](https://github.com/adoptium/temurin21-binaries/releases/tag/jdk-21.0.13.1%2B2).
+Review the archive URL, root directory, byte count and SHA-256 in
+`src/sdk/workflow/environment.rs` together with this file on every update.
+Hub ships only the license and obtains the JRE after explicit consent.

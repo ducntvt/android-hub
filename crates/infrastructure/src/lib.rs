@@ -1,10 +1,11 @@
 //! Android engine, SDK and persisted-device operations behind a stable facade.
 mod sdk;
 pub use sdk::{
-    ImageInstallResult, ImageInstallSpace, ManagedSdk, ManagedSdkCatalog, ManagedSdkEntry,
-    SdkArchive, SdkDownloadControl, SdkExtraction, SdkExtractionControl, SdkInstallControl,
-    SdkInstallPackage, SdkLicense, SdkPackage, SdkPackageSummary, SdkPlan, SdkSetupControl,
-    SdkSetupStage, SdkToolProbe, VerifiedSdkPackage, verify_sdk_package, verify_sdk_package_set,
+    EnvironmentPlan, ImageInstallResult, ImageInstallSpace, ManagedSdk, ManagedSdkCatalog,
+    ManagedSdkEntry, SdkArchive, SdkDownloadControl, SdkExtraction, SdkExtractionControl,
+    SdkInstallControl, SdkInstallPackage, SdkLicense, SdkPackage, SdkPackageSummary, SdkPlan,
+    SdkSetupControl, SdkSetupStage, SdkToolProbe, VerifiedSdkPackage, verify_sdk_package,
+    verify_sdk_package_set,
 };
 mod apk;
 mod backup;

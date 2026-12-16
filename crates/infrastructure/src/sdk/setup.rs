@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-fn usable(path: &Path, executable: bool) -> bool {
+pub(super) fn usable(path: &Path, executable: bool) -> bool {
     fs::metadata(path).is_ok_and(|m| {
         m.is_file() && m.len() > 0 && (!executable || m.permissions().mode() & 0o111 != 0)
     })
@@ -135,6 +135,9 @@ impl Backend {
         if current == sdk {
             return Ok(());
         }
+        self.ensure_no_avd_data()
+    }
+    pub(super) fn ensure_no_avd_data(&self) -> Result<(), String> {
         match fs::read_dir(self.avds()) {
             Ok(mut entries) => {
                 if let Some(entry) = entries.next() {
@@ -213,6 +216,13 @@ impl Backend {
     }
     /// Select an installed Java only after SDK tool probes succeed; never downloads Java.
     pub fn configure_java(&self, path: &Path) -> Result<PathBuf, String> {
+        self.configure_java_controlled(path, None)
+    }
+    pub(super) fn configure_java_controlled(
+        &self,
+        path: &Path,
+        control: Option<&super::SdkSetupControl>,
+    ) -> Result<PathBuf, String> {
         if Self::java_override().is_some() {
             return Err(
                 "ANDROID_HUB_JAVA_HOME/P0_JAVA_HOME đang ghi đè Java; bỏ biến này rồi mở lại Hub để lưu lựa chọn".into(),
@@ -233,6 +243,9 @@ impl Backend {
         let probe = self.probe_sdk_tools(path)?;
         // Preserve the saved SDK even when ANDROID_SDK_ROOT overrides this session.
         let saved = self.saved_sdk()?.unwrap_or_else(|| self.sdk.clone());
+        if let Some(control) = control {
+            control.check()?;
+        }
         self.write_sdk_settings(&saved, Some(&probe.java_home))?;
         Ok(probe.java_home)
     }
@@ -240,6 +253,14 @@ impl Backend {
         &self,
         path: &Path,
         java: &Path,
+    ) -> Result<(PathBuf, PathBuf), String> {
+        self.configure_tools_controlled(path, java, None)
+    }
+    pub(super) fn configure_tools_controlled(
+        &self,
+        path: &Path,
+        java: &Path,
+        control: Option<&super::SdkSetupControl>,
     ) -> Result<(PathBuf, PathBuf), String> {
         if std::env::var_os("ANDROID_SDK_ROOT").is_some() || Self::java_override().is_some() {
             return Err(
@@ -268,6 +289,9 @@ impl Backend {
             sdk: sdk.clone(),
         };
         let probe = candidate.probe_sdk_tools(java)?;
+        if let Some(control) = control {
+            control.check()?;
+        }
         self.write_sdk_settings(&sdk, Some(&probe.java_home))?;
         Ok((sdk, probe.java_home))
     }

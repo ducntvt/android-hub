@@ -30,6 +30,35 @@ impl Language {
             return value;
         }
         match value {
+            "Thiết lập môi trường Android" => "Android setup",
+            "Cần chuẩn bị Java và công cụ Android trước khi tạo máy." => {
+                "Set up Java and Android tools before creating a device."
+            }
+            "Thiết lập chưa hoàn tất" => "Setup incomplete",
+            "Thử lại hoặc chọn công cụ đã cài trong Thiết lập SDK." => {
+                "Try again or choose installed tools in SDK setup."
+            }
+            "Đang tải Java…" => "Downloading Java…",
+            "Đang tải công cụ dòng lệnh…" => "Downloading Command-line Tools…",
+            "Đang tải Platform-Tools…" => "Downloading Platform-Tools…",
+            "Đang tải Android Emulator…" => "Downloading Android Emulator…",
+            "Đang kiểm tra Java và công cụ Android…" => {
+                "Verifying Java and Android tools…"
+            }
+            "Đang hủy…" => "Canceling…",
+            "Khi hoàn tất, Hub sẽ mở màn hình tạo máy." => {
+                "Device creation will open when setup finishes."
+            }
+            "Hub dùng lại công cụ có sẵn. Không cần cài Android Studio." => {
+                "Hub reuses installed tools. Android Studio is optional."
+            }
+            "Cần tải" => "Download needed",
+            "Đã tìm thấy" => "Detected",
+            "Đã chấp nhận" => "Accepted",
+            "Xem" => "Review",
+            "Để sau" => "Later",
+            "Cài đặt môi trường Android" => "Set up Android",
+            "Đang tìm Java và Android SDK…" => "Looking for Java and the Android SDK…",
             "Loại máy" => "Device type",
             "Điện thoại" => "Phone",
             "Tablet" => "Tablet",

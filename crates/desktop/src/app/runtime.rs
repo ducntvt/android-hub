@@ -98,6 +98,11 @@ pub(crate) fn run() -> iced::Result {
                 } else {
                     Subscription::none()
                 },
+                if hub.sdk_setup.is_some() {
+                    iced::time::every(Duration::from_millis(200)).map(|_| Message::LoadingTick)
+                } else {
+                    Subscription::none()
+                },
                 hub.connectivity_subscription(),
                 hub.log_subscription(),
                 #[cfg(target_os = "macos")]
