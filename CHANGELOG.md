@@ -5,6 +5,8 @@ see [Releasing](docs/RELEASING.md).
 
 ## Unreleased
 
+## [0.7.0] - 2026-12-16
+
 - First-run setup finds Java and Android tools, downloads missing dependencies after license review and opens device creation. Android Studio is optional.
 - Track download progress, cancel setup or retry. Google Play images are still downloaded separately for the selected Android version.
 - Existing device data and image bindings are preserved. An incomplete SDK with existing devices must be repaired in place. Full installation and boot on a clean Mac still need validation.
