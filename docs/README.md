@@ -13,6 +13,7 @@ Current user/developer instructions take precedence over historical reports.
 | [Changelog](../CHANGELOG.md) | User-facing changes; not a list of internal tasks |
 | [Architecture](ARCHITECTURE.md) | Current component and data boundaries; Vietnamese |
 | [UI style](UI-STYLE.md) | Shared UI patterns |
+| [Bộ icon giao diện](ICONS.vi.md) · [Preview](ICONS.svg) | Light and dark icon samples, usage locations, text symbols and app logo |
 | [Màu sắc, cỡ chữ và độ đậm](THEME.vi.md) · [Preview](THEME.svg) | Light and dark colors, font sizes and weights, control states and QA findings |
 | [Metrics](METRICS.md) | Collect process measurements; not a game-FPS benchmark |
 | [Current scope](PLAN.md) | Supported features, limits and differences from the latest release |

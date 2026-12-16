@@ -41,7 +41,8 @@ pub(super) const CARD_GAP: f32 = 8.;
 
 pub(super) const DEVICE_HEADER_HEIGHT: f32 = 42.;
 pub(super) const RETRY_HEIGHT: f32 = 36.;
-pub(super) const FRAME: f32 = 6.;
+/// Combined thickness of the two focus edges on each axis.
+pub(super) const FRAME: f32 = 4.;
 
 /// Give portrait headers extra room without pushing the adjacent split card out.
 pub(super) fn split_header_width(device_width: f32, slot_width: f32) -> f32 {

@@ -38,10 +38,10 @@ helper in `ui.rs`, and the existing keyboard-aware wrappers in `ui/focus.rs`.
 All current tooltip call sites use `hint`; text inputs and pickers receive the
 shared styling through their wrappers.
 
-`ui/icons.rs` owns fifteen small SVGs. Handles are initialized once, and Iced caches
+`ui/icons.rs` defines [24 SVG icons](ICONS.vi.md), [23 in use](ICONS.svg). Handles are initialized once, and Iced caches
 their rasterization by size and color. This replaces the aliased canvas icon
 paths without enabling full-window MSAA on the Android video canvas. Rotation
-uses one clear arrow around the device, with all strokes inside its viewport.
+shows a tilted phone between two curved arrows, all inside the 20 pt viewport.
 Normal, hovered and pressed icons share the same geometry.
 
 Running device cards use one navigation bar: Back, Home, Recents, then Rotate,
