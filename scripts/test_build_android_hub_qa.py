@@ -29,6 +29,15 @@ echo "$ICED_PRESENT_MODE $ANDROID_HUB_MMAP"
                 f'{directory}/Library/Application Support/Android Hub QA P2', '1 1 1 1', 'vsync 1'])
             self.assertNotIn('ANDROID_HUB_DIRECT_TEXTURE', qa.render_launcher())
 
+    def test_develop_uses_all_optimizations_with_its_own_data(self):
+        launcher = qa.render_launcher(develop=True)
+        self.assertIn('Application Support/Android Hub Develop"', launcher)
+        self.assertNotIn('QA P2', launcher)
+        self.assertNotIn('qa_root', launcher)
+        self.assertEqual(launcher, qa.render_launcher(p2=True).replace('Android Hub QA P2', 'Android Hub Develop'))
+        with self.assertRaises(ValueError):
+            qa.render_launcher(p2=True, develop=True)
+
     def test_presentation_override_is_optional_and_scoped_to_the_launcher(self):
         for mode in ('vsync', 'no_vsync'):
             launcher = qa.render_launcher('1000x640', present_mode=mode)

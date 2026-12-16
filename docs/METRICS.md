@@ -17,6 +17,17 @@ Thay PID_A/PID_B bằng số thực. Output phải chưa tồn tại. Collection
 
 Để đưa vào gate P0, tham chiếu các file trace tương đối trong measurements.json của thư mục report chung theo docs/evidence-templates. Vẫn cần đủ lượt single, dual, dual_minimized và bằng chứng acceptance riêng. `complete` của collection không có nghĩa game mượt hoặc gate P0 pass. CPU là ước lượng `ps %cpu`, RSS chỉ gồm process engine; chưa gồm helpers/GPU, frame presentation, audio hoặc memory pressure.
 
+## Bản Develop trên macOS
+
+Đóng gói từ commit develop đã kiểm tra bằng các lệnh sau. Dùng cùng thư mục target cho cả hai lệnh.
+
+```bash
+cargo build --locked -p android-hub
+python3 scripts/build-android-hub-qa.py --develop "$(mktemp -d)/stage"
+```
+
+Launcher Develop bật sẵn điều chỉnh hiển thị khi thu nhỏ, ngắt stream ảnh khi phù hợp, gộp sự kiện kéo, texture trực tiếp và MMAP. Dữ liệu nằm ở `~/Library/Application Support/Android Hub Develop`. Để đối chiếu gRPC, thoát Develop rồi chạy `ANDROID_HUB_MMAP=0 "/Applications/Android Hub Develop.app/Contents/MacOS/qa"`. VSync giữ mặc định. Ghi chỉ số theo frame vẫn cần bật riêng.
+
 ## Hiển thị P2 trên macOS
 
 Bản QA thống nhất dùng `/Applications/Android Hub QA P2.app` và dữ liệu ở `~/Library/Application Support/Android Hub QA P2`. Bản này bật tối ưu khi thu nhỏ, tạm dừng stream, gộp sự kiện kéo và texture trực tiếp. Giữ VSync mặc định của Iced. Tạo gói mới trên nhánh P2 bằng các lệnh sau. Thư mục đầu ra phải chưa tồn tại.
