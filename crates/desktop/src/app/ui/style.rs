@@ -30,7 +30,6 @@ pub(super) enum Surface {
     Panel,
     Raised,
     Selected,
-    Device,
     Scrim,
 }
 
@@ -59,7 +58,6 @@ pub(super) fn surface(theme: &Theme, role: Surface, radius: f32) -> container::S
                 Color::from_rgb8(225, 235, 252)
             }
         }
-        Surface::Device => Color::from_rgb8(30, 33, 38),
         Surface::Scrim => Color::from_rgba(0.02, 0.03, 0.05, 0.45),
     };
     container::Style {

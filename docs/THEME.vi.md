@@ -6,7 +6,7 @@ Chế độ **Hệ thống** chọn bảng sáng hoặc tối theo macOS. Đổi
 
 ![Màu sắc, trạng thái nút và mẫu chữ của Android Hub ở chế độ sáng và tối](THEME.svg)
 
-[Xem mẫu màu và chữ](THEME.svg) · [Cỡ chữ và độ đậm](#type) · [Màu nút](#buttons) · [Kết quả rà soát](#audit) · [Quy chuẩn giao diện](UI-STYLE.md)
+[Xem mẫu màu và chữ](THEME.svg) · [Bộ icon](ICONS.vi.md) · [Cỡ chữ và độ đậm](#type) · [Màu nút](#buttons) · [Kết quả rà soát](#audit) · [Quy chuẩn giao diện](UI-STYLE.md)
 
 ## Màu sắc và kiểu chữ
 

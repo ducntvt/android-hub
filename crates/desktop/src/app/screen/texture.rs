@@ -1,11 +1,12 @@
 //! Experimental direct RGBA upload. Keep the normal canvas as the fallback.
 use super::{Message, Screen, State};
+use crate::app::workspace::FRAME;
 use iced::{
     Element, Rectangle,
     advanced::{Shell, image},
     mouse,
     widget::{
-        Shader, canvas,
+        Shader, canvas, container,
         shader::{self, Viewport, wgpu},
     },
 };
@@ -35,9 +36,35 @@ pub(in crate::app) fn display(screen: Screen<'_>, width: f32, height: f32) -> El
         } = screen.image
         && supported(*w, *h, pixels.len())
     {
-        Shader::new(Live(screen)).width(width).height(height).into()
+        // Iced truncates the primitive origin and size separately for clipping.
+        // Include the focus ring in the primitive so the clip cannot cut a
+        // fractional pixel off the right or bottom of the guest.
+        Shader::new(Live(screen))
+            .width(width + FRAME)
+            .height(height + FRAME)
+            .into()
     } else {
-        canvas(screen).width(width).height(height).into()
+        container(canvas(screen).width(width).height(height))
+            .padding(FRAME / 2.)
+            .into()
+    }
+}
+
+fn guest_bounds(bounds: Rectangle) -> Rectangle {
+    bounds.shrink(FRAME / 2.)
+}
+
+fn pixel_bounds(bounds: Rectangle, scale: f32) -> Rectangle {
+    // Snap opposing edges, not the size. This keeps the image centered even
+    // when the slot starts between physical pixels.
+    let r = guest_bounds(bounds) * scale;
+    let x = r.x.round();
+    let y = r.y.round();
+    Rectangle {
+        x,
+        y,
+        width: (r.x + r.width).round() - x,
+        height: (r.y + r.height).round() - y,
     }
 }
 
@@ -64,7 +91,13 @@ impl shader::Program<Message> for Live<'_> {
             shader::Event::Keyboard(e) => canvas::Event::Keyboard(e),
             _ => return (iced::event::Status::Ignored, None),
         };
-        canvas::Program::update(&self.0, &mut state.input, event, bounds, cursor)
+        canvas::Program::update(
+            &self.0,
+            &mut state.input,
+            event,
+            guest_bounds(bounds),
+            cursor,
+        )
     }
     fn draw(&self, state: &LiveState, _: mouse::Cursor, _: Rectangle) -> Frame {
         Frame {
@@ -134,6 +167,7 @@ struct Surface {
     bounds: wgpu::Buffer,
     group: wgpu::BindGroup,
     uploaded: Option<image::Id>,
+    rect: Rectangle,
 }
 
 impl Surface {
@@ -183,6 +217,7 @@ impl Surface {
             bounds,
             group,
             uploaded: None,
+            rect: Rectangle::default(),
         }
     }
 }
@@ -236,7 +271,8 @@ impl shader::Primitive for Frame {
             );
             surface.uploaded = Some(*id);
         }
-        let rect = *bounds * viewport.scale_factor() as f32;
+        let rect = pixel_bounds(*bounds, viewport.scale_factor() as f32);
+        surface.rect = rect;
         let bytes = [rect.x, rect.y, rect.width, rect.height].map(f32::to_le_bytes);
         queue.write_buffer(&surface.bounds, 0, bytes.as_flattened());
     }
@@ -250,6 +286,18 @@ impl shader::Primitive for Frame {
     ) {
         let slot = self.surface.lock().unwrap();
         let (Some(surface), Some(pipeline)) = (slot.as_ref(), storage.get::<Pipeline>()) else {
+            return;
+        };
+        let Some(clip) = surface
+            .rect
+            .intersection(&Rectangle {
+                x: clip.x as f32,
+                y: clip.y as f32,
+                width: clip.width as f32,
+                height: clip.height as f32,
+            })
+            .and_then(Rectangle::snap)
+        else {
             return;
         };
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -278,6 +326,28 @@ mod tests {
     use super::super::Input;
     use super::*;
     use iced::{Point, Size, keyboard, widget::shader::Program};
+
+    #[test]
+    fn opposite_edges_round_independently_in_portrait_and_landscape() {
+        for scale in [1., 1.25, 1.5, 2., 3.] {
+            for (width, height) in [(358.875, 638.), (638., 358.875)] {
+                let outer = Rectangle::new(
+                    Point::new(47.75, 16.75),
+                    Size::new(width + FRAME, height + FRAME),
+                );
+                let guest = pixel_bounds(outer, scale);
+                let left = guest.x - outer.x * scale;
+                let right = (outer.x + outer.width) * scale - guest.x - guest.width;
+                let top = guest.y - outer.y * scale;
+                let bottom = (outer.y + outer.height) * scale - guest.y - guest.height;
+                for edge in [left, right, top, bottom] {
+                    assert!((edge - 2. * scale).abs() <= 0.5);
+                }
+                assert!((guest.width - width * scale).abs() <= 1.);
+                assert!((guest.height - height * scale).abs() <= 1.);
+            }
+        }
+    }
 
     #[test]
     fn direct_upload_requires_complete_rgba_within_device_limits() {
@@ -313,6 +383,32 @@ mod tests {
             )
             .1
         };
+        let press = shader::Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left));
+        let mut edge_state = LiveState::default();
+        let edge = |x, state: &mut LiveState| {
+            live.update(
+                state,
+                press.clone(),
+                Rectangle::new(Point::new(50., 10.), Size::new(200., 400.)),
+                mouse::Cursor::Available(Point::new(x, 12.)),
+                &mut Shell::new(&mut Vec::new()),
+            )
+            .1
+        };
+        assert!(edge(51., &mut edge_state).is_none());
+        assert!(matches!(
+            edge(52., &mut edge_state),
+            Some(Message::DeviceInput(
+                _,
+                _,
+                _,
+                Input::Mouse {
+                    x: 0,
+                    y: 0,
+                    down: true
+                }
+            ))
+        ));
         for down in [true, false] {
             let event = if down {
                 mouse::Event::ButtonPressed(mouse::Button::Left)

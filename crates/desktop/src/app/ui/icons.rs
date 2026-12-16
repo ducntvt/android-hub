@@ -91,7 +91,7 @@ impl Icon {
                 r#"<rect x="4.5" y="4.5" width="11" height="11" rx="2" fill="black" stroke="none"/>"#
             }
             Self::Rotate => {
-                r#"<rect x="7.5" y="6" width="5" height="8" rx="1"/><path d="M17 8a7 7 0 1 0-1 7M17 3v5h-5"/>"#
+                r#"<rect x="6.75" y="3" width="6.5" height="14" rx="1.5" transform="rotate(45 10 10)"/><path d="M8 1.5Q2.8 2.7 1.3 7.5M1.3 4.5v3h3M12 18.5q5.2-1.2 6.7-6M18.7 15.5v-3h-3"/>"#
             }
             Self::Clipboard => {
                 r#"<path d="M6.5 4H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-1.5"/><rect x="6.5" y="2" width="7" height="4" rx="1"/><path d="M7 10h6M7 13h4"/>"#

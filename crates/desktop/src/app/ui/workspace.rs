@@ -221,18 +221,9 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
                 fit.width,
                 fit.height,
             ))
-            .padding(FRAME / 2.)
-            .style(move |theme| {
-                // The guest framebuffer has square corners. Keep its bezel
-                // square too, without masking pixels or adding per-frame work.
-                let mut style = surface(theme, Surface::Device, 0.);
-                style.border.color = if focused {
-                    theme.palette().primary
-                } else {
-                    Color::TRANSPARENT
-                };
-                style.border.width = 2.;
-                style
+            .style(move |theme: &Theme| container::Style {
+                background: focused.then(|| theme.palette().primary.into()),
+                ..Default::default()
             })
             .into();
             content = content.push(if let Some(error) = &d.error {
