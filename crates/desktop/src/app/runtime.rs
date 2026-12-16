@@ -30,6 +30,8 @@ pub(super) fn frame_interval(fps: u32) -> Duration {
 
 pub(crate) fn run() -> iced::Result {
     quit::install();
+    #[cfg(target_os = "macos")]
+    let _observer = super::minimization::install();
     iced::application("Android Hub", Hub::update, Hub::view)
         .settings(iced::Settings {
             default_text_size: super::ui::BODY.into(),
@@ -94,6 +96,18 @@ pub(crate) fn run() -> iced::Result {
                 },
                 hub.connectivity_subscription(),
                 hub.log_subscription(),
+                #[cfg(target_os = "macos")]
+                if super::minimization::enabled() {
+                    Subscription::run_with_id(
+                        "minimize",
+                        iced::futures::stream::unfold((), |_| async {
+                            super::minimization::CHANGED.notified().await;
+                            Some((Message::HostWindowChanged, ()))
+                        }),
+                    )
+                } else {
+                    Subscription::none()
+                },
                 iced::time::every(Duration::from_secs(3)).map(|_| Message::Tick),
                 Subscription::run_with_id(
                     "native-quit",

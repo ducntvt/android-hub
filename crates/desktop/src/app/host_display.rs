@@ -54,6 +54,19 @@ fn fit_frame(frame: Rectangle, area: Rectangle) -> Rectangle {
 
 impl Hub {
     pub(super) fn refresh_host_display(&mut self) {
+        #[cfg(target_os = "macos")]
+        {
+            let minimized = super::minimization::current();
+            if minimized != self.minimized {
+                if minimized {
+                    self.release_inputs();
+                }
+                self.minimized = minimized;
+                for display in self.displays.values() {
+                    display.session.set_minimized(minimized);
+                }
+            }
+        }
         if let Some(snapshot) = refresh() {
             self.observe_host_display(snapshot);
         }

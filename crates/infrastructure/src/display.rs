@@ -7,10 +7,13 @@ use std::{
     time::{Duration, Instant},
 };
 use tokio::{
-    sync::{Notify, mpsc},
+    sync::{Notify, mpsc, watch},
     task::JoinHandle,
 };
 use tonic::{Request, metadata::MetadataValue, transport::Endpoint};
+mod metrics;
+#[cfg(target_os = "macos")]
+mod region;
 #[allow(clippy::all)]
 mod proto {
     tonic::include_proto!("android.emulation.control");
@@ -45,6 +48,11 @@ pub enum Input {
         y: i32,
         down: bool,
     },
+    /// Movement while held. A new press must always use Mouse.
+    Drag {
+        x: i32,
+        y: i32,
+    },
     Key(String),
     Volume(VolumeKey),
     /// Advance the physical device orientation by one quarter turn.
@@ -67,12 +75,14 @@ pub struct Frame {
 // the returned pixel count separately so a square frame cannot inflate memory.
 #[derive(Clone, Copy)]
 struct FrameBounds {
+    mmap: bool,
     edge: u32,
     pixels: usize,
 }
 impl FrameBounds {
     fn for_profile(profile: &Profile) -> Self {
         Self {
+            mmap: false,
             edge: profile.width.max(profile.height),
             pixels: profile.width as usize * profile.height as usize,
         }
@@ -90,10 +100,48 @@ impl FrameBounds {
 }
 #[derive(Default)]
 struct Latest {
+    visibility: Option<watch::Sender<bool>>,
+    metrics: Option<Box<metrics::Metrics>>,
+    minimized: bool,
+    ready: bool,
     frame: Option<Frame>,
     error: Option<String>,
     feedback: Option<String>,
 }
+impl Latest {
+    fn publish(&mut self, frame: Frame) -> bool {
+        let recovery = self.error.take().is_some();
+        if let Some(m) = &mut self.metrics {
+            m.receive(frame.pixels.len(), recovery);
+        }
+        self.frame = Some(frame);
+        // Boot and reconnect must still observe the first valid frame.
+        let wake = !self.minimized || !self.ready || recovery;
+        self.ready = true;
+        wake
+    }
+    fn take(&mut self) -> (Option<Frame>, Option<String>, Option<String>) {
+        if let Some(m) = &mut self.metrics {
+            m.take();
+        }
+        (self.frame.take(), self.error.clone(), self.feedback.take())
+    }
+
+    fn set_minimized(&mut self, minimized: bool) -> bool {
+        if self.minimized == minimized {
+            return false;
+        }
+        self.minimized = minimized;
+        if let Some(m) = &mut self.metrics {
+            m.visibility(minimized);
+        }
+        if let Some(visibility) = &self.visibility {
+            visibility.send_replace(minimized);
+        }
+        !minimized && self.frame.is_some()
+    }
+}
+
 pub struct Session {
     shared: Arc<Mutex<Latest>>,
     input: InputSender,
@@ -109,8 +157,9 @@ impl Drop for Session {
         let input = self.input.sender.clone();
         if let Some(mut task) = self.task.take() {
             runtime().spawn(async move {
-                let _ = tokio::time::timeout(Duration::from_secs(1), input.send(Input::Disconnect))
-                    .await;
+                let _ =
+                    tokio::time::timeout(Duration::from_secs(1), input.send(Packet::disconnect()))
+                        .await;
                 if tokio::time::timeout(Duration::from_secs(2), &mut task)
                     .await
                     .is_err()
@@ -177,17 +226,30 @@ impl Session {
     }
 
     fn connect(backend: Backend, mut target: DisplayTarget) -> Self {
-        let shared = Arc::new(Mutex::new(Latest::default()));
+        let suspend_stream = cfg!(debug_assertions)
+            && std::env::var("ANDROID_HUB_SUSPEND_STREAM").as_deref() == Ok("1");
+        let shared = Arc::new(Mutex::new(Latest {
+            visibility: suspend_stream.then(|| watch::Sender::new(false)),
+            ..Latest::default()
+        }));
+        let measuring = metrics::start(&shared, target.pid);
         let output = shared.clone();
         let updates = Arc::new(Notify::new());
         let changed = updates.clone();
         let (input, mut events) = mpsc::channel(64);
-        let gate = Arc::new(Mutex::new(InputGate::default()));
+        let gate = Arc::new(Mutex::new(InputGate {
+            measuring,
+            coalesce: cfg!(debug_assertions)
+                && std::env::var("ANDROID_HUB_COALESCE_DRAG").as_deref() == Ok("1"),
+            ..Default::default()
+        }));
         let connection = gate.clone();
         let task = runtime().spawn(async move {
             let opened = Instant::now();
             let mut starting = true;
             let mut failures = 0;
+            let mut try_mmap = cfg!(all(target_os = "macos", debug_assertions))
+                && std::env::var("ANDROID_HUB_MMAP").as_deref() == Ok("1");
             loop {
                 let result = run(
                     &backend,
@@ -196,6 +258,7 @@ impl Session {
                     &changed,
                     &mut events,
                     &connection,
+                    &mut try_mmap,
                 )
                 .await;
                 starting &= !connection.lock().unwrap().ready;
@@ -205,6 +268,9 @@ impl Session {
                 }
                 if let Err(error) = result {
                     let mut state = output.lock().unwrap();
+                    if let Some(m) = &mut state.metrics {
+                        m.error();
+                    }
                     state.frame = None;
                     state.feedback = None;
                     state.error = Some(error);
@@ -229,13 +295,15 @@ impl Session {
     pub fn updates(&self) -> Arc<Notify> {
         self.updates.clone()
     }
+    /// Coalesce UI wakeups and signal the optional QA stream suspension policy.
+    pub fn set_minimized(&self, minimized: bool) {
+        if self.shared.lock().unwrap().set_minimized(minimized) {
+            self.updates.notify_one();
+        }
+    }
     pub fn take_frame(&self) -> (Option<Frame>, Option<String>, Option<String>) {
         let mut state = self.shared.lock().unwrap();
-        (
-            state.frame.take(),
-            state.error.clone(),
-            state.feedback.take(),
-        )
+        state.take()
     }
     pub fn send(&self, input: Input) -> Result<(), String> {
         self.input.send(input)
@@ -254,19 +322,61 @@ struct InputGate {
     ready: bool,
     releasing: bool,
     generation: u64,
+    pressed: bool,
+    measuring: bool,
+    coalesce: bool,
+    tail: Option<DragSlot>,
 }
+
+struct Queued {
+    input: Input,
+    queued_at: Option<Instant>,
+    merged: u64,
+}
+
+// Only an unconsumed drag at the very end of this session's FIFO is replaceable.
+// The worker takes ownership before sending. No waiting for a frame or a timer.
+type DragSlot = Arc<Mutex<Option<Queued>>>;
+enum Packet {
+    Single(Queued),
+    Drag(DragSlot),
+}
+
+impl Packet {
+    fn disconnect() -> Self {
+        Self::Single(Queued {
+            input: Input::Disconnect,
+            queued_at: None,
+            merged: 0,
+        })
+    }
+
+    fn take(self) -> Queued {
+        match self {
+            Self::Single(event) => event,
+            Self::Drag(slot) => slot
+                .lock()
+                .unwrap()
+                .take()
+                .expect("one receiver per drag slot"),
+        }
+    }
+}
+
 struct InputSender {
-    sender: mpsc::Sender<Input>,
+    sender: mpsc::Sender<Packet>,
     gate: Arc<Mutex<InputGate>>,
 }
-fn suspend_input(gate: &Mutex<InputGate>, events: &mut mpsc::Receiver<Input>) -> bool {
+fn suspend_input(gate: &Mutex<InputGate>, events: &mut mpsc::Receiver<Packet>) -> bool {
     let mut state = gate.lock().unwrap();
     state.ready = false;
     state.releasing = false;
+    state.pressed = false;
+    state.tail = None;
     state.generation = state.generation.wrapping_add(1);
     let mut disconnected = false;
     while let Ok(input) = events.try_recv() {
-        disconnected |= matches!(input, Input::Disconnect);
+        disconnected |= matches!(input.take().input, Input::Disconnect);
     }
     disconnected
 }
@@ -294,9 +404,45 @@ impl InputSender {
                 Err("Input đang bận; hãy thử lại".into())
             };
         }
-        match self.sender.try_send(input) {
-            Ok(()) => Ok(()),
-            Err(mpsc::error::TrySendError::Full(input @ Input::Mouse { down: false, .. })) => {
+        let drag = matches!(input, Input::Drag { .. });
+        if drag && !gate.pressed {
+            // The press may have been rejected, released or invalidated by rotation.
+            return Ok(());
+        }
+        let mut event = Queued {
+            input,
+            queued_at: gate.measuring.then(Instant::now),
+            merged: 0,
+        };
+        if drag && let Some(slot) = &gate.tail {
+            let mut pending = slot.lock().unwrap();
+            if let Some(previous) = pending.as_ref() {
+                event.merged = previous.merged + 1;
+                *pending = Some(event);
+                return Ok(());
+            }
+        }
+        gate.tail = None;
+        match self.sender.try_reserve() {
+            Ok(permit) => {
+                match event.input {
+                    Input::Mouse { down, .. } => gate.pressed = down,
+                    Input::Rotate => gate.pressed = false,
+                    _ => {}
+                }
+                if drag && gate.coalesce {
+                    let slot = Arc::new(Mutex::new(Some(event)));
+                    gate.tail = Some(slot.clone());
+                    permit.send(Packet::Drag(slot));
+                } else {
+                    permit.send(Packet::Single(event));
+                }
+                Ok(())
+            }
+            Err(mpsc::error::TrySendError::Full(_))
+                if matches!(event.input, Input::Mouse { down: false, .. }) =>
+            {
+                gate.pressed = false;
                 gate.releasing = true;
                 let generation = gate.generation;
                 let sender = self.sender.clone();
@@ -308,7 +454,7 @@ impl InputSender {
                         if gate.ready
                             && let Ok(permit) = permit
                         {
-                            permit.send(input);
+                            permit.send(Packet::Single(event));
                         }
                         gate.releasing = false;
                     }
@@ -351,15 +497,10 @@ fn discovery(pid: u32) -> Result<(u16, String), String> {
         .ok_or("Máy mở bằng phiên bản cũ. Dừng rồi mở lại máy để dùng màn hình trong Hub.")?;
     Ok((port, token))
 }
-#[allow(clippy::result_large_err)] // tonic interceptor requires its concrete Status type.
-async fn run(
+async fn verified_endpoint(
     backend: &Backend,
-    target: &mut DisplayTarget,
-    shared: &Arc<Mutex<Latest>>,
-    changed: &Notify,
-    events: &mut mpsc::Receiver<Input>,
-    gate: &Mutex<InputGate>,
-) -> Result<(), String> {
+    target: &DisplayTarget,
+) -> Result<(u16, String), String> {
     let pid = target.pid;
     // Reject discovery files for a process no longer belonging to this profile.
     let b = backend.clone();
@@ -377,6 +518,96 @@ async fn run(
     if port != target.profile.port + 3000 {
         return Err("Cổng màn hình không thuộc phiên Hub này; mở lại máy từ Hub".into());
     }
+    Ok((port, token))
+}
+
+struct ImageStream {
+    rpc: tonic::Streaming<proto::Image>,
+    #[cfg(target_os = "macos")]
+    region: Option<region::Region>,
+}
+
+async fn next_frame(stream: &mut ImageStream, bounds: FrameBounds) -> Result<Frame, String> {
+    loop {
+        let image = stream
+            .rpc
+            .message()
+            .await
+            .map_err(|_| "Stream màn hình bị ngắt")?
+            .ok_or("Engine đã đóng stream")?;
+        let fmt = image.format.ok_or("Thiếu định dạng frame")?;
+        if fmt.width == 0 || fmt.height == 0 {
+            continue;
+        }
+        let pixels = image.image;
+        #[cfg(target_os = "macos")]
+        let pixels = if pixels.is_empty()
+            && let Some(region) = stream.region.as_mut()
+        {
+            let len = (fmt.width as usize)
+                .checked_mul(fmt.height as usize)
+                .and_then(|n| n.checked_mul(4))
+                .filter(|n| bounds.accepts(&fmt, *n))
+                .ok_or("Frame không hợp lệ")?;
+            region.snapshot(len).ok_or("Frame không hợp lệ")?
+        } else {
+            // Some emulator versions may accept the request but send inline data.
+            stream.region = None;
+            pixels
+        };
+        if !bounds.accepts(&fmt, pixels.len()) {
+            return Err("Frame không hợp lệ".into());
+        }
+        return Ok(Frame {
+            width: fmt.width,
+            height: fmt.height,
+            rotation: fmt.rotation.map_or(0, |r| r.rotation.rem_euclid(4) as u8),
+            pixels,
+        });
+    }
+}
+
+// A static stream costs little and reopening it delays the first touch.
+// Count only frames received during one uninterrupted stay in the Dock.
+#[derive(Default)]
+struct HiddenTraffic {
+    start: Option<Instant>,
+    frames: u32,
+}
+
+impl HiddenTraffic {
+    fn should_suspend(&mut self, hidden: &mut watch::Receiver<bool>, now: Instant) -> bool {
+        let hidden = hidden.borrow_and_update();
+        if hidden.has_changed() {
+            *self = Self::default();
+        }
+        if !*hidden {
+            return false;
+        }
+        if self
+            .start
+            .is_none_or(|start| now.duration_since(start) > Duration::from_millis(250))
+        {
+            self.start = Some(now);
+            self.frames = 0;
+        }
+        self.frames += 1;
+        self.frames >= 6
+    }
+}
+
+#[allow(clippy::result_large_err)] // tonic interceptor requires its concrete Status type.
+async fn run(
+    backend: &Backend,
+    target: &mut DisplayTarget,
+    shared: &Arc<Mutex<Latest>>,
+    changed: &Notify,
+    events: &mut mpsc::Receiver<Packet>,
+    gate: &Mutex<InputGate>,
+    try_mmap: &mut bool,
+) -> Result<(), String> {
+    let pid = target.pid;
+    let (port, token) = verified_endpoint(backend, target).await?;
     let channel = Endpoint::from_shared(format!("http://127.0.0.1:{port}"))
         .map_err(|_| "Cổng không hợp lệ")?
         .connect_timeout(Duration::from_secs(2))
@@ -394,38 +625,66 @@ async fn run(
         .max_decoding_message_size(MAX_FRAME_MESSAGE_BYTES);
     let timeout = target.take_stream_timeout(Instant::now());
     let p = &target.profile;
-    let bounds = FrameBounds::for_profile(p);
+    let mut bounds = FrameBounds::for_profile(p);
+    // After any failed MMAP connection the normal authenticated reconnect
+    // uses inline RGBA for the rest of this session, including subsequent resumes.
+    bounds.mmap = std::mem::take(try_mmap);
     let mut stream = establish_input(&mut client, bounds, timeout).await?;
     gate.lock().unwrap().ready = true;
     // Poll frames independently: guest input setup/ack must never stall rendering.
+    let mut visibility = shared
+        .lock()
+        .unwrap()
+        .visibility
+        .as_ref()
+        .map(watch::Sender::subscribe);
+    let mut screen = client.clone();
     let frames = async {
+        let mut traffic = HiddenTraffic::default();
+        // Every new connection must deliver its first frame, even during boot in the Dock.
+        let mut frame = next_frame(&mut stream, bounds).await?;
         loop {
-            let image = stream
-                .message()
-                .await
-                .map_err(|_| "Stream màn hình bị ngắt")?
-                .ok_or("Engine đã đóng stream")?;
-            let fmt = image.format.ok_or("Thiếu định dạng frame")?;
-            if fmt.width == 0 || fmt.height == 0 {
+            if shared.lock().unwrap().publish(frame) {
+                changed.notify_one();
+            }
+            let Some(hidden) = &mut visibility else {
+                frame = next_frame(&mut stream, bounds).await?;
+                continue;
+            };
+            if !traffic.should_suspend(hidden, Instant::now()) {
+                frame = next_frame(&mut stream, bounds).await?;
                 continue;
             }
-            if !bounds.accepts(&fmt, image.image.len()) {
-                return Err::<(), String>("Frame không hợp lệ".into());
-            }
-            let mut state = shared.lock().unwrap();
-            state.error = None;
-            state.frame = Some(Frame {
-                width: fmt.width,
-                height: fmt.height,
-                rotation: fmt.rotation.map_or(0, |r| r.rotation.rem_euclid(4) as u8),
-                pixels: image.image,
-            });
-            changed.notify_one();
+            drop(stream);
+            traffic = HiddenTraffic::default();
+            hidden
+                .wait_for(|v| !*v)
+                .await
+                .map_err(|_| "Phiên hiển thị đã đóng")?;
+            // Preserve the input channel. Replaying the initial pointer release here
+            // could cancel a real touch that arrived during restore.
+            (stream, frame) = tokio::time::timeout(STREAM_TIMEOUT, async {
+                let (current_port, current_token) = verified_endpoint(backend, target).await?;
+                if current_port != port || current_token != token {
+                    return Err("Phiên màn hình đã thay đổi".to_string());
+                }
+                let mut resumed = open_stream(&mut screen, bounds, STREAM_TIMEOUT).await?;
+                let first = next_frame(&mut resumed, bounds).await?;
+                Ok((resumed, first))
+            })
+            .await
+            .map_err(|_| "Khôi phục màn hình quá thời gian")??;
         }
     };
     let inputs = async {
         let mut scroll = None;
-        while let Some(input) = events.recv().await {
+        while let Some(packet) = events.recv().await {
+            let Queued {
+                input,
+                queued_at,
+                merged,
+            } = packet.take();
+            let wait = queued_at.map(|t| t.elapsed());
             if matches!(input, Input::Disconnect) {
                 let _ = tokio::time::timeout(
                     Duration::from_secs(1),
@@ -481,6 +740,7 @@ async fn run(
                         let next = next_rotation(current)?;
                         client.set_physical_model(next).await.map(|_| ())
                     }
+                    Input::Drag { x, y } => client.send_touch(touch(x, y, true)).await.map(|_| ()),
                     Input::Mouse { x, y, down } => {
                         client.send_touch(touch(x, y, down)).await.map(|_| ())
                     }
@@ -502,9 +762,20 @@ async fn run(
                 };
                 result.map_err(|_| "Input bị ngắt".to_string())
             };
+            let started = wait.map(|_| Instant::now());
             tokio::time::timeout(Duration::from_secs(2), send)
                 .await
                 .map_err(|_| "Input quá thời gian")??;
+            if let (Some(wait), Some(start)) = (wait, started) {
+                let ack = Instant::now();
+                shared
+                    .lock()
+                    .unwrap()
+                    .metrics
+                    .as_mut()
+                    .unwrap()
+                    .ack(wait, ack - start, merged);
+            }
             if clipboard {
                 shared.lock().unwrap().feedback =
                     Some("Đã chép. Nhấn giữ trong Android để dán.".into());
@@ -548,18 +819,29 @@ fn next_rotation(current: proto::PhysicalModelValue) -> Result<proto::PhysicalMo
 
 // Kept separate so the actual generated RPC client can be tested against a
 // transport that accepts requests but never returns response headers.
-async fn establish_input<T>(
+async fn open_stream<T>(
     client: &mut EmulatorControllerClient<T>,
     bounds: FrameBounds,
     stream_timeout: Duration,
-) -> Result<tonic::Streaming<proto::Image>, String>
+) -> Result<ImageStream, String>
 where
     T: tonic::client::GrpcService<tonic::body::BoxBody>,
     T::Error: Into<tonic::codegen::StdError>,
     T::ResponseBody: tonic::codegen::Body<Data = tonic::codegen::Bytes> + Send + 'static,
     <T::ResponseBody as tonic::codegen::Body>::Error: Into<tonic::codegen::StdError> + Send,
 {
+    #[cfg(target_os = "macos")]
+    let region = if bounds.mmap {
+        bounds.pixels.checked_mul(4).and_then(region::Region::new)
+    } else {
+        None
+    };
     let mut request = Request::new(ImageFormat {
+        #[cfg(target_os = "macos")]
+        transport: region.as_ref().map(|r| proto::ImageTransport {
+            channel: proto::image_transport::TransportChannel::Mmap as i32,
+            handle: r.handle(),
+        }),
         format: 1,
         width: bounds.edge,
         height: bounds.edge,
@@ -572,6 +854,25 @@ where
         .map_err(|_| "Mở stream màn hình quá thời gian")?
         .map_err(|_| "Không mở được stream màn hình")?
         .into_inner();
+    Ok(ImageStream {
+        rpc: stream,
+        #[cfg(target_os = "macos")]
+        region,
+    })
+}
+
+async fn establish_input<T>(
+    client: &mut EmulatorControllerClient<T>,
+    bounds: FrameBounds,
+    stream_timeout: Duration,
+) -> Result<ImageStream, String>
+where
+    T: tonic::client::GrpcService<tonic::body::BoxBody>,
+    T::Error: Into<tonic::codegen::StdError>,
+    T::ResponseBody: tonic::codegen::Body<Data = tonic::codegen::Bytes> + Send + 'static,
+    <T::ResponseBody as tonic::codegen::Body>::Error: Into<tonic::codegen::StdError> + Send,
+{
+    let stream = open_stream(client, bounds, stream_timeout).await?;
     // Release any pointer left down when the previous client disconnected.
     tokio::time::timeout(
         Duration::from_secs(2),
@@ -601,6 +902,90 @@ fn touch(x: i32, y: i32, down: bool) -> TouchEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stream_visibility_tracks_state_even_before_subscription() {
+        let mut latest = Latest {
+            visibility: Some(watch::Sender::new(false)),
+            ..Latest::default()
+        };
+        latest.set_minimized(true);
+        let mut hidden = latest.visibility.as_ref().unwrap().subscribe();
+        assert!(*hidden.borrow_and_update());
+        latest.set_minimized(true);
+        assert!(!hidden.has_changed().unwrap());
+        latest.set_minimized(false);
+        latest.set_minimized(true);
+        latest.set_minimized(false);
+        assert!(hidden.has_changed().unwrap());
+        assert!(!*hidden.borrow_and_update());
+    }
+
+    #[test]
+    fn sparse_frames_and_separate_minimizations_do_not_trigger_suspension() {
+        let (tx, mut rx) = watch::channel(false);
+        let mut traffic = HiddenTraffic::default();
+        let now = Instant::now();
+        for _ in 0..10 {
+            assert!(!traffic.should_suspend(&mut rx, now));
+        }
+        tx.send_replace(true);
+        for i in 0..10 {
+            assert!(!traffic.should_suspend(&mut rx, now + Duration::from_secs(i)));
+        }
+        let later = now + Duration::from_secs(10);
+        for _ in 0..5 {
+            assert!(!traffic.should_suspend(&mut rx, later));
+        }
+        tx.send_replace(false);
+        tx.send_replace(true);
+        for i in 0..6 {
+            assert_eq!(
+                traffic.should_suspend(&mut rx, later + Duration::from_millis(i * 20)),
+                i == 5
+            );
+        }
+    }
+
+    fn pixel(value: u8) -> Frame {
+        Frame {
+            width: 1,
+            height: 1,
+            rotation: 0,
+            pixels: vec![value; 4],
+        }
+    }
+
+    #[test]
+    fn minimized_keeps_only_latest_and_wakes_once_even_for_static_restore() {
+        let mut latest = Latest::default();
+        assert!(latest.publish(pixel(1)));
+        latest.take();
+        assert!(!latest.set_minimized(true));
+        assert!(!latest.publish(pixel(2)));
+        assert!(!latest.publish(pixel(3)));
+        assert!(!latest.set_minimized(true));
+        assert!(latest.set_minimized(false));
+        assert!(!latest.set_minimized(false));
+        assert_eq!(latest.take().0.unwrap().pixels, vec![3; 4]);
+        assert!(latest.publish(pixel(4)));
+    }
+
+    #[test]
+    fn minimize_does_not_hide_boot_recovery_or_clipboard_feedback() {
+        let mut latest = Latest::default();
+        latest.set_minimized(true);
+        assert!(latest.publish(pixel(1)));
+        latest.take();
+        latest.error = Some("offline".into());
+        assert_eq!(latest.take().1.as_deref(), Some("offline"));
+        assert!(latest.publish(pixel(2)));
+        assert!(latest.take().1.is_none());
+        latest.feedback = Some("ok".into());
+        assert_eq!(latest.take().2.as_deref(), Some("ok"));
+        assert!(latest.take().2.is_none());
+        assert!(!latest.set_minimized(false));
+    }
+
     #[test]
     fn native_frames_allow_rotation_and_reject_oversized_or_malformed_payloads() {
         let mut profile = Profile::standard("hub-display".into(), "Display".into(), 5584);
@@ -785,6 +1170,49 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn reopening_only_the_image_stream_never_releases_a_new_touch() {
+        let bounds = FrameBounds {
+            mmap: false,
+            edge: 1280,
+            pixels: 720 * 1280,
+        };
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let mut client = EmulatorControllerClient::new(SilentRpc {
+            stall_stream: false,
+            calls: calls.clone(),
+            requested_sizes: Arc::default(),
+        });
+        let mut stream = open_stream(&mut client, bounds, Duration::from_secs(1))
+            .await
+            .unwrap();
+        // The fixture sends headers but no usable pixels. Return to the normal
+        // reconnect path instead of treating the old frame as a successful resume.
+        assert!(next_frame(&mut stream, bounds).await.is_err());
+        let calls = calls.lock().unwrap();
+        assert_eq!(calls.len(), 1);
+        assert!(calls[0].ends_with("/streamScreenshot"));
+    }
+
+    #[tokio::test]
+    async fn resume_times_out_when_the_engine_no_longer_answers() {
+        let mut client = EmulatorControllerClient::new(SilentRpc {
+            stall_stream: true,
+            calls: Arc::default(),
+            requested_sizes: Arc::default(),
+        });
+        let bounds = FrameBounds {
+            mmap: false,
+            edge: 1280,
+            pixels: 720 * 1280,
+        };
+        let result = open_stream(&mut client, bounds, Duration::from_millis(50)).await;
+        assert_eq!(
+            result.err().as_deref(),
+            Some("Mở stream màn hình quá thời gian")
+        );
+    }
+
+    #[tokio::test]
     async fn silent_rpc_headers_cannot_stall_display_handshake_forever() {
         for (stall_stream, expected, call_count) in [
             (true, "Mở stream màn hình quá thời gian", 1),
@@ -802,6 +1230,7 @@ mod tests {
                 establish_input(
                     &mut client,
                     FrameBounds {
+                        mmap: false,
                         edge: 2560,
                         pixels: 2560 * 1600,
                     },
@@ -843,8 +1272,10 @@ mod tests {
         assert!(events.try_recv().is_err());
         input.gate.lock().unwrap().ready = true;
         input.send(Input::Key("new".into())).unwrap();
-        assert!(matches!(events.try_recv(), Ok(Input::Key(key)) if key == "new"));
-        input.sender.try_send(Input::Disconnect).unwrap();
+        assert!(
+            matches!(events.try_recv().map(|p|p.take().input), Ok(Input::Key(key)) if key == "new")
+        );
+        assert!(input.sender.try_send(Packet::disconnect()).is_ok());
         assert!(suspend_input(&input.gate, &mut events));
     }
     #[test]
@@ -861,7 +1292,9 @@ mod tests {
         input
             .send_checked(Input::Clipboard("before".into()), Some(old_generation))
             .unwrap();
-        assert!(matches!(events.try_recv(), Ok(Input::Clipboard(text)) if text == "before"));
+        assert!(
+            matches!(events.try_recv().map(|p|p.take().input), Ok(Input::Clipboard(text)) if text == "before")
+        );
         assert!(!suspend_input(&input.gate, &mut events));
         input.gate.lock().unwrap().ready = true;
         assert!(
@@ -898,7 +1331,9 @@ mod tests {
         input
             .send_checked(Input::Clipboard("fresh".into()), Some(current))
             .unwrap();
-        assert!(matches!(events.try_recv(), Ok(Input::Clipboard(text)) if text == "fresh"));
+        assert!(
+            matches!(events.try_recv().map(|p|p.take().input), Ok(Input::Clipboard(text)) if text == "fresh")
+        );
     }
 
     #[test]
@@ -908,6 +1343,116 @@ mod tests {
         assert!(validate_clipboard(&"a".repeat(65536)).is_ok());
         assert!(validate_clipboard(&"🙂".repeat(16385)).is_err());
     }
+    fn drag_queue(capacity: usize) -> (InputSender, mpsc::Receiver<Packet>) {
+        let (sender, events) = mpsc::channel(capacity);
+        (
+            InputSender {
+                sender,
+                gate: Arc::new(Mutex::new(InputGate {
+                    ready: true,
+                    coalesce: true,
+                    measuring: true,
+                    ..Default::default()
+                })),
+            },
+            events,
+        )
+    }
+
+    fn press(down: bool) -> Input {
+        Input::Mouse { x: 1, y: 1, down }
+    }
+
+    #[test]
+    fn coalescing_only_replaces_adjacent_unconsumed_moves() {
+        let (sender, mut rx) = drag_queue(16);
+        sender.send(press(true)).unwrap();
+        for x in 1..=1000 {
+            sender.send(Input::Drag { x, y: 1 }).unwrap();
+        }
+        sender.send(Input::Key("a".into())).unwrap();
+        sender.send(Input::Drag { x: 8, y: 1 }).unwrap();
+        sender
+            .send(Input::Wheel {
+                x: 1,
+                y: 1,
+                dx: 1,
+                dy: 0,
+            })
+            .unwrap();
+        sender.send(Input::Drag { x: 9, y: 1 }).unwrap();
+        sender.send(press(false)).unwrap();
+        sender.send(Input::Drag { x: 10, y: 1 }).unwrap();
+        let mut pop = || rx.try_recv().unwrap().take();
+        assert!(matches!(pop().input, Input::Mouse { down: true, .. }));
+        let last = pop();
+        assert_eq!(last.merged, 999);
+        assert!(last.queued_at.is_some());
+        assert!(matches!(last.input, Input::Drag { x: 1000, .. }));
+        assert!(matches!(pop().input, Input::Key(_)));
+        assert!(matches!(pop().input, Input::Drag { x: 8, .. }));
+        assert!(matches!(pop().input, Input::Wheel { .. }));
+        assert!(matches!(pop().input, Input::Drag { x: 9, .. }));
+        assert!(matches!(pop().input, Input::Mouse { down: false, .. }));
+        assert!(rx.is_empty());
+    }
+
+    #[test]
+    fn a_taken_move_is_immutable_and_rotation_or_reconnect_ends_the_drag() {
+        let (sender, mut rx) = drag_queue(4);
+        sender.send(press(true)).unwrap();
+        rx.try_recv().unwrap();
+        sender.send(Input::Drag { x: 2, y: 1 }).unwrap();
+        let sent = rx.try_recv().unwrap().take();
+        sender.send(Input::Drag { x: 3, y: 1 }).unwrap();
+        sender.send(Input::Rotate).unwrap();
+        sender.send(Input::Drag { x: 4, y: 1 }).unwrap();
+        assert!(matches!(sent.input, Input::Drag { x: 2, .. }));
+        assert!(matches!(
+            rx.try_recv().unwrap().take().input,
+            Input::Drag { x: 3, .. }
+        ));
+        assert!(matches!(rx.try_recv().unwrap().take().input, Input::Rotate));
+        assert!(rx.is_empty());
+        sender.send(press(true)).unwrap();
+        sender.send(Input::Drag { x: 5, y: 1 }).unwrap();
+        assert!(!suspend_input(&sender.gate, &mut rx));
+        sender.gate.lock().unwrap().ready = true;
+        assert!(
+            sender
+                .send_checked(Input::Drag { x: 6, y: 1 }, Some(0))
+                .is_err()
+        );
+        sender.send(Input::Drag { x: 7, y: 1 }).unwrap();
+        assert!(rx.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_full_queue_still_delivers_the_latest_move_before_release() {
+        let (sender, mut rx) = drag_queue(2);
+        sender.send(press(true)).unwrap();
+        for x in 1..=80 {
+            sender.send(Input::Drag { x, y: 1 }).unwrap();
+        }
+        sender.send(press(false)).unwrap();
+        assert!(sender.send(press(true)).is_err());
+        assert!(matches!(
+            rx.try_recv().unwrap().take().input,
+            Input::Mouse { down: true, .. }
+        ));
+        assert!(matches!(
+            rx.try_recv().unwrap().take().input,
+            Input::Drag { x: 80, .. }
+        ));
+        let up = tokio::time::timeout(Duration::from_secs(2), rx.recv())
+            .await
+            .unwrap()
+            .unwrap()
+            .take();
+        assert!(matches!(up.input, Input::Mouse { down: false, .. }));
+        assert!(rx.is_empty());
+    }
+
     #[tokio::test]
     async fn full_queue_release_cannot_be_overtaken_or_spawn_unbounded_waiters() {
         for capacity in [1, 64] {
@@ -970,13 +1515,14 @@ mod tests {
         );
         for expected in 0..capacity {
             assert!(
-                matches!(events.recv().await, Some(Input::Mouse { x, down: true, .. }) if x == expected as i32)
+                matches!(events.recv().await.map(|p|p.take().input), Some(Input::Mouse { x, down: true, .. }) if x == expected as i32)
             );
         }
         assert!(matches!(
             tokio::time::timeout(Duration::from_secs(2), events.recv())
                 .await
-                .unwrap(),
+                .unwrap()
+                .map(|p| p.take().input),
             Some(Input::Mouse {
                 x: 2,
                 y: 2,
@@ -1003,7 +1549,7 @@ mod tests {
             })
             .unwrap();
         assert!(matches!(
-            events.recv().await,
+            events.recv().await.map(|p| p.take().input),
             Some(Input::Mouse {
                 x: 3,
                 down: true,

@@ -1,0 +1,2 @@
+seconds,hub_cpu_pct,qemu_cpu_pct,hub_mib,qemu_mib,received_fps,taken_fps,errors
+60.02,0.52,53.78,132.5,4296.7,0.0,0.0,0
