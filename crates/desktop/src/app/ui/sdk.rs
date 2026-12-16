@@ -106,6 +106,7 @@ pub(super) fn review(hub: &Hub) -> Element<'_, Message> {
             use android_hub_infrastructure::SdkSetupStage;
             let status = match control.stage() {
                 SdkSetupStage::Ready => lang.tr("Chuẩn bị…").into(),
+                SdkSetupStage::DownloadingJava => "Eclipse Temurin 21…".into(),
                 SdkSetupStage::CheckingJava => lang.tr("Kiểm tra Java…").into(),
                 SdkSetupStage::CheckingSpace => lang.tr("Kiểm tra dung lượng…").into(),
                 SdkSetupStage::Downloading(index) => localized_format!(

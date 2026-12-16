@@ -24,6 +24,7 @@ mod tests;
 mod ui;
 mod uninstall;
 mod update;
+mod wizard;
 mod workspace;
 
 use crate::{appearance, data_root, i18n::Language};
@@ -170,6 +171,7 @@ struct Hub {
     settings_diagnostics_open: bool,
     shortcuts_open: bool,
     creation: Option<creation::Editor>,
+    wizard: Option<wizard::Wizard>,
     creation_draft: Option<creation::Editor>,
     creation_epoch: u64,
     creation_in_flight: Option<u64>,
@@ -303,6 +305,7 @@ impl Hub {
                 settings_diagnostics_open: false,
                 shortcuts_open: false,
                 creation: None,
+                wizard: None,
                 creation_draft: None,
                 creation_epoch: 0,
                 creation_in_flight: None,

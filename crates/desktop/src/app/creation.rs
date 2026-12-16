@@ -69,7 +69,7 @@ impl Editor {
     }
 }
 impl Hub {
-    pub(super) fn open_creation(&mut self) -> Task<Message> {
+    pub(super) fn prepare_creation(&mut self) {
         self.cancel_modal();
         if self.creation_draft.is_some() && self.sdk_open {
             let _ = self.update_sdk(Message::CloseSdk);
@@ -92,6 +92,9 @@ impl Hub {
                 retry_blocked: false,
             }
         }));
+    }
+    pub(super) fn open_creation(&mut self) -> Task<Message> {
+        self.prepare_creation();
         Task::batch([
             self.probe_creation(),
             // Enter the dialog immediately and clear the previous shell focus.

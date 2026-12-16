@@ -4,6 +4,9 @@ use iced::widget::column;
 
 pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
     let editor = hub.creation.as_ref().unwrap();
+    if let Some(wizard) = &hub.wizard {
+        return super::wizard::view(hub, wizard);
+    }
     if editor.image_review {
         return container(super::sdk::review(hub))
             .max_width(570)
@@ -93,18 +96,30 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
                 .style(error_text),
         );
     }
+    let needs_setup = editor
+        .environment
+        .as_ref()
+        .is_some_and(|e| e.components.is_err());
     let mut status = column![].spacing(6);
     if let Some(env) = &editor.environment {
         if hub.can_create() {
             status = status.push(text(lang.tr("Sẵn sàng tạo máy")).size(LABEL));
         }
-        if let Err(error) = &env.components {
-            status = status.push(text(lang.diagnostic(error)).size(CAPTION).style(error_text));
-        }
-        match &env.image {
-            Ok(None) => {
-                let message =
-                    match android_hub_infrastructure::SdkPlan::for_image(request.android_version) {
+        if needs_setup {
+            status = status.push(muted(
+                lang.tr("Cần chuẩn bị Java và công cụ Android trước khi tạo máy."),
+            ));
+            if editor.advanced
+                && let Err(error) = &env.components
+            {
+                status = status.push(text(lang.diagnostic(error)).size(CAPTION).style(error_text));
+            }
+        } else {
+            match &env.image {
+                Ok(None) => {
+                    let message = match android_hub_infrastructure::SdkPlan::for_image(
+                        request.android_version,
+                    ) {
                         Ok(plan) => localized_format!(
                             lang,
                             "Cần tải {:.2} GB",
@@ -113,12 +128,14 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
                         ),
                         Err(error) => lang.diagnostic(&error).into_owned(),
                     };
-                status = status.push(text(message).size(LABEL));
+                    status = status.push(text(message).size(LABEL));
+                }
+                Err(error) => {
+                    status =
+                        status.push(text(lang.diagnostic(error)).size(CAPTION).style(error_text))
+                }
+                Ok(Some(_)) => {}
             }
-            Err(error) => {
-                status = status.push(text(lang.diagnostic(error)).size(CAPTION).style(error_text))
-            }
-            Ok(Some(_)) => {}
         }
         match env.available_bytes {
             Ok(bytes)
@@ -265,7 +282,9 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
         Space::with_width(Length::Fill),
         button(
             text(
-                lang.tr(if hub.busy {
+                lang.tr(if needs_setup {
+                    "Cài đặt môi trường Android"
+                } else if hub.busy {
                     "Đang tạo máy mới…"
                 } else if editor
                     .environment
@@ -281,9 +300,11 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
         )
         .padding([9, 14])
         .style(primary)
-        .on_press_maybe(
+        .on_press_maybe(if needs_setup && editable {
+            Some(Message::Wizard(crate::app::wizard::Action::Open))
+        } else {
             (hub.can_create() || hub.can_download_create()).then_some(Message::ConfirmCreate)
-        ),
+        }),
     ]
     .spacing(GAP);
     container(column![scroll::vertical(body).height(Length::Fill), actions].spacing(16))

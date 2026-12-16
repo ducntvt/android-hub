@@ -244,6 +244,7 @@ impl Hub {
             self.sdk_cache_reset = None;
             self.accepted_licenses.clear();
         }
+        self.wizard = None;
         self.creation = None;
         self.apk_request = None;
         self.apk_hover = false;
@@ -335,6 +336,7 @@ impl Hub {
                 | Message::CreationEnvironment(..)
                 | Message::ConfirmCreate
                 | Message::Created(..)
+                | Message::Wizard(_)
                 | Message::CreateSdk
                 | Message::FormTab(..)
                 | Message::Tick
