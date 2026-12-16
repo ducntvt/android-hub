@@ -73,53 +73,55 @@ fn notification<'a>(hub: &'a Hub, n: &'a Notification, count: usize) -> Element<
                 || hub.selected.as_deref() != Some(state.profiles[0].id.as_str())
         })
     });
-    let heading = match subject {
-        Some(subject) => format!("{} · {}", lang.tr(n.title), subject),
-        None => lang.tr(n.title).to_owned(),
+    use iced::font::Weight;
+    let symbol = match kind {
+        Kind::Success => Icon::Success,
+        Kind::Info => Icon::Info,
+        Kind::Error => Icon::Error,
+        Kind::Unknown => Icon::Warning,
     };
-    let mut card = column![
-        row![
-            heading_text(heading, BODY).width(Length::Fill),
-            hint(
-                panels::close_icon(Message::DismissNotification(n.id), false).padding(4),
-                lang.tr("Đóng"),
-                tooltip::Position::Top,
-            )
-        ]
-        .align_y(Alignment::Center)
-        .spacing(8),
-    ]
-    .spacing(4);
-    let mut actions = row![].spacing(8);
-    if n.details.is_some() || matches!(n.kind, Kind::Error | Kind::Unknown) {
-        actions = actions.push(
-            tool(lang.tr("Chi tiết"), Message::ShowNotificationDetails(n.id))
-                .padding([5, 8])
+    let mut content = column![inter(lang.tr(n.title), BODY, Weight::Semibold)]
+        .spacing(4)
+        .width(Length::Fill)
+        .padding(iced::Padding::ZERO.top(5));
+    if let Some(subject) = subject {
+        content = content.push(inter(subject, LABEL, Weight::Normal).style(secondary_text));
+    }
+    if n.details.is_some() || matches!(kind, Kind::Error | Kind::Unknown) {
+        content = content.push(
+            button(inter(lang.tr("Chi tiết"), LABEL, Weight::Medium))
+                .on_press(Message::ShowNotificationDetails(n.id))
+                .padding([5, 0])
                 .style(quiet),
         );
     }
-    if n.details.is_some() || matches!(n.kind, Kind::Error | Kind::Unknown) {
-        card = card.push(actions);
-    }
     if count > 1 {
-        card = card.push(
-            text(localized_format!(
-                lang,
-                "+{} thông báo",
-                "+{} alerts",
-                count - 1
-            ))
-            .size(CAPTION)
+        content = content.push(
+            inter(
+                localized_format!(lang, "+{} thông báo", "+{} alerts", count - 1),
+                CAPTION,
+                Weight::Normal,
+            )
             .style(secondary_text),
         );
     }
+    let card = row![
+        container(icons::colored_icon(symbol, color)).center_y(28),
+        content,
+        hint(
+            panels::close_icon(Message::DismissNotification(n.id), false).padding(4),
+            lang.tr("Đóng"),
+            tooltip::Position::Top,
+        )
+    ]
+    .spacing(10);
     opaque(container(card).padding(12).width(320).style(move |theme| {
-        let mut style = surface(theme, Surface::Base, 12.);
-        style.border = Border {
-            color: color(theme),
-            width: 1.,
-            radius: 12.0.into(),
-        };
+        let dark = theme.extended_palette().is_dark;
+        let mut style = surface(
+            theme,
+            if dark { Surface::Raised } else { Surface::Base },
+            12.,
+        );
         style.shadow = iced::Shadow {
             color: Color::from_rgba(0., 0., 0., 0.12),
             offset: iced::Vector::new(0., 4.),

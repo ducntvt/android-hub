@@ -1,8 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1060" viewBox="0 0 1120 1060" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1192" viewBox="0 0 1120 1192" role="img" aria-labelledby="title desc">
 <title id="title">Android Hub · Màu sắc và kiểu chữ sáng và tối</title>
 <desc id="desc">Hai cột so sánh màu nền, chữ, trạng thái và các nút. Mỗi mẫu chữ ghi cỡ chữ và độ đậm.</desc>
-<style>text{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}.hex{font-family:Menlo,monospace}</style>
-<rect x="0" y="0" width="560" height="1060" rx="0" fill="#FFFFFF" stroke="none" stroke-opacity="1"/>
+<style>@font-face{font-family:Inter;font-weight:700;src:url("../crates/desktop/assets/inter/Inter-Bold.ttf") format("truetype")}
+@font-face{font-family:Inter;font-weight:600;src:url("../crates/desktop/assets/inter/Inter-SemiBold.ttf") format("truetype")}
+@font-face{font-family:Inter;font-weight:500;src:url("../crates/desktop/assets/inter/Inter-Medium.ttf") format("truetype")}
+@font-face{font-family:Inter;font-weight:400;src:url("../crates/desktop/assets/inter/Inter-Regular.ttf") format("truetype")}
+text{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}.hex{font-family:Menlo,monospace}.inter{font-family:Inter,"Helvetica Neue",Arial,sans-serif}</style>
+<rect x="0" y="0" width="560" height="1192" rx="0" fill="#FFFFFF" stroke="none" stroke-opacity="1"/>
 <text x="36" y="44" font-size="14" fill="#2563EB" font-weight="700" text-anchor="start" class="">ANDROID HUB</text>
 <text x="36" y="91" font-size="32" fill="#212429" font-weight="650" text-anchor="start" class="">Giao diện sáng</text>
 <rect x="36" y="122" width="58" height="30" rx="7" fill="#FFFFFF" stroke="#212429" stroke-opacity="0.17"/>
@@ -52,7 +56,7 @@
 <rect x="408" y="684" width="114" height="43" rx="10" fill="#E9EDF3" stroke="#212429" stroke-opacity="0.2"/>
 <text x="465" y="711" font-size="16" fill="#5A6678" font-weight="400" text-anchor="middle" class="">Tạo máy</text>
 <text x="465" y="755" font-size="14" fill="#5A6678" font-weight="400" text-anchor="middle" class="">Đã khóa</text>
-<rect x="560" y="0" width="560" height="1060" rx="0" fill="#181B21" stroke="none" stroke-opacity="1"/>
+<rect x="560" y="0" width="560" height="1192" rx="0" fill="#181B21" stroke="none" stroke-opacity="1"/>
 <text x="596" y="44" font-size="14" fill="#78AAFF" font-weight="700" text-anchor="start" class="">ANDROID HUB</text>
 <text x="596" y="91" font-size="32" fill="#ECEFF5" font-weight="650" text-anchor="start" class="">Giao diện tối</text>
 <rect x="596" y="122" width="58" height="30" rx="7" fill="#181B21" stroke="#ECEFF5" stroke-opacity="0.17"/>
@@ -107,25 +111,41 @@
 <text x="522" y="858" font-size="14" text-anchor="end" fill="#5A6678">20 pt · Medium 500</text>
 <text x="36" y="891" font-size="18" font-weight="500" fill="#212429">Tiêu đề bảng cài đặt</text>
 <text x="522" y="891" font-size="14" text-anchor="end" fill="#5A6678">18 pt · Medium 500</text>
-<text x="36" y="924" font-size="14" font-weight="500" fill="#212429">Tiêu đề thông báo</text>
-<text x="522" y="924" font-size="14" text-anchor="end" fill="#5A6678">14 pt · Medium 500</text>
-<text x="36" y="957" font-size="14" font-weight="400" fill="#212429">Nội dung và ô nhập</text>
-<text x="522" y="957" font-size="14" text-anchor="end" fill="#5A6678">14 pt · Regular 400</text>
-<text x="36" y="990" font-size="13" font-weight="400" fill="#212429">Nhãn và nút</text>
-<text x="522" y="990" font-size="14" text-anchor="end" fill="#5A6678">13 pt · Regular 400</text>
-<text x="36" y="1023" font-size="12" font-weight="400" fill="#5A6678">Chú thích và tooltip</text>
-<text x="522" y="1023" font-size="14" text-anchor="end" fill="#5A6678">12 pt · Regular 400</text>
+<text x="36" y="924" class="inter" font-size="18" font-weight="700" fill="#212429">Android<tspan dx="3" fill="#2563EB">Hub</tspan></text>
+<text x="522" y="924" font-size="14" text-anchor="end" fill="#5A6678">18 pt · Inter Bold 700</text>
+<text x="36" y="957" class="inter" font-size="14" font-weight="600" fill="#212429">Tiêu đề thông báo</text>
+<text x="522" y="957" font-size="14" text-anchor="end" fill="#5A6678">14 pt · Inter SemiBold 600</text>
+<text x="36" y="990" class="inter" font-size="13" font-weight="400" fill="#5A6678">Tên thiết bị hoặc tệp</text>
+<text x="522" y="990" font-size="14" text-anchor="end" fill="#5A6678">13 pt · Inter Regular 400</text>
+<text x="36" y="1023" class="inter" font-size="13" font-weight="500" fill="#212429">Chi tiết</text>
+<text x="522" y="1023" font-size="14" text-anchor="end" fill="#5A6678">13 pt · Inter Medium 500</text>
+<text x="36" y="1056" class="inter" font-size="12" font-weight="400" fill="#5A6678">+2 thông báo</text>
+<text x="522" y="1056" font-size="14" text-anchor="end" fill="#5A6678">12 pt · Inter Regular 400</text>
+<text x="36" y="1089" font-size="14" font-weight="400" fill="#212429">Nội dung và ô nhập</text>
+<text x="522" y="1089" font-size="14" text-anchor="end" fill="#5A6678">14 pt · Regular 400</text>
+<text x="36" y="1122" font-size="13" font-weight="400" fill="#212429">Nhãn và nút</text>
+<text x="522" y="1122" font-size="14" text-anchor="end" fill="#5A6678">13 pt · Regular 400</text>
+<text x="36" y="1155" font-size="12" font-weight="400" fill="#5A6678">Chú thích và tooltip</text>
+<text x="522" y="1155" font-size="14" text-anchor="end" fill="#5A6678">12 pt · Regular 400</text>
 <text x="596" y="816" font-size="14" font-weight="700" fill="#78AAFF">CỠ CHỮ VÀ ĐỘ ĐẬM</text>
 <text x="596" y="858" font-size="20" font-weight="500" fill="#ECEFF5">Tiêu đề hộp thoại</text>
 <text x="1082" y="858" font-size="14" text-anchor="end" fill="#B0BBCC">20 pt · Medium 500</text>
 <text x="596" y="891" font-size="18" font-weight="500" fill="#ECEFF5">Tiêu đề bảng cài đặt</text>
 <text x="1082" y="891" font-size="14" text-anchor="end" fill="#B0BBCC">18 pt · Medium 500</text>
-<text x="596" y="924" font-size="14" font-weight="500" fill="#ECEFF5">Tiêu đề thông báo</text>
-<text x="1082" y="924" font-size="14" text-anchor="end" fill="#B0BBCC">14 pt · Medium 500</text>
-<text x="596" y="957" font-size="14" font-weight="400" fill="#ECEFF5">Nội dung và ô nhập</text>
-<text x="1082" y="957" font-size="14" text-anchor="end" fill="#B0BBCC">14 pt · Regular 400</text>
-<text x="596" y="990" font-size="13" font-weight="400" fill="#ECEFF5">Nhãn và nút</text>
-<text x="1082" y="990" font-size="14" text-anchor="end" fill="#B0BBCC">13 pt · Regular 400</text>
-<text x="596" y="1023" font-size="12" font-weight="400" fill="#B0BBCC">Chú thích và tooltip</text>
-<text x="1082" y="1023" font-size="14" text-anchor="end" fill="#B0BBCC">12 pt · Regular 400</text>
+<text x="596" y="924" class="inter" font-size="18" font-weight="700" fill="#ECEFF5">Android<tspan dx="3" fill="#78AAFF">Hub</tspan></text>
+<text x="1082" y="924" font-size="14" text-anchor="end" fill="#B0BBCC">18 pt · Inter Bold 700</text>
+<text x="596" y="957" class="inter" font-size="14" font-weight="600" fill="#ECEFF5">Tiêu đề thông báo</text>
+<text x="1082" y="957" font-size="14" text-anchor="end" fill="#B0BBCC">14 pt · Inter SemiBold 600</text>
+<text x="596" y="990" class="inter" font-size="13" font-weight="400" fill="#B0BBCC">Tên thiết bị hoặc tệp</text>
+<text x="1082" y="990" font-size="14" text-anchor="end" fill="#B0BBCC">13 pt · Inter Regular 400</text>
+<text x="596" y="1023" class="inter" font-size="13" font-weight="500" fill="#ECEFF5">Chi tiết</text>
+<text x="1082" y="1023" font-size="14" text-anchor="end" fill="#B0BBCC">13 pt · Inter Medium 500</text>
+<text x="596" y="1056" class="inter" font-size="12" font-weight="400" fill="#B0BBCC">+2 thông báo</text>
+<text x="1082" y="1056" font-size="14" text-anchor="end" fill="#B0BBCC">12 pt · Inter Regular 400</text>
+<text x="596" y="1089" font-size="14" font-weight="400" fill="#ECEFF5">Nội dung và ô nhập</text>
+<text x="1082" y="1089" font-size="14" text-anchor="end" fill="#B0BBCC">14 pt · Regular 400</text>
+<text x="596" y="1122" font-size="13" font-weight="400" fill="#ECEFF5">Nhãn và nút</text>
+<text x="1082" y="1122" font-size="14" text-anchor="end" fill="#B0BBCC">13 pt · Regular 400</text>
+<text x="596" y="1155" font-size="12" font-weight="400" fill="#B0BBCC">Chú thích và tooltip</text>
+<text x="1082" y="1155" font-size="14" text-anchor="end" fill="#B0BBCC">12 pt · Regular 400</text>
 </svg>

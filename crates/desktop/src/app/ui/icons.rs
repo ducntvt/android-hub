@@ -30,10 +30,14 @@ pub(super) enum Icon {
     VolumeUp,
     VolumeMute,
     Terminal,
+    Success,
+    Info,
+    Error,
+    Warning,
 }
 
 impl Icon {
-    const ALL: [Self; 24] = [
+    const ALL: [Self; 28] = [
         Self::Plus,
         Self::Minus,
         Self::Sidebar,
@@ -58,10 +62,20 @@ impl Icon {
         Self::VolumeUp,
         Self::VolumeMute,
         Self::Terminal,
+        Self::Success,
+        Self::Info,
+        Self::Error,
+        Self::Warning,
     ];
 
     fn source(self) -> String {
         let shape = match self {
+            Self::Success => r#"<circle cx="10" cy="10" r="8"/><path d="m6 10 2.7 2.7 5.3-5.4"/>"#,
+            Self::Info => r#"<circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6v.2"/>"#,
+            Self::Error => r#"<circle cx="10" cy="10" r="8"/><path d="m7 7 6 6m0-6-6 6"/>"#,
+            Self::Warning => {
+                r#"<path d="M8.6 3a1.6 1.6 0 0 1 2.8 0l7 12a1.6 1.6 0 0 1-1.4 2.4H3A1.6 1.6 0 0 1 1.6 15ZM10 8v3.5M10 14v.2"/>"#
+            }
             Self::Terminal => r#"<path d="m3 5 5 5-5 5m7 0h7"/>"#,
             Self::Search => r#"<circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/>"#,
             Self::History => r#"<path d="M3 7a7 7 0 1 1-.2 5M3 3v4h4M10 6v4l3 2"/>"#,
@@ -126,6 +140,21 @@ pub(super) fn selected_icon(symbol: Icon, selected: bool) -> Element<'static, Me
 }
 
 fn rendered_icon(symbol: Icon, enabled: bool, selected: bool) -> Element<'static, Message> {
+    colored_icon(symbol, move |theme| {
+        if selected {
+            theme.extended_palette().primary.base.text
+        } else if enabled {
+            theme.palette().text
+        } else {
+            secondary_text(theme).color.unwrap()
+        }
+    })
+}
+
+pub(super) fn colored_icon(
+    symbol: Icon,
+    color: impl Fn(&Theme) -> Color + 'static,
+) -> Element<'static, Message> {
     static HANDLES: OnceLock<[svg::Handle; Icon::ALL.len()]> = OnceLock::new();
     let handles = HANDLES
         .get_or_init(|| Icon::ALL.map(|icon| svg::Handle::from_memory(icon.source().into_bytes())));
@@ -133,13 +162,7 @@ fn rendered_icon(symbol: Icon, enabled: bool, selected: bool) -> Element<'static
         .width(20)
         .height(20)
         .style(move |theme: &Theme, _| svg::Style {
-            color: Some(if selected {
-                theme.extended_palette().primary.base.text
-            } else if enabled {
-                theme.palette().text
-            } else {
-                secondary_text(theme).color.unwrap()
-            }),
+            color: Some(color(theme)),
         })
         .into()
 }

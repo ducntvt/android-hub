@@ -24,17 +24,8 @@ target_dir="$(cargo metadata --locked --no-deps --format-version 1 | python3 -c 
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 # Replace the executable atomically: the user's running Hub keeps its old inode.
 staged_binary="$(mktemp "$app/Contents/MacOS/.android-hub.XXXXXX")"
-icon_work="$(mktemp -d "${TMPDIR:-/tmp}/android-hub-icon.XXXXXX")"
-trap 'rm -f "$staged_binary"; rm -rf "$icon_work"' EXIT
-mkdir "$icon_work/AndroidHub.iconset"
-for size in 16 32 128 256 512; do
-    sips -z "$size" "$size" "$root/crates/desktop/assets/android-hub.png" \
-        --out "$icon_work/AndroidHub.iconset/icon_${size}x${size}.png" >/dev/null
-    double=$((size * 2))
-    sips -z "$double" "$double" "$root/crates/desktop/assets/android-hub.png" \
-        --out "$icon_work/AndroidHub.iconset/icon_${size}x${size}@2x.png" >/dev/null
-done
-iconutil -c icns "$icon_work/AndroidHub.iconset" -o "$app/Contents/Resources/AndroidHub.icns"
+trap 'rm -f "$staged_binary"' EXIT
+bash "$root/scripts/build-android-hub-icon.sh" "$app/Contents/Resources/AndroidHub.icns"
 cp "$target_dir/$profile/android-hub" "$staged_binary"
 chmod 755 "$staged_binary"
 mv -f "$staged_binary" "$app/Contents/MacOS/android-hub"

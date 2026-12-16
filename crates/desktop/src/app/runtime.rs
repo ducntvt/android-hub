@@ -37,6 +37,10 @@ pub(crate) fn run() -> iced::Result {
             default_text_size: super::ui::BODY.into(),
             ..Default::default()
         })
+        .font(include_bytes!("../../assets/inter/Inter-Regular.ttf").as_slice())
+        .font(include_bytes!("../../assets/inter/Inter-Medium.ttf").as_slice())
+        .font(include_bytes!("../../assets/inter/Inter-SemiBold.ttf").as_slice())
+        .font(include_bytes!("../../assets/inter/Inter-Bold.ttf").as_slice())
         .theme(|hub: &Hub| appearance::theme(hub.appearance.is_dark(hub.system_dark)))
         .subscription(|hub: &Hub| {
             let boots = hub
@@ -90,7 +94,7 @@ pub(crate) fn run() -> iced::Result {
                         }))
                 {
                     // Animate pending start/stop or devices waiting for frames.
-                    iced::time::every(Duration::from_millis(80)).map(|_| Message::LoadingTick)
+                    iced::time::every(Duration::from_millis(40)).map(|_| Message::LoadingTick)
                 } else {
                     Subscription::none()
                 },
