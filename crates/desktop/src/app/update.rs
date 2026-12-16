@@ -997,7 +997,7 @@ impl Hub {
                 if epoch != self.input_epoch || generation.is_none() {
                     return Task::none();
                 }
-                if matches!(input, Input::Mouse { down: true, .. })
+                if matches!(input, Input::Mouse { down: true, .. } | Input::Drag { .. })
                     && self.busy
                     && self.selected.as_ref() != Some(&id)
                 {

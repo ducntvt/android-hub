@@ -8,6 +8,8 @@ mod host_display;
 mod lifecycle;
 mod logs;
 mod message;
+#[cfg(target_os = "macos")]
+mod minimization;
 mod runtime;
 mod sdk;
 use message::Message;
@@ -151,6 +153,7 @@ struct Hub {
     appearance: appearance::Preference,
     system_dark: bool,
     preferences_open: bool,
+    minimized: bool,
     displays: BTreeMap<String, DisplayState>,
     split: bool,
     sidebar_collapsed: bool,
@@ -283,6 +286,7 @@ impl Hub {
                 appearance: appearance::Preference::load(&backend.root),
                 system_dark: appearance::system_dark().unwrap_or(false),
                 preferences_open: false,
+                minimized: false,
                 displays: BTreeMap::new(),
                 split: false,
                 sidebar_collapsed: false,
@@ -588,7 +592,8 @@ impl Hub {
         self.displays
             .retain(|id, d| desired.iter().any(|(p, pid)| &p.id == id && *pid == d.pid));
         for (p, pid) in desired {
-            self.displays
+            let display = self
+                .displays
                 .entry(p.id.clone())
                 .or_insert_with(|| DisplayState {
                     pid,
@@ -604,6 +609,7 @@ impl Hub {
                     error: None,
                     input_generation: None,
                 });
+            display.session.set_minimized(self.minimized);
         }
     }
     fn view(&self) -> Element<'_, Message> {

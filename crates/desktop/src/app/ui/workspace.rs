@@ -207,8 +207,8 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
             } else {
                 d.session.input_generation()
             };
-            let display: Element<'_, Message> = container(
-                canvas(screen::Screen {
+            let display: Element<'_, Message> = container(screen::display(
+                screen::Screen {
                     focused,
                     epoch: hub.input_epoch,
                     generation,
@@ -217,10 +217,10 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
                     width: p.width,
                     height: p.height,
                     rotation: d.rotation,
-                })
-                .width(fit.width)
-                .height(fit.height),
-            )
+                },
+                fit.width,
+                fit.height,
+            ))
             .padding(FRAME / 2.)
             .style(move |theme| {
                 // The guest framebuffer has square corners. Keep its bezel

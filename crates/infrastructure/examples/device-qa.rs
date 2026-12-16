@@ -1,5 +1,7 @@
 //! Explicit guest smoke probe for the repository's offline Input QA fixture.
 //! Requires a disposable root with an `allow-input-probe` marker. Never creates AVDs.
+#[path = "device-qa/drag.rs"]
+mod drag;
 use android_hub_infrastructure::{
     Backend,
     display::{Input, Session},
@@ -103,7 +105,7 @@ async fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let action = args
         .first()
-        .ok_or("Usage: device-qa identity|start|stop|probe|backup-restore|play-store PROFILE_ID [FIXTURE_APK [OTHER_PROFILE_ID]], or install-image ANDROID_RELEASE ACCEPTED_LICENSE_SHA256")?;
+        .ok_or("Usage: device-qa identity|start|stop|probe|drag-probe|backup-restore|play-store PROFILE_ID [FIXTURE_APK [OTHER_PROFILE_ID]], or install-image ANDROID_RELEASE ACCEPTED_LICENSE_SHA256")?;
     let id = args.get(1).ok_or("Missing profile ID")?;
     let backend = Backend::new(root)?;
     let mut snapshot = backend.initialize()?;
@@ -182,7 +184,7 @@ async fn main() -> Result<(), String> {
             println!("Stopped {id}");
             return Ok(());
         }
-        "probe" | "play-store" => {}
+        "probe" | "drag-probe" | "play-store" => {}
         _ => return Err("Unknown action".into()),
     }
     let profile = snapshot
@@ -217,6 +219,9 @@ async fn main() -> Result<(), String> {
         }
         println!("Guest stopped: {id}");
         return Ok(());
+    }
+    if action == "drag-probe" {
+        return drag::probe(backend, profile, pid, &sdk).await;
     }
     if action == "play-store" {
         let package = adb(
@@ -352,8 +357,20 @@ async fn main() -> Result<(), String> {
     if !state.contains("Down=0 ") || !state.contains("H=0.00 V=0.00") {
         return Err("Fixture not reset; refusing to inject into an unknown state".into());
     }
-    for (x, y, down) in [(100, 250, true), (160, 290, true), (160, 290, false)] {
-        session.send(Input::Mouse { x, y, down })?;
+    for input in [
+        Input::Mouse {
+            x: 100,
+            y: 250,
+            down: true,
+        },
+        Input::Drag { x: 160, y: 290 },
+        Input::Mouse {
+            x: 160,
+            y: 290,
+            down: false,
+        },
+    ] {
+        session.send(input)?;
         tokio::time::sleep(Duration::from_millis(150)).await;
     }
     session.send(Input::Wheel {
