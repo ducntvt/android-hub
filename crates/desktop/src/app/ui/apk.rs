@@ -1,3 +1,4 @@
+use super::feedback::{ActionStyle, dialog_action};
 use super::*;
 use crate::app::apk::{File, Stage};
 use iced::widget::column;
@@ -43,7 +44,7 @@ pub(super) fn dialog(hub: &Hub) -> Element<'_, Message> {
                 targets = targets.push(
                     button(text(target.name).size(BODY))
                         .style(move |theme, status| {
-                            feedback::focused(pill(theme, status), focus == index + 1)
+                            ActionStyle::Secondary.style(theme, status, focus == index + 1)
                         })
                         .padding(12)
                         .width(Length::Fill)
@@ -57,8 +58,8 @@ pub(super) fn dialog(hub: &Hub) -> Element<'_, Message> {
         }
     }
     fields = fields.push(
-        tool(lang.tr("Hủy"), Message::CancelModal)
-            .style(move |theme, status| feedback::focused(pill(theme, status), focus == 0)),
+        dialog_action(lang.tr("Hủy"), ActionStyle::Secondary, focus == 0)
+            .on_press(Message::CancelModal),
     );
     container(fields)
         .padding(24)

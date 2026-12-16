@@ -220,31 +220,26 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
         Message::ToggleSettingsDiagnostics,
     ));
     if diagnostics_open {
-        if let Some(r) = runtime {
+        if runtime.is_some() {
+            let usage = hub.android_usage(&p.id);
+            let cpu = usage
+                .and_then(|u| u.cpu_percent)
+                .map(|v| format!("{v:.1}%"))
+                .unwrap_or_else(|| "—".into());
+            let ram = usage
+                .and_then(|u| u.memory_mib)
+                .map(|(used, total)| format!("{used} / {total} MiB"))
+                .unwrap_or_else(|| "—".into());
             fields = fields
                 .push(hint(
-                    text(lang.tr("Tài nguyên đang dùng")).size(BODY),
-                    lang.tr("CPU 100% = một core.\nRSS chưa gồm GPU/helper."),
+                    text(lang.tr("Tài nguyên Android")).size(BODY),
+                    lang.tr(
+                        "CPU tính trên tất cả lõi ảo.\nRAM đang dùng / tổng RAM Android nhận diện.",
+                    ),
                     tooltip::Position::Bottom,
                 ))
-                .push(
-                    text(format!(
-                        "CPU   {}",
-                        r.cpu_percent
-                            .map(|v| format!("{v:.1}%"))
-                            .unwrap_or("—".into())
-                    ))
-                    .size(BODY),
-                )
-                .push(
-                    text(format!(
-                        "RAM   {}",
-                        r.rss_kib
-                            .map(|v| format!("{:.0} MiB", v as f64 / 1024.))
-                            .unwrap_or("—".into())
-                    ))
-                    .size(BODY),
-                );
+                .push(text(format!("CPU   {cpu}")).size(BODY))
+                .push(text(format!("RAM   {ram}")).size(BODY));
         }
         fields = fields.push(connectivity::view(hub));
     }

@@ -225,6 +225,7 @@ impl Hub {
                     return iced::clipboard::write(value.clone());
                 }
             }
+            Message::Resources(reading) => self.record_resources(reading),
             Message::CheckConnectivity => self.start_connectivity(),
             Message::CancelConnectivity => self.connectivity = None,
             Message::ToggleConnectivityDetails => {
@@ -812,6 +813,7 @@ impl Hub {
             Message::ToggleSdkPaths => self.sdk_paths_open = !self.sdk_paths_open,
             Message::ToggleSettingsData => self.settings_data_open = !self.settings_data_open,
             Message::ToggleSettingsDiagnostics => {
+                self.resources = None;
                 self.settings_diagnostics_open = !self.settings_diagnostics_open;
                 if !self.settings_diagnostics_open
                     && self

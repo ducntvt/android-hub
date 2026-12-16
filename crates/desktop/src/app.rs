@@ -10,6 +10,7 @@ mod logs;
 mod message;
 #[cfg(target_os = "macos")]
 mod minimization;
+mod resources;
 mod runtime;
 mod sdk;
 use message::Message;
@@ -141,6 +142,7 @@ struct DisplayState {
 struct Hub {
     logs: logs::Panel,
     uninstall: Option<uninstall::Dialog>,
+    resources: Option<resources::Reading>,
     connectivity: Option<connectivity::Check>,
     connectivity_epoch: u64,
     quit_requested: bool,
@@ -275,6 +277,7 @@ impl Hub {
             Self {
                 uninstall: None,
                 logs: logs::Panel::default(),
+                resources: None,
                 connectivity: None,
                 connectivity_epoch: 0,
                 quit_requested: false,
