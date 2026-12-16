@@ -6,7 +6,10 @@ mod deletion;
 mod feedback;
 mod host_display;
 mod lifecycle;
+mod logs;
 mod message;
+#[cfg(target_os = "macos")]
+mod minimization;
 mod runtime;
 mod sdk;
 use message::Message;
@@ -135,6 +138,7 @@ struct DisplayState {
     input_generation: Option<u64>,
 }
 struct Hub {
+    logs: logs::Panel,
     uninstall: Option<uninstall::Dialog>,
     connectivity: Option<connectivity::Check>,
     connectivity_epoch: u64,
@@ -149,6 +153,7 @@ struct Hub {
     appearance: appearance::Preference,
     system_dark: bool,
     preferences_open: bool,
+    minimized: bool,
     displays: BTreeMap<String, DisplayState>,
     split: bool,
     sidebar_collapsed: bool,
@@ -157,10 +162,15 @@ struct Hub {
     search: String,
     search_open: bool,
     settings_open: bool,
+    settings_advanced: bool,
+    sdk_paths_open: bool,
+    sdk_verified: bool,
+    java_verified: bool,
     settings_data_open: bool,
     settings_diagnostics_open: bool,
     shortcuts_open: bool,
     creation: Option<creation::Editor>,
+    creation_draft: Option<creation::Editor>,
     creation_epoch: u64,
     creation_in_flight: Option<u64>,
     sdk_open: bool,
@@ -262,6 +272,7 @@ impl Hub {
         (
             Self {
                 uninstall: None,
+                logs: logs::Panel::default(),
                 connectivity: None,
                 connectivity_epoch: 0,
                 quit_requested: false,
@@ -275,6 +286,7 @@ impl Hub {
                 appearance: appearance::Preference::load(&backend.root),
                 system_dark: appearance::system_dark().unwrap_or(false),
                 preferences_open: false,
+                minimized: false,
                 displays: BTreeMap::new(),
                 split: false,
                 sidebar_collapsed: false,
@@ -283,10 +295,15 @@ impl Hub {
                 search: String::new(),
                 search_open: false,
                 settings_open: false,
+                settings_advanced: false,
+                sdk_paths_open: false,
+                sdk_verified: false,
+                java_verified: false,
                 settings_data_open: false,
                 settings_diagnostics_open: false,
                 shortcuts_open: false,
                 creation: None,
+                creation_draft: None,
                 creation_epoch: 0,
                 creation_in_flight: None,
                 sdk_open: false,
@@ -540,6 +557,9 @@ impl Hub {
         Self::task(self.backend.clone(), work)
     }
     fn sync_displays(&mut self) {
+        self.sync_displays_for_start(None);
+    }
+    fn sync_displays_for_start(&mut self, started: Option<&str>) {
         if self.quit_requested {
             self.displays.clear();
             return;
@@ -572,11 +592,16 @@ impl Hub {
         self.displays
             .retain(|id, d| desired.iter().any(|(p, pid)| &p.id == id && *pid == d.pid));
         for (p, pid) in desired {
-            self.displays
+            let display = self
+                .displays
                 .entry(p.id.clone())
                 .or_insert_with(|| DisplayState {
                     pid,
-                    session: Session::open(self.backend.clone(), p, pid),
+                    session: if started == Some(p.id.as_str()) {
+                        Session::open_after_start(self.backend.clone(), p, pid)
+                    } else {
+                        Session::open(self.backend.clone(), p, pid)
+                    },
                     image: None,
                     received_frame: false,
                     size: (480, 854),
@@ -584,6 +609,7 @@ impl Hub {
                     error: None,
                     input_generation: None,
                 });
+            display.session.set_minimized(self.minimized);
         }
     }
     fn view(&self) -> Element<'_, Message> {

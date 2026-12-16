@@ -23,6 +23,7 @@ pub use images::{
 mod lifecycle;
 mod logs;
 pub use lifecycle::BootObservation;
+pub use logs::LogSource;
 #[cfg(test)]
 mod metrics_smoke;
 pub use catalog::{BackupCatalog, BackupInfo, RestoreReceipt};

@@ -1,3 +1,4 @@
+mod texture;
 use super::Message;
 use android_hub_infrastructure::display::Input;
 use iced::{
@@ -7,6 +8,7 @@ use iced::{
         image,
     },
 };
+pub(super) use texture::display;
 pub struct Screen<'a> {
     pub focused: bool,
     pub epoch: u64,
@@ -130,7 +132,7 @@ impl Program<Message> for Screen<'_> {
                 };
                 s.last = pointer;
                 let (x, y) = self.position(s.last, bounds);
-                Some(Input::Mouse { x, y, down: true })
+                Some(Input::Drag { x, y })
             }
             canvas::Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) if s.down => {
                 s.down = false;
@@ -443,11 +445,7 @@ mod tests {
                 _,
                 _,
                 _,
-                Input::Mouse {
-                    x: 240,
-                    y: 200,
-                    down: true
-                }
+                Input::Drag { x: 240, y: 200 }
             ))
         ));
         let up = screen.update(
@@ -507,11 +505,7 @@ mod tests {
                 _,
                 _,
                 _,
-                Input::Mouse {
-                    x: 240,
-                    y: 200,
-                    down: true
-                }
+                Input::Drag { x: 240, y: 200 }
             ))
         ));
         let outside = screen.update(

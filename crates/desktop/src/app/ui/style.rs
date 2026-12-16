@@ -2,10 +2,42 @@
 use super::*;
 
 pub(super) const CONTROL_RADIUS: f32 = 10.;
-pub(super) const BODY: u16 = 14;
+pub(in crate::app) const BODY: u16 = 14;
+pub(super) const LABEL: u16 = 13;
 pub(super) const CAPTION: u16 = 12;
+pub(super) const DIALOG_TITLE: u16 = 20;
 pub(super) const SECTION: u16 = 18;
 pub(super) const GAP: u16 = 12;
+
+pub(super) fn inter<'a>(
+    value: impl text::IntoFragment<'a>,
+    size: u16,
+    weight: iced::font::Weight,
+) -> iced::widget::Text<'a> {
+    text(value)
+        .size(size)
+        .font(iced::Font {
+            family: iced::font::Family::Name("Inter"),
+            weight,
+            ..iced::Font::DEFAULT
+        })
+        .shaping(text::Shaping::Advanced)
+}
+
+// Shape localized headings and user-provided device names with glyph fallback.
+pub(super) fn heading_text<'a>(
+    value: impl text::IntoFragment<'a>,
+    size: u16,
+) -> iced::widget::Text<'a> {
+    text(value)
+        .size(size)
+        .font(iced::Font {
+            family: iced::font::Family::Name("Helvetica Neue"),
+            weight: iced::font::Weight::Medium,
+            ..iced::Font::DEFAULT
+        })
+        .shaping(text::Shaping::Advanced)
+}
 
 #[derive(Clone, Copy)]
 pub(super) enum Surface {
@@ -13,7 +45,6 @@ pub(super) enum Surface {
     Panel,
     Raised,
     Selected,
-    Device,
     Scrim,
 }
 
@@ -42,7 +73,6 @@ pub(super) fn surface(theme: &Theme, role: Surface, radius: f32) -> container::S
                 Color::from_rgb8(225, 235, 252)
             }
         }
-        Surface::Device => Color::from_rgb8(30, 33, 38),
         Surface::Scrim => Color::from_rgba(0.02, 0.03, 0.05, 0.45),
     };
     container::Style {
@@ -123,12 +153,13 @@ pub(super) fn picker_style(
 
 pub(super) fn tooltip_style(theme: &Theme) -> container::Style {
     let mut style = surface(theme, Surface::Base, 8.);
-    style.border = control_border(theme, false, false);
-    style.border.radius = 8.0.into();
-    style.shadow = iced::Shadow {
-        color: Color::from_rgba(0., 0., 0., 0.12),
-        offset: iced::Vector::new(0., 2.),
-        blur_radius: 8.,
+    // Keep the outline opaque so dividers behind the tooltip cannot bleed
+    // through the rounded corners. The renderer smooths the outer edge.
+    style.border.width = 1.;
+    style.border.color = if theme.extended_palette().is_dark {
+        Color::from_rgb8(66, 72, 82)
+    } else {
+        Color::from_rgb8(216, 222, 232)
     };
     style
 }
@@ -181,20 +212,23 @@ pub(super) fn warning_text(theme: &Theme) -> text::Style {
     }
 }
 pub(super) fn pill(theme: &Theme, status: button_style::Status) -> button_style::Style {
+    if status == button_style::Status::Disabled {
+        return button_style::Style {
+            background: surface(theme, Surface::Raised, CONTROL_RADIUS).background,
+            text_color: secondary_text(theme).color.unwrap(),
+            border: control_border(theme, false, false),
+            ..Default::default()
+        };
+    }
     let p = theme.extended_palette();
     let pair = match status {
         button_style::Status::Hovered => p.primary.weak,
         button_style::Status::Pressed => p.secondary.strong,
-        button_style::Status::Disabled => p.background.weak,
         _ => p.background.base,
     };
     button_style::Style {
         background: Some(pair.color.into()),
-        text_color: if status == button_style::Status::Disabled {
-            p.background.strong.color
-        } else {
-            pair.text
-        },
+        text_color: pair.text,
         border: Border {
             color: p.background.strong.color,
             width: 1.,
@@ -226,6 +260,10 @@ pub(super) fn primary(theme: &Theme, status: button_style::Status) -> button_sty
 pub(super) fn quiet(theme: &Theme, status: button_style::Status) -> button_style::Style {
     let mut style = pill(theme, status);
     style.border.width = 0.;
+    // The translucent hover fill sits on the underlying panel, unlike a solid pill.
+    if status != button_style::Status::Disabled {
+        style.text_color = theme.palette().text;
+    }
     if matches!(
         status,
         button_style::Status::Active | button_style::Status::Disabled
@@ -239,6 +277,15 @@ pub(super) fn quiet(theme: &Theme, status: button_style::Status) -> button_style
         };
         color.a = 0.1;
         style.background = Some(color.into());
+    }
+    style
+}
+/// Selected options sit on a neutral surface. Reserve blue fills for actions.
+pub(super) fn selected_option(theme: &Theme, status: button_style::Status) -> button_style::Style {
+    let mut style = quiet(theme, status);
+    if status == button_style::Status::Active {
+        style.background = surface(theme, Surface::Raised, CONTROL_RADIUS).background;
+        style.text_color = theme.palette().text;
     }
     style
 }
@@ -265,6 +312,17 @@ pub(super) fn danger(theme: &Theme, status: button_style::Status) -> button_styl
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn tooltip_outline_masks_the_divider_in_both_themes() {
+        for dark in [false, true] {
+            let theme = crate::appearance::theme(dark);
+            let style = tooltip_style(&theme);
+            assert_eq!(style.border.color.a, 1.);
+            assert_ne!(style.border.color, theme.palette().background);
+            assert_eq!(style.border.width, 1.);
+        }
+    }
+
     fn contrast(a: Color, b: Color) -> f32 {
         let luminance = |c: Color| {
             let f = |v: f32| {
@@ -281,7 +339,7 @@ mod tests {
         (a.max(b) + 0.05) / (a.min(b) + 0.05)
     }
     #[test]
-    fn semantic_text_and_enabled_buttons_keep_readable_contrast_in_both_palettes() {
+    fn semantic_text_and_buttons_keep_readable_contrast_in_both_palettes() {
         for dark in [false, true] {
             let theme = crate::appearance::theme(dark);
             for role in [Surface::Base, Surface::Panel] {
@@ -319,11 +377,21 @@ mod tests {
                     );
                 }
             }
+            for button in [quiet, selected_option] {
+                for status in [
+                    button_style::Status::Active,
+                    button_style::Status::Hovered,
+                    button_style::Status::Pressed,
+                ] {
+                    assert_eq!(button(&theme, status).text_color, theme.palette().text);
+                }
+            }
             for button in [pill, primary, danger] {
                 for status in [
                     button_style::Status::Active,
                     button_style::Status::Hovered,
                     button_style::Status::Pressed,
+                    button_style::Status::Disabled,
                 ] {
                     let style = button(&theme, status);
                     let Some(iced::Background::Color(background)) = style.background else {

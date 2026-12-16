@@ -9,6 +9,7 @@ mod focus;
 pub(super) mod focus_reveal;
 use focus::{checkbox, pick_list, text_input};
 mod icons;
+mod logs;
 mod modal;
 mod panels;
 mod preferences;
@@ -20,6 +21,7 @@ mod style;
 mod uninstall;
 mod workspace;
 use icons::{Icon, icon};
+pub(super) use style::BODY;
 use style::*;
 
 use super::{Hub, Message, Orientation, Resolution};
@@ -47,7 +49,7 @@ fn button<'a>(content: impl Into<Element<'a, Message>>) -> focus::Button<'a> {
     focus::Button::new(content).style(pill)
 }
 fn tool<'a>(label: impl Into<String>, message: Message) -> focus::Button<'a> {
-    button(text(label.into()).size(13))
+    button(text(label.into()).size(LABEL))
         .padding([9, 14])
         .style(pill)
         .on_press(message)
@@ -58,7 +60,7 @@ fn icon_tool(symbol: Icon, message: Message) -> focus::Button<'static> {
         .on_press(message)
 }
 fn muted(value: &str) -> iced::widget::Text<'_> {
-    text(value).size(13).style(secondary_text)
+    text(value).size(LABEL).style(secondary_text)
 }
 
 /// Sidebar summaries stay brief; the full lifecycle phase remains in a tooltip.
@@ -154,7 +156,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             "Đang dừng các máy Android…"
         };
         let mut content = column![
-            text(lang.tr(title)).size(24),
+            heading_text(lang.tr(title), DIALOG_TITLE),
             muted(lang.tr(if uninstalling {
                 "Đang dừng máy và chuẩn bị gỡ. Hub sẽ tự đóng trước khi xóa."
             } else {
@@ -172,7 +174,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
                 ShutdownStatus::Stopped => lang.tr("Đã dừng"),
                 ShutdownStatus::Failed(_) => lang.tr("Chưa dừng được"),
             };
-            progress = progress.push(text(format!("{} · {status}", event.name)).size(15));
+            progress = progress.push(text(format!("{} · {status}", event.name)).size(BODY));
             if let ShutdownStatus::Failed(error) = &event.status {
                 progress = progress.push(text(lang.diagnostic(error)).size(CAPTION));
             }
@@ -198,7 +200,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             .into();
     }
     let available = !hub.busy && !hub.stale;
-    let mut devices = column![].spacing(6);
+    let mut devices = column![].spacing(3);
     let mut found = false;
     let query = hub.search.trim().to_lowercase();
     if let Some(state) = &hub.state {
@@ -209,36 +211,36 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         {
             found = true;
             let selected = hub.selected.as_ref() == Some(&p.id);
-            let device_icon = container(icon(Icon::Device))
-                .center_x(38)
-                .center_y(44)
-                .style(|theme| surface(theme, Surface::Raised, 12.));
+            let phase = compact_device_phase(hub, &p.id);
+            let summary = match state.android_versions.get(&p.id) {
+                Some(version) => format!(
+                    "{} · {phase}",
+                    version.split(" · ").next().unwrap_or(version)
+                ),
+                None => phase.to_owned(),
+            };
             let stopped = state.runtime.get(&p.id).is_none_or(|r| r.pid.is_none());
             let selection = button(
                 row![
-                    device_icon,
+                    icon(Icon::Device),
                     column![
-                        text(&p.name).size(16).wrapping(text::Wrapping::WordOrGlyph),
+                        text(&p.name)
+                            .size(BODY)
+                            .wrapping(text::Wrapping::WordOrGlyph),
                         hint(
-                            text(format!(
-                                "{} · {}",
-                                compact_device_version(hub, Some(&p.id)),
-                                compact_device_phase(hub, &p.id)
-                            ))
-                            .size(CAPTION)
-                            .style(secondary_text),
+                            text(summary).size(CAPTION).style(secondary_text),
                             &hub.device_phase(&p.id),
                             iced::widget::tooltip::Position::Right,
                         )
                     ]
-                    .spacing(5)
+                    .spacing(3)
                     .width(Length::Fill)
                 ]
                 .spacing(GAP)
                 .align_y(Alignment::Center),
             )
             .width(Length::Fill)
-            .padding(12)
+            .padding([10, 12])
             .style(quiet)
             .on_press_maybe((!hub.busy).then(|| Message::Select(p.id.clone())));
             let menu_open = hub.device_menu.as_ref() == Some(&p.id);
@@ -263,7 +265,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
                 item = item.push(
                     container(
                         column![
-                            button(text(lang.tr("Xóa máy…")).size(13))
+                            button(text(lang.tr("Xóa máy…")).size(LABEL))
                                 .style(danger)
                                 .padding([8, 12])
                                 .width(Length::Fill)
@@ -280,7 +282,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             }
             devices = devices.push(container(item).width(Length::Fill).style(move |theme| {
                 if selected || menu_open {
-                    surface(theme, Surface::Selected, 12.)
+                    surface(theme, Surface::Selected, CONTROL_RADIUS)
                 } else {
                     iced::widget::container::Style::default()
                 }
@@ -302,18 +304,28 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
     let mut sidebar_content = column![
         row![
             logo(),
-            text("Android Hub").size(16),
+            row![
+                inter("Android", SECTION, iced::font::Weight::Bold),
+                inter("Hub", SECTION, iced::font::Weight::Bold).style(|theme: &Theme| {
+                    text::Style {
+                        color: Some(theme.palette().primary),
+                    }
+                }),
+            ]
+            .spacing(3),
             Space::with_width(Length::Fill),
             hint(
                 button(icon(Icon::Plus))
-                    .padding(7)
+                    .padding([7, 4])
                     .style(quiet)
                     .on_press_maybe(available.then_some(Message::Create)),
                 lang.tr("Tạo máy Android"),
                 iced::widget::tooltip::Position::Right
             ),
             hint(
-                icon_tool(Icon::Search, Message::ToggleSearch).style(quiet),
+                icon_tool(Icon::Search, Message::ToggleSearch)
+                    .padding([8, 4])
+                    .style(quiet),
                 lang.tr("Tìm thiết bị…"),
                 iced::widget::tooltip::Position::Right
             )
@@ -377,12 +389,14 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         ));
     }
     toolbar_controls = toolbar_controls.push(
-        text(if hub.split {
-            "Android Hub".to_owned()
-        } else {
-            title.clone()
-        })
-        .size(18)
+        heading_text(
+            if hub.split {
+                "Android Hub".to_owned()
+            } else {
+                title.clone()
+            },
+            SECTION,
+        )
         .width(Length::Fill),
     );
     if !hub.split
@@ -434,7 +448,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
                         row![icon(Icon::History)]
                             .push_maybe(
                                 hub.history_unread
-                                    .then(|| text("•").size(14).style(accent_text)),
+                                    .then(|| text("•").size(BODY).style(accent_text)),
                             )
                             .spacing(2)
                             .align_y(Alignment::Center),
@@ -500,6 +514,9 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         );
     }
     content = content.push(workspace.height(Length::Fill));
+    if !hub.workspace_focus && (hub.selected.is_some() || hub.logs.open) {
+        content = content.push(horizontal_rule(1)).push(logs::view(hub));
+    }
     let mut layout = row![];
     if !hub.sidebar_collapsed && !hub.workspace_focus {
         layout = layout.push(sidebar);

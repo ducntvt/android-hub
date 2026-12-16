@@ -10,7 +10,7 @@ use crate::app::{
 use android_hub_infrastructure::display::{Input, VolumeKey};
 use iced::{
     Size,
-    widget::{canvas, column, responsive, tooltip},
+    widget::{column, responsive, svg, tooltip},
 };
 
 #[derive(Clone, PartialEq, Eq)]
@@ -30,8 +30,8 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
         if hub.state.as_ref().is_none_or(|s| s.profiles.is_empty()) {
             return container(
                 column![
-                    text(lang.tr("Chưa có máy Android")).size(24),
-                    muted(lang.tr("Tạo máy để bắt đầu sử dụng Android trong Hub.")),
+                    heading_text(lang.tr("Chưa có máy Android"), DIALOG_TITLE),
+                    muted(lang.tr("Tạo máy đầu tiên để bắt đầu.")),
                     tool(lang.tr("Tạo máy Android"), Message::Create)
                         .style(primary)
                         .on_press_maybe((!hub.busy && !hub.stale).then_some(Message::Create))
@@ -154,7 +154,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
             })
             .placeholder(lang.tr("Chọn máy"))
             .compact()
-            .text_size(13)
+            .text_size(LABEL)
             .padding([6, 8])
             .width(picker_width)
             .into()
@@ -188,7 +188,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
         );
     }
     let Some(p) = profile else {
-        return container(content.push(muted(lang.tr("Chọn một máy để hiển thị tại đây."))))
+        return container(content.push(muted(lang.tr("Chọn máy để hiển thị."))))
             .width(size.width)
             .center_y(size.height)
             .into();
@@ -207,8 +207,8 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
             } else {
                 d.session.input_generation()
             };
-            let display: Element<'_, Message> = container(
-                canvas(screen::Screen {
+            let display: Element<'_, Message> = container(screen::display(
+                screen::Screen {
                     focused,
                     epoch: hub.input_epoch,
                     generation,
@@ -217,22 +217,13 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
                     width: p.width,
                     height: p.height,
                     rotation: d.rotation,
-                })
-                .width(fit.width)
-                .height(fit.height),
-            )
-            .padding(7)
-            .style(move |theme| {
-                // The guest framebuffer has square corners. Keep its bezel
-                // square too, without masking pixels or adding per-frame work.
-                let mut style = surface(theme, Surface::Device, 0.);
-                style.border.color = if focused {
-                    theme.palette().primary
-                } else {
-                    Color::TRANSPARENT
-                };
-                style.border.width = 2.;
-                style
+                },
+                fit.width,
+                fit.height,
+            ))
+            .style(move |theme: &Theme| container::Style {
+                background: focused.then(|| theme.palette().primary.into()),
+                ..Default::default()
             })
             .into();
             content = content.push(if let Some(error) = &d.error {
@@ -246,7 +237,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
             } else if d.received_frame {
                 "Đang kết nối lại…"
             } else {
-                "Đang khởi động Android…"
+                "Đang mở Android…"
             };
             let waiting = waiting_screen(
                 lang.tr(label),
@@ -267,7 +258,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
             .is_some_and(|action| action.id == p.id && action.starting)
     {
         content = content.push(waiting_screen(
-            lang.tr("Đang khởi động Android…"),
+            lang.tr("Đang mở Android…"),
             true,
             device_width,
             fit.height,
@@ -400,7 +391,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
             container(bar)
                 .padding(4)
                 .height(nav.height())
-                .style(|theme| surface(theme, Surface::Raised, 14.)),
+                .style(|theme| surface(theme, Surface::Panel, CONTROL_RADIUS)),
         );
     }
     if let Some(error) = retry_error {
@@ -424,7 +415,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
 fn waiting_screen(label: &str, animate: bool, width: f32, height: f32) -> Element<'_, Message> {
     let mut status = column![].spacing(12).align_x(Alignment::Center);
     if animate {
-        status = status.push(canvas(Spinner).width(24).height(24));
+        status = status.push(spinner());
     }
     status = status.push(
         text(label)
@@ -440,40 +431,34 @@ fn waiting_screen(label: &str, animate: bool, width: f32, height: f32) -> Elemen
         .into()
 }
 
-struct Spinner;
-struct SpinnerState(std::time::Instant);
-impl Default for SpinnerState {
-    fn default() -> Self {
-        Self(std::time::Instant::now())
-    }
-}
-impl canvas::Program<Message> for Spinner {
-    type State = SpinnerState;
+// Rotate the vector before rasterization. Iced samples rotated SVG textures
+// with nearest filtering, which would reintroduce jagged edges.
+fn spinner() -> Element<'static, Message> {
+    use std::sync::OnceLock;
+    use std::time::Instant;
 
-    fn draw(
-        &self,
-        state: &Self::State,
-        renderer: &iced::Renderer,
-        theme: &Theme,
-        bounds: iced::Rectangle,
-        _cursor: iced::mouse::Cursor,
-    ) -> Vec<canvas::Geometry> {
-        let mut frame = canvas::Frame::new(renderer, bounds.size());
-        let angle = state.0.elapsed().as_secs_f32() * std::f32::consts::TAU;
-        let arc = canvas::Path::new(|path| {
-            path.arc(canvas::path::Arc {
-                center: frame.center(),
-                radius: 9.,
-                start_angle: iced::Radians(angle),
-                end_angle: iced::Radians(angle + std::f32::consts::TAU * 0.75),
-            });
-        });
-        frame.stroke(
-            &arc,
-            canvas::Stroke::default()
-                .with_width(2.)
-                .with_color(theme.palette().primary),
-        );
-        vec![frame.into_geometry()]
-    }
+    const FRAMES: usize = 25;
+    static START: OnceLock<Instant> = OnceLock::new();
+    static ARCS: OnceLock<[svg::Handle; FRAMES]> = OnceLock::new();
+
+    let arcs = ARCS.get_or_init(|| {
+        std::array::from_fn(|i| {
+            let angle = i as f32 * 360. / FRAMES as f32;
+            let source = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+                <path transform="rotate({angle} 12 12)" d="M21 12 A9 9 0 1 1 12 3"
+                    fill="none" stroke="black" stroke-width="2" stroke-linecap="round"/>
+                </svg>"#
+            );
+            svg::Handle::from_memory(source.into_bytes())
+        })
+    });
+    let phase = START.get_or_init(Instant::now).elapsed().subsec_millis() as usize;
+    svg(arcs[phase * FRAMES / 1000].clone())
+        .width(24)
+        .height(24)
+        .style(|theme: &Theme, _| svg::Style {
+            color: Some(theme.palette().primary),
+        })
+        .into()
 }

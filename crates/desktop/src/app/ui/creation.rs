@@ -14,15 +14,26 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
     let request = &editor.request;
     let editable = !hub.busy && !editor.retry_blocked;
     let mut body = column![
-        text(lang.tr("Tạo máy Android")).size(22),
-        muted("Google Play"),
-        text(lang.tr("Tên thiết bị")).size(13),
+        row![
+            heading_text(lang.tr("Tạo máy Android"), DIALOG_TITLE).width(Length::Fill),
+            muted("Google Play")
+        ]
+        .align_y(Alignment::Center),
+        text(lang.tr("Tên thiết bị")).size(LABEL),
         text_input(lang.tr("Tên thiết bị"), &request.name)
             .id("creation-name")
             .on_input_maybe(editable.then_some(|s| Message::EditCreation(Edit::Name(s))))
             .padding(10),
     ]
     .spacing(GAP);
+    let name_error = hub.creation_name_error();
+    if let Some(error) = &name_error {
+        body = body.push(
+            text(lang.tr(error).to_owned())
+                .size(CAPTION)
+                .style(error_text),
+        );
+    }
     let resolution = Resolution::from_dimensions(request.width, request.height);
     let device_type = lang.tr(if resolution.is_tablet() {
         "Tablet"
@@ -35,107 +46,141 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
             Some(device_type),
             move |value| Message::EditCreation(Edit::Tablet(value == lang.tr("Tablet"))),
         )
-        .text_size(14)
+        .text_size(BODY)
         .width(Length::Fill)
         .into()
     } else {
-        text(device_type).size(14).into()
+        text(device_type).size(BODY).into()
     };
-    body = body
-        .push(text(lang.tr("Loại máy")).size(13))
-        .push(type_selector);
     let selector: Element<'_, Message> = if editable {
         pick_list(
             android_hub_domain::AndroidVersion::ALL,
             Some(request.android_version),
             |version| Message::EditCreation(Edit::Version(version)),
         )
-        .text_size(14)
+        .text_size(BODY)
         .width(Length::Fill)
         .into()
     } else {
-        text(request.android_version.to_string()).size(14).into()
+        text(request.android_version.to_string()).size(BODY).into()
     };
     body = body
-        .push(text(lang.tr("Phiên bản Android")).size(13))
-        .push(selector);
-    body = body.push(muted(lang.tr(
-        "Phiên bản Android cố định sau khi tạo. Muốn dùng bản khác, hãy tạo máy mới.",
-    )));
-    if let Some(error) = hub.creation_validation() {
+        .push(
+            row![
+                column![text(lang.tr("Loại máy")).size(LABEL), type_selector]
+                    .spacing(6)
+                    .width(Length::Fill),
+                column![
+                    text(match lang {
+                        Language::Vi => "Phiên bản Android",
+                        Language::En => "Android version",
+                    })
+                    .size(LABEL),
+                    selector
+                ]
+                .spacing(6)
+                .width(Length::Fill),
+            ]
+            .spacing(GAP),
+        )
+        .push(muted(lang.tr("Không thể đổi phiên bản sau khi tạo.")));
+    if name_error.is_none()
+        && let Err(error) = request.validate()
+    {
         body = body.push(
             text(lang.tr(&error).to_owned())
                 .size(CAPTION)
                 .style(error_text),
         );
     }
-    if let Some(environment) = &editor.environment {
-        body = body.push(
-            text(lang.tr(if environment.components.is_ok() {
-                "Đã tìm thấy các thành phần SDK và Java."
-            } else {
-                "Thiếu thành phần SDK/Java hoặc cấu hình không còn hợp lệ."
-            }))
-            .size(13),
-        );
-        if let Err(error) = &environment.components {
-            body = body.push(text(lang.diagnostic(error)).size(CAPTION));
+    let mut status = column![].spacing(6);
+    if let Some(env) = &editor.environment {
+        if hub.can_create() {
+            status = status.push(text(lang.tr("Sẵn sàng tạo máy")).size(LABEL));
         }
-        body = body.push(match &environment.image {
-            Ok(Some(_)) => muted(lang.tr("Image đã sẵn sàng")),
+        if let Err(error) = &env.components {
+            status = status.push(text(lang.diagnostic(error)).size(CAPTION).style(error_text));
+        }
+        match &env.image {
             Ok(None) => {
-                let bytes = android_hub_infrastructure::SdkPlan::for_image(request.android_version)
-                    .map(|p| p.download_bytes())
-                    .unwrap_or(0);
-                text(localized_format!(
-                    lang,
-                    "Chưa cài · Tải {:.2} GB",
-                    "Not installed · Download {:.2} GB",
-                    bytes as f64 / 1_000_000_000.
-                ))
-                .size(CAPTION)
+                let message =
+                    match android_hub_infrastructure::SdkPlan::for_image(request.android_version) {
+                        Ok(plan) => localized_format!(
+                            lang,
+                            "Cần tải {:.2} GB",
+                            "Download required · {:.2} GB",
+                            plan.download_bytes() as f64 / 1_000_000_000.
+                        ),
+                        Err(error) => lang.diagnostic(&error).into_owned(),
+                    };
+                status = status.push(text(message).size(LABEL));
             }
-            Err(error) => text(lang.diagnostic(error)).size(CAPTION).style(error_text),
-        });
-        let space = match &environment.available_bytes {
-            Ok(bytes) => localized_format!(
-                lang,
-                "Dung lượng trống: {:.1} GiB",
-                "Available space: {:.1} GiB",
-                *bytes as f64 / 1073741824.
-            ),
-            Err(_) => lang.tr("Chưa đọc được dung lượng trống.").into(),
-        };
-        body = body.push(text(space).size(13));
-    } else {
-        body = body.push(muted(lang.tr("Đang kiểm tra môi trường…")));
+            Err(error) => {
+                status = status.push(text(lang.diagnostic(error)).size(CAPTION).style(error_text))
+            }
+            Ok(Some(_)) => {}
+        }
+        match env.available_bytes {
+            Ok(bytes)
+                if bytes < env.minimum_bytes
+                    || editor.advanced
+                    || matches!(env.image, Ok(None)) =>
+            {
+                let space = localized_format!(
+                    lang,
+                    "Trống {:.1} GiB · Cần ít nhất {:.0} GiB",
+                    "{:.1} GiB free · {:.0} GiB required",
+                    bytes as f64 / 1073741824.,
+                    env.minimum_bytes as f64 / 1073741824.
+                );
+                status = status.push(text(space).size(CAPTION).style(
+                    if bytes < env.minimum_bytes {
+                        error_text
+                    } else {
+                        secondary_text
+                    },
+                ));
+            }
+            Err(_) => {
+                status = status.push(
+                    text(lang.tr("Chưa đọc được dung lượng trống."))
+                        .size(CAPTION)
+                        .style(error_text),
+                )
+            }
+            _ => {}
+        }
+    } else if editor.error.is_none() && !editor.retry_blocked {
+        status = status.push(muted(lang.tr("Đang kiểm tra môi trường…")));
     }
-    body = body.push(muted(lang.tr(
-        "Cần tối thiểu 12 GiB trống để tạo máy; không bảo đảm dung lượng cho game về sau.",
-    )));
-    body = body.push(
-        row![
-            button(text(lang.tr("Kiểm tra lại")).size(CAPTION))
-                .padding(8)
-                .on_press_maybe((!hub.busy).then_some(Message::RefreshCreation)),
-            button(text(lang.tr("Thiết lập SDK")).size(CAPTION))
-                .padding(8)
-                .on_press_maybe((!hub.busy).then_some(Message::CreateSdk)),
-        ]
-        .spacing(8),
-    );
-    body = body.push(
-        button(
-            text(lang.tr(if editor.advanced {
-                "Ẩn cấu hình nâng cao"
-            } else {
-                "Cấu hình nâng cao"
-            }))
-            .size(13),
+    body = body
+        .push(status)
+        .push(
+            row![
+                tool(lang.tr("Kiểm tra lại"), Message::RefreshCreation)
+                    .style(quiet)
+                    .padding(8)
+                    .on_press_maybe((!hub.busy).then_some(Message::RefreshCreation)),
+                tool(lang.tr("Thiết lập SDK"), Message::CreateSdk)
+                    .style(quiet)
+                    .padding(8)
+                    .on_press_maybe((!hub.busy).then_some(Message::CreateSdk)),
+            ]
+            .spacing(8),
         )
-        .padding(8)
-        .on_press_maybe(editable.then_some(Message::EditCreation(Edit::Advanced))),
-    );
+        .push(horizontal_rule(1))
+        .push(
+            button(row![
+                text(lang.tr("Cấu hình nâng cao"))
+                    .size(BODY)
+                    .width(Length::Fill),
+                text(if editor.advanced { "−" } else { "+" }).size(BODY)
+            ])
+            .padding(8)
+            .width(Length::Fill)
+            .style(quiet)
+            .on_press_maybe(editable.then_some(Message::EditCreation(Edit::Advanced))),
+        );
     if editor.advanced && editable {
         let landscape = request.width > request.height;
         let choices = resolution
@@ -186,7 +231,7 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
                         Orientation::Portrait
                     }))
                 )
-                .text_size(13),
+                .text_size(LABEL),
                 pick_list(
                     choices,
                     Some(ResolutionChoice {
@@ -195,18 +240,9 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
                     }),
                     |v| Message::EditCreation(Edit::Resolution(v.resolution))
                 )
-                .text_size(13),
+                .text_size(LABEL),
             ]
             .spacing(GAP),
-        );
-    } else {
-        body = body.push(
-            text(format!(
-                "{} MiB · {} CPU · {} × {} · {} FPS",
-                request.ram_mb, request.cpus, request.width, request.height, request.fps
-            ))
-            .size(CAPTION)
-            .style(secondary_text),
         );
     }
     body = body.push(
@@ -223,7 +259,7 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
         ));
     }
     let actions = row![
-        button(text(lang.tr("Hủy")).size(13))
+        button(text(lang.tr("Hủy")).size(LABEL))
             .padding([9, 14])
             .on_press_maybe((!hub.busy).then_some(Message::CancelModal)),
         Space::with_width(Length::Fill),
@@ -241,7 +277,7 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
                     "Tạo máy"
                 })
             )
-            .size(13)
+            .size(LABEL)
         )
         .padding([9, 14])
         .style(primary)
@@ -253,7 +289,7 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
     container(column![scroll::vertical(body).height(Length::Fill), actions].spacing(16))
         .padding(24)
         .max_width(570)
-        .max_height(680)
+        .max_height(if editor.advanced { 680. } else { 520. })
         .style(|theme| surface(theme, Surface::Base, 16.))
         .into()
 }

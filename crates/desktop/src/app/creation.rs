@@ -71,22 +71,27 @@ impl Editor {
 impl Hub {
     pub(super) fn open_creation(&mut self) -> Task<Message> {
         self.cancel_modal();
-        self.creation = Some(Editor {
-            request: CreateRequest::suggested(
-                self.state
-                    .as_ref()
-                    .map(|s| s.profiles.as_slice())
-                    .unwrap_or(&[]),
-            ),
-            image_review: false,
-            create_after_image: false,
-            advanced: false,
-            start_after: false,
-            environment: None,
-            error: None,
-            retained: None,
-            retry_blocked: false,
-        });
+        if self.creation_draft.is_some() && self.sdk_open {
+            let _ = self.update_sdk(Message::CloseSdk);
+        }
+        self.creation = Some(self.creation_draft.take().unwrap_or_else(|| {
+            Editor {
+                request: CreateRequest::suggested(
+                    self.state
+                        .as_ref()
+                        .map(|s| s.profiles.as_slice())
+                        .unwrap_or(&[]),
+                ),
+                image_review: false,
+                create_after_image: false,
+                advanced: false,
+                start_after: false,
+                environment: None,
+                error: None,
+                retained: None,
+                retry_blocked: false,
+            }
+        }));
         Task::batch([
             self.probe_creation(),
             // Enter the dialog immediately and clear the previous shell focus.
@@ -116,9 +121,14 @@ impl Hub {
             move |result| Message::CreationEnvironment(epoch, result),
         )
     }
-    pub(super) fn creation_validation(&self) -> Option<String> {
+    fn creation_validation(&self) -> Option<String> {
+        self.creation_name_error()
+            .or_else(|| self.creation.as_ref()?.request.validate().err())
+    }
+
+    pub(super) fn creation_name_error(&self) -> Option<String> {
         let editor = self.creation.as_ref()?;
-        if let Err(error) = editor.request.validate() {
+        if let Err(error) = android_hub_domain::Profile::validate_name(&editor.request.name) {
             return Some(error);
         }
         self.state
@@ -336,6 +346,31 @@ mod tests {
             },
         ));
     }
+    #[test]
+    fn sdk_detour_preserves_form_but_requires_fresh_probe() {
+        let mut hub = hub();
+        let _ = hub.update(Message::Create);
+        let _ = hub.update(Message::EditCreation(Edit::Name("Pixel".into())));
+        let _ = hub.update(Message::EditCreation(Edit::Advanced));
+        let _ = hub.update(Message::EditCreation(Edit::Fps(60)));
+        ready(&mut hub);
+        let epoch = hub.creation_epoch;
+        assert!(hub.can_create());
+        let _ = hub.update(Message::CreateSdk);
+        assert!(hub.sdk_open && hub.creation.is_none());
+        let _ = hub.update(Message::Create);
+        let editor = hub.creation.as_ref().unwrap();
+        assert!(editor.advanced && !hub.sdk_open);
+        assert_eq!(editor.request.name, "Pixel");
+        assert_eq!(editor.request.fps, 60);
+        assert_ne!(hub.creation_epoch, epoch);
+        assert!(!hub.can_create() && editor.environment.is_none());
+        ready(&mut hub);
+        assert!(hub.can_create());
+        let _ = hub.update(Message::CancelModal);
+        let _ = hub.update(Message::Create);
+        assert_ne!(hub.creation.as_ref().unwrap().request.name, "Pixel");
+    }
     fn submit(hub: &mut Hub, start: bool) -> u64 {
         let _ = hub.update(Message::Create);
         ready(hub);
@@ -371,6 +406,20 @@ mod tests {
         assert!(hub.creation.is_none() && hub.creation_in_flight.is_none());
         assert_eq!(hub.command_epoch, command);
         assert_eq!(hub.state.as_ref().unwrap().profiles, before);
+    }
+
+    #[test]
+    fn name_errors_are_separate_from_device_configuration_errors() {
+        let mut hub = hub();
+        let _ = hub.update(Message::Create);
+        for name in [" ", "Android 1", " android 1 ", "a\nb", &"a".repeat(49)] {
+            let _ = hub.update(Message::EditCreation(Edit::Name(name.into())));
+            assert!(hub.creation_name_error().is_some());
+        }
+        let _ = hub.update(Message::EditCreation(Edit::Name("Pixel".into())));
+        hub.creation.as_mut().unwrap().request.ram_mb = 0;
+        assert!(hub.creation_name_error().is_none());
+        assert!(hub.creation_validation().is_some());
     }
 
     #[test]

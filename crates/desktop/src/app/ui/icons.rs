@@ -29,10 +29,15 @@ pub(super) enum Icon {
     VolumeDown,
     VolumeUp,
     VolumeMute,
+    Terminal,
+    Success,
+    Info,
+    Error,
+    Warning,
 }
 
 impl Icon {
-    const ALL: [Self; 23] = [
+    const ALL: [Self; 28] = [
         Self::Plus,
         Self::Minus,
         Self::Sidebar,
@@ -56,10 +61,22 @@ impl Icon {
         Self::VolumeDown,
         Self::VolumeUp,
         Self::VolumeMute,
+        Self::Terminal,
+        Self::Success,
+        Self::Info,
+        Self::Error,
+        Self::Warning,
     ];
 
     fn source(self) -> String {
         let shape = match self {
+            Self::Success => r#"<circle cx="10" cy="10" r="8"/><path d="m6 10 2.7 2.7 5.3-5.4"/>"#,
+            Self::Info => r#"<circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6v.2"/>"#,
+            Self::Error => r#"<circle cx="10" cy="10" r="8"/><path d="m7 7 6 6m0-6-6 6"/>"#,
+            Self::Warning => {
+                r#"<path d="M8.6 3a1.6 1.6 0 0 1 2.8 0l7 12a1.6 1.6 0 0 1-1.4 2.4H3A1.6 1.6 0 0 1 1.6 15ZM10 8v3.5M10 14v.2"/>"#
+            }
+            Self::Terminal => r#"<path d="m3 5 5 5-5 5m7 0h7"/>"#,
             Self::Search => r#"<circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/>"#,
             Self::History => r#"<path d="M3 7a7 7 0 1 1-.2 5M3 3v4h4M10 6v4l3 2"/>"#,
             Self::Stop => r#"<path d="M5 5a7 7 0 1 0 10 0M10 2v8"/>"#,
@@ -88,7 +105,7 @@ impl Icon {
                 r#"<rect x="4.5" y="4.5" width="11" height="11" rx="2" fill="black" stroke="none"/>"#
             }
             Self::Rotate => {
-                r#"<rect x="7.5" y="6" width="5" height="8" rx="1"/><path d="M17 8a7 7 0 1 0-1 7M17 3v5h-5"/>"#
+                r#"<rect x="6.75" y="3" width="6.5" height="14" rx="1.5" transform="rotate(45 10 10)"/><path d="M8 1.5Q2.8 2.7 1.3 7.5M1.3 4.5v3h3M12 18.5q5.2-1.2 6.7-6M18.7 15.5v-3h-3"/>"#
             }
             Self::Clipboard => {
                 r#"<path d="M6.5 4H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-1.5"/><rect x="6.5" y="2" width="7" height="4" rx="1"/><path d="M7 10h6M7 13h4"/>"#
@@ -123,6 +140,21 @@ pub(super) fn selected_icon(symbol: Icon, selected: bool) -> Element<'static, Me
 }
 
 fn rendered_icon(symbol: Icon, enabled: bool, selected: bool) -> Element<'static, Message> {
+    colored_icon(symbol, move |theme| {
+        if selected {
+            theme.extended_palette().primary.base.text
+        } else if enabled {
+            theme.palette().text
+        } else {
+            secondary_text(theme).color.unwrap()
+        }
+    })
+}
+
+pub(super) fn colored_icon(
+    symbol: Icon,
+    color: impl Fn(&Theme) -> Color + 'static,
+) -> Element<'static, Message> {
     static HANDLES: OnceLock<[svg::Handle; Icon::ALL.len()]> = OnceLock::new();
     let handles = HANDLES
         .get_or_init(|| Icon::ALL.map(|icon| svg::Handle::from_memory(icon.source().into_bytes())));
@@ -130,20 +162,7 @@ fn rendered_icon(symbol: Icon, enabled: bool, selected: bool) -> Element<'static
         .width(20)
         .height(20)
         .style(move |theme: &Theme, _| svg::Style {
-            color: Some(if selected {
-                theme.extended_palette().primary.base.text
-            } else if enabled {
-                theme.palette().text
-            } else {
-                // SVG tinting does not preserve alpha in every renderer.
-                let foreground = theme.palette().text;
-                let background = theme.palette().background;
-                Color::from_rgb(
-                    foreground.r * 0.4 + background.r * 0.6,
-                    foreground.g * 0.4 + background.g * 0.6,
-                    foreground.b * 0.4 + background.b * 0.6,
-                )
-            }),
+            color: Some(color(theme)),
         })
         .into()
 }

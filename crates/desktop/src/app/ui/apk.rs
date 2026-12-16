@@ -17,7 +17,7 @@ pub(super) fn dialog(hub: &Hub) -> Element<'_, Message> {
     let request = hub.apk_request.as_ref().expect("APK request dialog");
     let lang = hub.language;
     let focus = hub.modal_focus;
-    let mut fields = column![text(lang.tr("Cài APK")).size(22)].spacing(16);
+    let mut fields = column![heading_text(lang.tr("Cài APK"), DIALOG_TITLE)].spacing(16);
     match &request.stage {
         Stage::Picking(target) => {
             fields = fields.push(text(localized_format!(
@@ -35,7 +35,7 @@ pub(super) fn dialog(hub: &Hub) -> Element<'_, Message> {
                 ))
                 .push(
                     text(description(file, lang))
-                        .size(13)
+                        .size(LABEL)
                         .wrapping(text::Wrapping::WordOrGlyph),
                 );
             let mut targets = column![].spacing(8);

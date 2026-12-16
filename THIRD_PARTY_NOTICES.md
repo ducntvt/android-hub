@@ -11,6 +11,13 @@ notice **2018 The Android Open Source Project** and an **Apache License 2.0** he
 Keep that header with the file. The license text is available from
 [Apache](https://www.apache.org/licenses/LICENSE-2.0).
 
+## Inter
+
+The sidebar wordmark and notification cards use the unmodified Regular, Medium,
+SemiBold and Bold TTF files from [Inter 4.1](https://github.com/rsms/inter/releases/tag/v4.1).
+The [bundled notices](crates/desktop/assets/THIRD-PARTY-NOTICES.txt) include the
+copyright and SIL Open Font License 1.1.
+
 ## Cargo dependencies
 
 The app uses Iced/wgpu, Tokio, Tonic/Prost, objc2, rfd, serialization, hashing,

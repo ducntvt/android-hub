@@ -22,10 +22,12 @@ Default SDK: `~/Library/Android/sdk`. Default Java home:
 Review and accept SDK licenses yourself when prompted by SDK Manager.
 
 Hub checks required files, nonempty payloads and executable permissions. These
-checks do not prove a successful boot or that every game is compatible. Java is
+checks do not prove a successful boot or that every app is compatible. Java is
 needed to create devices; starting an existing device does not use avdmanager.
 
 ## 2. Select paths in Hub
+
+In builds after v0.5.0, expand **Paths and details** at the top of **SDK setup** to edit either path. It opens automatically if verification fails.
 
 Open **Hub settings → SDK setup**. With all devices stopped, enter the absolute
 SDK path and choose **Verify and save SDK**. Enter the Java home and choose
@@ -59,10 +61,10 @@ startup-file exports. Prefer the settings UI for everyday use.
 
 Each device starts clean. Accounts and apps are not copied between devices. Device
 creation requires at least 12 GiB free on the AVD filesystem; this is an admission
-threshold, not reserved space or a guarantee of room for future games.
+threshold, not reserved space or a guarantee of room for future apps.
 
-Configure CPU/RAM/resolution/orientation/FPS while stopped. Available FPS limits
-are 15/30/60/90/120, default 30. Actual game FPS may be lower. Start with a modest
+Stop the device to change orientation. In builds after v0.5.0, expand **Advanced settings** for CPU, RAM, supported resolutions and FPS. Collapsing it preserves unsaved edits. Available FPS limits
+are 15/30/60/90/120, default 30. Actual FPS may be lower. Start with a modest
 limit and increase only after checking host load and display refresh rate.
 
 Closing Hub normally stops registered engines; failed shutdown keeps Hub open for
@@ -99,7 +101,7 @@ independent data roots or manage it manually with another tool.
 If an external SDK manager changes a bound image, Hub blocks operations that need
 that identity. Restore the original image/revision; changing the device's version
 field is not a recovery procedure. Play Store presence does not guarantee account,
-game or service compatibility on every Android version.
+app or service compatibility on every Android version.
 
 ## Data, backups and removal
 
@@ -159,6 +161,14 @@ accepts this omission while retaining image validation. After installing a build
 containing the fix, reopen Hub and create a new device. Incomplete files from the
 failed attempt remain retained, not automatically registered or deleted. Do not
 reset the SDK or remove the whole app data directory to work around this error.
+
+Select a device and click **Logs** at the bottom left of the device workspace to open or close the panel.
+**Emulator** shows the end of the current engine log even after the device stops.
+With the device running and ADB connected, choose **Crash** for the Android crash
+buffer or **Logcat** for recent system and app events. The panel reads up to
+200 recent lines (64 KiB) every three seconds while open. Use **Pause** to
+inspect a snapshot and **Copy** to copy its contents. Review private data before
+sharing. Hub does not save a copy of Logcat to disk.
 
 Before starting an engine, a log of at least 8 MiB rotates to `.log.1`; Hub keeps up
 to three rotated logs. It does not truncate a running session's log, which can grow

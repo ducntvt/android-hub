@@ -136,6 +136,7 @@ impl Hub {
                 let previous_toast = self.feedback.toast.as_ref().map(|n| n.id);
                 let task = self.update_normal(message);
                 self.reconcile_connectivity();
+                self.reconcile_logs();
                 self.modal_transition(was_modal);
                 let timer = match self.feedback.toast.as_ref().map(|n| n.id) {
                     Some(id) if Some(id) != previous_toast => Task::perform(
@@ -197,6 +198,31 @@ impl Hub {
             Message::ConfirmUninstall => return self.confirm_uninstall(),
             Message::FormTab(backwards) if self.uninstall.is_some() => {
                 return shortcuts::focus(backwards, true);
+            }
+            Message::ToggleLogs => {
+                self.logs.open = !self.logs.open;
+                self.logs.reset();
+            }
+            Message::LogSource(source) if self.logs.open => {
+                self.logs.source = source;
+                self.logs.reset();
+            }
+            Message::PauseLogs if self.logs.open => {
+                self.logs.paused = !self.logs.paused;
+                self.logs.epoch += 1;
+            }
+            Message::LogsLoaded(epoch, value)
+                if epoch == self.logs.epoch && self.logs.open && !self.logs.paused =>
+            {
+                self.logs.failed = value.is_none();
+                if let Some(value) = value {
+                    self.logs.content = Some(value);
+                }
+            }
+            Message::CopyLogs if self.logs.open => {
+                if let Some(value) = &self.logs.content {
+                    return iced::clipboard::write(value.clone());
+                }
             }
             Message::CheckConnectivity => self.start_connectivity(),
             Message::CancelConnectivity => self.connectivity = None,
@@ -780,6 +806,8 @@ impl Hub {
                 }
                 self.removed_open = false;
             }
+            Message::ToggleSettingsAdvanced => self.settings_advanced = !self.settings_advanced,
+            Message::ToggleSdkPaths => self.sdk_paths_open = !self.sdk_paths_open,
             Message::ToggleSettingsData => self.settings_data_open = !self.settings_data_open,
             Message::ToggleSettingsDiagnostics => {
                 self.settings_diagnostics_open = !self.settings_diagnostics_open;
@@ -969,7 +997,7 @@ impl Hub {
                 if epoch != self.input_epoch || generation.is_none() {
                     return Task::none();
                 }
-                if matches!(input, Input::Mouse { down: true, .. })
+                if matches!(input, Input::Mouse { down: true, .. } | Input::Drag { .. })
                     && self.busy
                     && self.selected.as_ref() != Some(&id)
                 {
@@ -1049,7 +1077,10 @@ impl Hub {
                                 self.choose(id);
                             }
                         }
-                        self.sync_displays();
+                        self.sync_displays_for_start(match &work {
+                            Work::Start(id) => Some(id.as_str()),
+                            _ => None,
+                        });
                         if matches!(work, Work::Initialize)
                             && let Some(note) = &self.location_notice
                         {
@@ -1165,7 +1196,14 @@ impl Hub {
             Message::Created(epoch, start, result) if self.creation_in_flight == Some(epoch) => {
                 return self.creation_finished(start, result);
             }
-            Message::CreateSdk if !self.busy && self.creation.is_some() => {
+            Message::CreateSdk
+                if !self.busy && self.creation.is_some() && !self.creation_image_review() =>
+            {
+                // A detour through setup must never carry an old environment check.
+                self.creation_draft = self.creation.take().map(|mut editor| {
+                    editor.environment = None;
+                    editor
+                });
                 self.cancel_modal();
                 return self.update_normal(Message::OpenSdk);
             }

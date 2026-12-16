@@ -8,9 +8,13 @@
 
 **English** · [Tiếng Việt](README.vi.md) &nbsp; | &nbsp; [Download the latest release](https://github.com/ducntvt/android-hub/releases/latest) · [Setup guide](docs/SETUP.md) · [Changelog](CHANGELOG.md)
 
-Android Hub brings phones and tablets powered by Android Emulator into one window.
-Compare the same app on Android 12 and 16, or check how a layout adapts from phone to tablet.
-Each device has its own storage and keeps its apps, accounts and settings between sessions.
+Use Android apps on your Mac in one window. Create a phone or tablet, then open
+one device or use two side by side. Each keeps its own apps, accounts and settings
+between sessions.
+
+> **After v0.5.0** · In source builds, expand **Advanced settings** to tune
+> performance and **SDK setup → Paths and details** to edit SDK or Java paths.
+> In v0.5.0 these fields appear directly in device settings and SDK setup.
 
 ## Install on macOS
 
@@ -57,7 +61,7 @@ The app ships without the Android SDK, Java or system images. We recommend using
 | Manage storage | Open **SDK setup** to inspect installed Android versions and remove unused Hub-managed images once all references are cleared. |
 
 Each screen fits the window automatically. Hub supports English and Vietnamese with light, dark and system themes.
-Game compatibility, Google Play availability and actual frame rates depend on the app, system image and Mac.
+App compatibility, Google Play availability and actual frame rates depend on the app, system image and Mac.
 Choosing 90 or 120 FPS sets a requested limit. Key mapping, multi-touch, cloning and live snapshots are unavailable.
 
 ## Updates and device data
@@ -99,8 +103,9 @@ Use `ANDROID_HUB_ROOT` to isolate test data as described in the [setup guide](do
 <details>
 <summary>CI and releases</summary>
 
-PRs and pushes to `main`/`develop` run the shared checks and app packaging on
-macOS ARM64. Rust is pinned in `rust-toolchain.toml`. Pushing a regular `v*` tag
+On Apple Silicon, run `bash scripts/install-mac-ci.sh` once per clone to check
+and package feature and develop commits before pushing. GitHub runs the Android
+helper checks for develop and keeps macOS checks for main PRs. Rust is pinned in `rust-toolchain.toml`. Pushing a regular `v*` tag
 validates its version, main ancestry and changelog, reruns CI, then publishes a
 release with verified app ZIP, DMG, install notes and checksums. See [release preparation](docs/RELEASING.md) before tagging.
 
@@ -111,7 +116,7 @@ Tags created this way only run tag validation on GitHub.
 
 </details>
 
-[Development](docs/DEVELOPMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/PLAN.md) · [Contributing](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)
+[Development](docs/DEVELOPMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)
 
 The repository owner controls access and redistribution. This project grants no general open-source license.
 [Third-party components](THIRD_PARTY_NOTICES.md) retain their own licenses.

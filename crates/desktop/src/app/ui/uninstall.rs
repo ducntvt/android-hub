@@ -6,8 +6,8 @@ pub(super) fn dialog(hub: &Hub) -> Element<'_, Message> {
     let state = hub.uninstall.as_ref().unwrap();
     let active = state.confirmed;
     let mut body = column![
-        text(lang.tr("Gỡ cài đặt Android Hub")).size(22),
-        text(lang.tr("Xóa vĩnh viễn máy Android, game, tài khoản, SDK do Hub quản lý, cấu hình và cache. Không thể hoàn tác.")).size(BODY),
+        heading_text(lang.tr("Gỡ cài đặt Android Hub"), DIALOG_TITLE),
+        text(lang.tr("Xóa vĩnh viễn máy Android, ứng dụng, tài khoản, SDK do Hub quản lý, cấu hình và cache. Không thể hoàn tác.")).size(BODY),
         muted(lang.tr("SDK/Java bên ngoài, source và các bản app khác được giữ nguyên.")),
     ].spacing(12);
     if let Some(plan) = &state.plan {

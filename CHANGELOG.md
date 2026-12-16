@@ -5,6 +5,28 @@ see [Releasing](docs/RELEASING.md).
 
 ## Unreleased
 
+## [0.6.0] - 2026-12-16
+
+- Open the device log panel to inspect emulator output, crash reports and
+  Logcat without leaving the workspace.
+- Cold starts spend less time waiting for Android readiness and retry the
+  first display connection when the emulator port is still opening.
+- Android screens stay centered after resizing or rotating. The startup
+  spinner and tooltip edges are smoother.
+- Look for the hummingbird icon in the Dock and sidebar. Notifications now
+  pair status icons with clearer text and show device or file names separately.
+- A more compact sidebar and creation form leave more room for Android.
+  Return from SDK setup without losing your draft. Save and discard stay
+  visible while scrolling through edited device settings.
+
+- Shorter setup and workspace instructions in English and Vietnamese. Expand
+  **Advanced settings** for device specifications or **Paths and details** in
+  SDK setup to edit SDK and Java paths. Verification errors reveal the fields.
+
+- Existing v0.5.0 device profiles, data and Android system images remain
+  compatible. No migration is required. The experimental shared-memory
+  display transport (MMAP) remains limited to debug builds.
+
 ## [0.5.0] - 2026-12-14
 
 - Use the speaker buttons below each running Android device to lower, raise

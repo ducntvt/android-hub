@@ -28,10 +28,10 @@ pub(super) fn review(hub: &Hub) -> Element<'_, Message> {
                         package.revision,
                         package.bytes as f64 / 1_000_000.
                     ))
-                    .size(13),
+                    .size(LABEL),
                 )
                 .push(
-                    button(text(lang.tr("Tải lại cache gói này")).size(11))
+                    button(text(lang.tr("Tải lại cache gói này")).size(LABEL))
                         .padding(5)
                         .on_press_maybe((!hub.busy).then_some(Message::AskSdkCacheReset(index))),
                 );
@@ -39,8 +39,8 @@ pub(super) fn review(hub: &Hub) -> Element<'_, Message> {
         if let Some(index) = hub.sdk_cache_reset
             && let Some(package) = plan.summaries().get(index)
         {
-            content = content.push(text(localized_format!(lang, "Giữ cache cũ của {} trong thư mục riêng? Lần thử tiếp theo sẽ tải lại gói này (tối đa {:.0} MB). Không xóa SDK đã hoàn tất.", "Set aside the old cache for {}? The next attempt will download this package again (up to {:.0} MB). Completed SDKs are not deleted.", package.name, package.bytes as f64 / 1_000_000.)).size(13))
-                .push(row![button(text(lang.tr("Giữ riêng và tải lại sau")).size(13)).padding(8).on_press_maybe((!hub.busy).then_some(Message::ConfirmSdkCacheReset)), button(text(lang.tr("Bỏ qua")).size(13)).padding(8).on_press_maybe((!hub.busy).then_some(Message::CancelSdkCacheReset))].spacing(8));
+            content = content.push(text(localized_format!(lang, "Giữ cache cũ của {} trong thư mục riêng? Lần thử tiếp theo sẽ tải lại gói này (tối đa {:.0} MB). Không xóa SDK đã hoàn tất.", "Set aside the old cache for {}? The next attempt will download this package again (up to {:.0} MB). Completed SDKs are not deleted.", package.name, package.bytes as f64 / 1_000_000.)).size(LABEL))
+                .push(row![button(text(lang.tr("Giữ riêng và tải lại sau")).size(LABEL)).padding(8).on_press_maybe((!hub.busy).then_some(Message::ConfirmSdkCacheReset)), button(text(lang.tr("Bỏ qua")).size(LABEL)).padding(8).on_press_maybe((!hub.busy).then_some(Message::CancelSdkCacheReset))].spacing(8));
         }
         content = content.push(
             text(localized_format!(
@@ -49,7 +49,7 @@ pub(super) fn review(hub: &Hub) -> Element<'_, Message> {
                 "Download: {:.2} GB. Additional space is needed for extraction.",
                 plan.download_bytes() as f64 / 1_000_000_000.
             ))
-            .size(13),
+            .size(LABEL),
         );
         for (index, license) in plan.licenses().iter().enumerate() {
             content = content.push(
@@ -74,7 +74,7 @@ pub(super) fn review(hub: &Hub) -> Element<'_, Message> {
                 .push(text(&license.id).size(BODY))
                 .push(
                     container(scroll::vertical(
-                        text(&license.text).size(13).width(Length::Fill),
+                        text(&license.text).size(LABEL).width(Length::Fill),
                     ))
                     .padding(12)
                     .height(280)
@@ -133,7 +133,7 @@ pub(super) fn review(hub: &Hub) -> Element<'_, Message> {
                     .size(CAPTION),
                 )
                 .push(
-                    button(text(lang.tr("Hủy chuẩn bị SDK")).size(13))
+                    button(text(lang.tr("Hủy chuẩn bị SDK")).size(LABEL))
                         .padding(10)
                         .on_press(Message::CancelSdkSetup),
                 );
@@ -147,7 +147,7 @@ pub(super) fn review(hub: &Hub) -> Element<'_, Message> {
                     } else {
                         "Tải và chuẩn bị SDK"
                     }))
-                    .size(13),
+                    .size(LABEL),
                 )
                 .style(primary)
                 .padding(10)
@@ -176,13 +176,18 @@ pub(super) fn review(hub: &Hub) -> Element<'_, Message> {
         iced::widget::tooltip::Position::Bottom,
     );
     side_panel(
-        panel_header(
+        panels::header(
             lang.tr(if image.is_some() {
                 "Cài image Android"
             } else {
                 "Chuẩn bị SDK mới"
             }),
             back,
+            if hub.creation_image_review() {
+                DIALOG_TITLE
+            } else {
+                SECTION
+            },
         ),
         content,
         520.,
@@ -199,7 +204,20 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     let java_editable = !hub.busy && !java_overridden;
     let stopped = hub.state.as_ref().is_some_and(|s| s.runtime.is_empty());
     let editable = !hub.busy && !overridden;
-    let mut content = column![].spacing(14);
+    let details_open = hub.sdk_paths_open;
+    let mut content = column![settings::disclosure(
+        lang.tr("Đường dẫn và thông số"),
+        details_open,
+        Message::ToggleSdkPaths,
+    )]
+    .spacing(14);
+    if hub.creation_draft.is_some() {
+        content = content.push(
+            tool(lang.tr("Quay lại tạo máy"), Message::Create)
+                .width(Length::Fill)
+                .on_press_maybe((!hub.busy && !hub.stale).then_some(Message::Create)),
+        );
+    }
     let mut images = column![
         tool(
             lang.tr(if hub.images_loading {
@@ -219,7 +237,12 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
         Ok(items) => {
             for item in items {
                 let mut details = column![
-                    text(format!("{} · API {}", item.version, item.version.api())).size(BODY)
+                    text(if details_open {
+                        format!("{} · API {}", item.version, item.version.api())
+                    } else {
+                        item.version.to_string()
+                    })
+                    .size(BODY)
                 ]
                 .spacing(6);
                 if let Some(error) = &item.error {
@@ -227,10 +250,14 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
                         details.push(text(lang.diagnostic(error)).size(CAPTION).style(error_text));
                 } else if let Some([major, minor, micro]) = item.revision {
                     details = details.push(
-                        text(format!(
-                            "{} · r{major}.{minor}.{micro}",
-                            lang.tr("Image đã sẵn sàng")
-                        ))
+                        text(if details_open {
+                            format!(
+                                "{} · r{major}.{minor}.{micro}",
+                                lang.tr("Đã có bản Android này")
+                            )
+                        } else {
+                            lang.tr("Đã có bản Android này").to_owned()
+                        })
                         .size(CAPTION)
                         .style(secondary_text),
                     );
@@ -313,7 +340,6 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     images = images.push(muted(lang.tr(
         "Image đã cài tách biệt với cache tải. Hub không tự gỡ image khi xóa máy.",
     )));
-    content = content.push(section(lang.tr("Phiên bản Android"), images));
     if !stopped {
         content = content.push(
             text(lang.tr("Dừng tất cả máy trước khi lưu SDK hoặc Java."))
@@ -322,15 +348,36 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
         );
     }
     let mut sdk = column![
-        muted(lang.tr("Đường dẫn Android SDK đã cài")),
-        path_field(
-            &hub.sdk_draft,
-            "/Users/…/Library/Android/sdk",
-            editable,
-            Message::SdkPath
-        ),
+        if details_open {
+            column![
+                muted(lang.tr("Đường dẫn Android SDK đã cài")),
+                path_field(
+                    &hub.sdk_draft,
+                    "/Users/…/Library/Android/sdk",
+                    editable,
+                    Message::SdkPath
+                ),
+            ]
+            .push_maybe(
+                hub.sdk_verified
+                    .then(|| muted(lang.tr("Đã kiểm tra và lưu"))),
+            )
+            .spacing(8)
+        } else {
+            column![hint(
+                muted(lang.tr(if hub.sdk_verified {
+                    "Đã kiểm tra và lưu"
+                } else if hub.sdk_draft.trim().is_empty() {
+                    "Chưa chọn đường dẫn"
+                } else {
+                    "Đã chọn thư mục"
+                })),
+                &hub.sdk_draft,
+                iced::widget::tooltip::Position::Top,
+            )]
+        },
         tool(lang.tr("Kiểm tra và lưu SDK"), Message::SaveSdk)
-            .style(primary)
+            .style(pill)
             .on_press_maybe((editable && stopped).then_some(Message::SaveSdk)),
     ]
     .spacing(10);
@@ -346,25 +393,50 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     );
     content = content.push(section("Android SDK", sdk));
     let mut java = column![
-        muted("Java 17+ · ARM64"),
-        path_field(
-            &hub.java_draft,
-            "/…/Contents/Home",
-            java_editable,
-            Message::JavaPath
-        ),
-        text(lang.tr("Chọn thư mục chứa bin/java."))
-            .size(CAPTION)
-            .style(secondary_text),
+        if details_open {
+            column![
+                muted("Java 17+ · ARM64"),
+                path_field(
+                    &hub.java_draft,
+                    "/…/Contents/Home",
+                    java_editable,
+                    Message::JavaPath
+                ),
+                text(lang.tr("Chọn thư mục chứa bin/java."))
+                    .size(CAPTION)
+                    .style(secondary_text),
+            ]
+            .push_maybe(
+                hub.java_verified
+                    .then(|| muted(lang.tr("Đã kiểm tra và lưu"))),
+            )
+            .spacing(8)
+        } else {
+            column![hint(
+                muted(lang.tr(if hub.java_verified {
+                    "Đã kiểm tra và lưu"
+                } else if hub.java_draft.trim().is_empty() {
+                    "Chưa chọn đường dẫn"
+                } else {
+                    "Đã chọn thư mục"
+                })),
+                &hub.java_draft,
+                iced::widget::tooltip::Position::Top,
+            )]
+        },
         tool(lang.tr("Kiểm tra và lưu Java"), Message::SaveJava)
-            .style(primary)
+            .style(pill)
             .on_press_maybe((java_editable && stopped).then_some(Message::SaveJava)),
     ]
     .spacing(10);
     if java_overridden {
         java = java.push(muted(lang.tr("Biến môi trường Java đang ưu tiên. Bỏ ANDROID_HUB_JAVA_HOME/P0_JAVA_HOME rồi mở lại Hub để đổi Java tại đây.")));
     }
-    content = content.push(section("Java home", java));
+    content = content
+        .push(horizontal_rule(1))
+        .push(section("Java", java))
+        .push(horizontal_rule(1));
+    content = content.push(section(lang.tr("Phiên bản Android"), images));
     let mut catalog = column![
         tool(
             lang.tr(if hub.managed_loading {

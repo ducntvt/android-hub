@@ -134,7 +134,7 @@ impl Hub {
                         self.accepted_licenses.clear();
                         self.sdk_review_open = false;
                         let title = if installed.reused {
-                            "Image đã sẵn sàng"
+                            "Đã có bản Android này"
                         } else {
                             "Đã cài image Android"
                         };
@@ -157,12 +157,18 @@ impl Hub {
                 self.history_open = false;
                 self.sdk_open = true;
                 self.sdk_details = false;
+                self.sdk_paths_open = false;
+                self.sdk_verified = false;
+                self.java_verified = false;
                 self.sdk_review_open = false;
                 self.sdk_cache_reset = None;
                 self.accepted_licenses.clear();
                 match self.backend.java_home() {
                     Ok(path) => self.java_draft = path.to_string_lossy().into_owned(),
-                    Err(error) => self.error("Thao tác chưa hoàn tất", error),
+                    Err(error) => {
+                        self.sdk_paths_open = true;
+                        self.error("Thao tác chưa hoàn tất", error)
+                    }
                 }
                 self.sdk_draft = self.backend.sdk.to_string_lossy().into_owned();
                 self.settings_open = false;
@@ -451,6 +457,8 @@ impl Hub {
                         self.backend.sdk = sdk;
                         self.sdk_draft = self.backend.sdk.to_string_lossy().into_owned();
                         self.java_draft = java.to_string_lossy().into_owned();
+                        self.sdk_verified = false;
+                        self.java_verified = false;
                         self.location_notice =
                             Some("Đã chọn SDK và Java; lựa chọn được lưu cho lần mở sau.".into());
                         self.images_loading = false;
@@ -466,9 +474,16 @@ impl Hub {
                 }
             }
             Message::ToggleSdkDetails if self.sdk_open => self.sdk_details = !self.sdk_details,
-            Message::SdkPath(path) if !self.busy => self.sdk_draft = path,
-            Message::JavaPath(path) if !self.busy => self.java_draft = path,
+            Message::SdkPath(path) if !self.busy => {
+                self.sdk_draft = path;
+                self.sdk_verified = false;
+            }
+            Message::JavaPath(path) if !self.busy => {
+                self.java_draft = path;
+                self.java_verified = false;
+            }
             Message::SaveJava if !self.busy => {
+                self.java_verified = false;
                 self.command_epoch = self.command_epoch.wrapping_add(1);
                 self.clear_backup_selection();
                 self.busy = true;
@@ -486,6 +501,7 @@ impl Hub {
             }
             Message::JavaSaved(result) => {
                 self.busy = false;
+                self.java_verified = result.is_ok();
                 match result {
                     Ok(path) => {
                         self.java_draft = path.to_string_lossy().into_owned();
@@ -495,10 +511,14 @@ impl Hub {
                         self.busy = true;
                         return Self::task(self.backend.clone(), Work::Initialize);
                     }
-                    Err(error) => self.error("Thao tác chưa hoàn tất", error),
+                    Err(error) => {
+                        self.sdk_paths_open = true;
+                        self.error("Không thể lưu đường dẫn Java", error)
+                    }
                 }
             }
             Message::SaveSdk if !self.busy => {
+                self.sdk_verified = false;
                 self.command_epoch = self.command_epoch.wrapping_add(1);
                 self.clear_backup_selection();
                 self.busy = true;
@@ -516,8 +536,12 @@ impl Hub {
             }
             Message::SdkSaved(result) => {
                 self.busy = false;
+                self.sdk_verified = result.is_ok();
                 match result {
                     Ok(sdk) => {
+                        if self.backend.sdk != sdk {
+                            self.java_verified = false;
+                        }
                         self.backend.sdk = sdk;
                         self.sdk_draft = self.backend.sdk.to_string_lossy().into_owned();
                         self.location_notice = Some(
@@ -533,7 +557,10 @@ impl Hub {
                             Self::task(self.backend.clone(), Work::Initialize),
                         ]);
                     }
-                    Err(error) => self.error("Thao tác chưa hoàn tất", error),
+                    Err(error) => {
+                        self.sdk_paths_open = true;
+                        self.error("Không thể lưu đường dẫn SDK", error)
+                    }
                 }
             }
             _ => {}

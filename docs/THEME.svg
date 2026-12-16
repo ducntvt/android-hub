@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1192" viewBox="0 0 1120 1192" role="img" aria-labelledby="title desc">
+<title id="title">Android Hub · Màu sắc và kiểu chữ sáng và tối</title>
+<desc id="desc">Hai cột so sánh màu nền, chữ, trạng thái và các nút. Mỗi mẫu chữ ghi cỡ chữ và độ đậm.</desc>
+<style>@font-face{font-family:Inter;font-weight:700;src:url("../crates/desktop/assets/inter/Inter-Bold.ttf") format("truetype")}
+@font-face{font-family:Inter;font-weight:600;src:url("../crates/desktop/assets/inter/Inter-SemiBold.ttf") format("truetype")}
+@font-face{font-family:Inter;font-weight:500;src:url("../crates/desktop/assets/inter/Inter-Medium.ttf") format("truetype")}
+@font-face{font-family:Inter;font-weight:400;src:url("../crates/desktop/assets/inter/Inter-Regular.ttf") format("truetype")}
+text{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}.hex{font-family:Menlo,monospace}.inter{font-family:Inter,"Helvetica Neue",Arial,sans-serif}</style>
+<rect x="0" y="0" width="560" height="1192" rx="0" fill="#FFFFFF" stroke="none" stroke-opacity="1"/>
+<text x="36" y="44" font-size="14" fill="#2563EB" font-weight="700" text-anchor="start" class="">ANDROID HUB</text>
+<text x="36" y="91" font-size="32" fill="#212429" font-weight="650" text-anchor="start" class="">Giao diện sáng</text>
+<rect x="36" y="122" width="58" height="30" rx="7" fill="#FFFFFF" stroke="#212429" stroke-opacity="0.17"/>
+<text x="112" y="143" font-size="17" fill="#212429" font-weight="400" text-anchor="start" class="">Nền chính</text>
+<text x="524" y="143" font-size="16" fill="#5A6678" font-weight="400" text-anchor="end" class="hex">#FFFFFF</text>
+<rect x="36" y="166" width="58" height="30" rx="7" fill="#F5F7FB" stroke="#212429" stroke-opacity="0.17"/>
+<text x="112" y="187" font-size="17" fill="#212429" font-weight="400" text-anchor="start" class="">Thanh bên và bảng cài đặt</text>
+<text x="524" y="187" font-size="16" fill="#5A6678" font-weight="400" text-anchor="end" class="hex">#F5F7FB</text>
+<rect x="36" y="210" width="58" height="30" rx="7" fill="#E9EDF3" stroke="#212429" stroke-opacity="0.17"/>
+<text x="112" y="231" font-size="17" fill="#212429" font-weight="400" text-anchor="start" class="">Giá trị chỉ đọc</text>
+<text x="524" y="231" font-size="16" fill="#5A6678" font-weight="400" text-anchor="end" class="hex">#E9EDF3</text>
+<rect x="36" y="254" width="58" height="30" rx="7" fill="#E1EBFC" stroke="#212429" stroke-opacity="0.17"/>
+<text x="112" y="275" font-size="17" fill="#212429" font-weight="400" text-anchor="start" class="">Máy đang chọn</text>
+<text x="524" y="275" font-size="16" fill="#5A6678" font-weight="400" text-anchor="end" class="hex">#E1EBFC</text>
+<rect x="36" y="298" width="58" height="30" rx="7" fill="#1E2126" stroke="#212429" stroke-opacity="0.17"/>
+<text x="112" y="319" font-size="17" fill="#212429" font-weight="400" text-anchor="start" class="">Viền màn hình Android</text>
+<text x="524" y="319" font-size="16" fill="#5A6678" font-weight="400" text-anchor="end" class="hex">#1E2126</text>
+<rect x="36" y="342" width="58" height="30" rx="7" fill="#212429" stroke="#212429" stroke-opacity="0.17"/>
+<text x="112" y="363" font-size="17" fill="#212429" font-weight="400" text-anchor="start" class="">Chữ và biểu tượng</text>
+<text x="524" y="363" font-size="16" fill="#5A6678" font-weight="400" text-anchor="end" class="hex">#212429</text>
+<rect x="36" y="386" width="58" height="30" rx="7" fill="#5A6678" stroke="#212429" stroke-opacity="0.17"/>
+<text x="112" y="407" font-size="17" fill="#212429" font-weight="400" text-anchor="start" class="">Chú thích và gợi ý</text>
+<text x="524" y="407" font-size="16" fill="#5A6678" font-weight="400" text-anchor="end" class="hex">#5A6678</text>
+<rect x="36" y="430" width="58" height="30" rx="7" fill="#2563EB" stroke="#212429" stroke-opacity="0.17"/>
+<text x="112" y="451" font-size="17" fill="#212429" font-weight="400" text-anchor="start" class="">Thao tác chính và focus</text>
+<text x="524" y="451" font-size="16" fill="#5A6678" font-weight="400" text-anchor="end" class="hex">#2563EB</text>
+<rect x="36" y="474" width="58" height="30" rx="7" fill="#146A42" stroke="#212429" stroke-opacity="0.17"/>
+<text x="112" y="495" font-size="17" fill="#212429" font-weight="400" text-anchor="start" class="">Thành công</text>
+<text x="524" y="495" font-size="16" fill="#5A6678" font-weight="400" text-anchor="end" class="hex">#146A42</text>
+<rect x="36" y="518" width="58" height="30" rx="7" fill="#824E08" stroke="#212429" stroke-opacity="0.17"/>
+<text x="112" y="539" font-size="17" fill="#212429" font-weight="400" text-anchor="start" class="">Cảnh báo</text>
+<text x="524" y="539" font-size="16" fill="#5A6678" font-weight="400" text-anchor="end" class="hex">#824E08</text>
+<rect x="36" y="562" width="58" height="30" rx="7" fill="#AA2323" stroke="#212429" stroke-opacity="0.17"/>
+<text x="112" y="583" font-size="17" fill="#212429" font-weight="400" text-anchor="start" class="">Lỗi và xóa dữ liệu</text>
+<text x="524" y="583" font-size="16" fill="#5A6678" font-weight="400" text-anchor="end" class="hex">#AA2323</text>
+<rect x="36" y="622" width="488" height="1" rx="0" fill="#E9EDF3" stroke="none" stroke-opacity="1"/>
+<text x="36" y="661" font-size="14" fill="#5A6678" font-weight="650" text-anchor="start" class="">THAO TÁC</text>
+<rect x="36" y="684" width="114" height="43" rx="10" fill="#2563EB" stroke="#2563EB" stroke-opacity="1"/>
+<text x="93" y="711" font-size="16" fill="#FFFFFF" font-weight="400" text-anchor="middle" class="">Tạo máy</text>
+<text x="93" y="755" font-size="14" fill="#5A6678" font-weight="400" text-anchor="middle" class="">Chính</text>
+<rect x="160" y="684" width="114" height="43" rx="10" fill="#FFFFFF" stroke="#CCCCCD" stroke-opacity="1"/>
+<text x="217" y="711" font-size="16" fill="#212429" font-weight="400" text-anchor="middle" class="">Hủy</text>
+<text x="217" y="755" font-size="14" fill="#5A6678" font-weight="400" text-anchor="middle" class="">Phụ</text>
+<rect x="284" y="684" width="114" height="43" rx="10" fill="#D2ACAC" stroke="#AA2323" stroke-opacity="1"/>
+<text x="341" y="711" font-size="16" fill="#212429" font-weight="400" text-anchor="middle" class="">Xóa máy</text>
+<text x="341" y="755" font-size="14" fill="#5A6678" font-weight="400" text-anchor="middle" class="">Xóa</text>
+<rect x="408" y="684" width="114" height="43" rx="10" fill="#E9EDF3" stroke="#212429" stroke-opacity="0.2"/>
+<text x="465" y="711" font-size="16" fill="#5A6678" font-weight="400" text-anchor="middle" class="">Tạo máy</text>
+<text x="465" y="755" font-size="14" fill="#5A6678" font-weight="400" text-anchor="middle" class="">Đã khóa</text>
+<rect x="560" y="0" width="560" height="1192" rx="0" fill="#181B21" stroke="none" stroke-opacity="1"/>
+<text x="596" y="44" font-size="14" fill="#78AAFF" font-weight="700" text-anchor="start" class="">ANDROID HUB</text>
+<text x="596" y="91" font-size="32" fill="#ECEFF5" font-weight="650" text-anchor="start" class="">Giao diện tối</text>
+<rect x="596" y="122" width="58" height="30" rx="7" fill="#181B21" stroke="#ECEFF5" stroke-opacity="0.17"/>
+<text x="672" y="143" font-size="17" fill="#ECEFF5" font-weight="400" text-anchor="start" class="">Nền chính</text>
+<text x="1084" y="143" font-size="16" fill="#B0BBCC" font-weight="400" text-anchor="end" class="hex">#181B21</text>
+<rect x="596" y="166" width="58" height="30" rx="7" fill="#1F232B" stroke="#ECEFF5" stroke-opacity="0.17"/>
+<text x="672" y="187" font-size="17" fill="#ECEFF5" font-weight="400" text-anchor="start" class="">Thanh bên và bảng cài đặt</text>
+<text x="1084" y="187" font-size="16" fill="#B0BBCC" font-weight="400" text-anchor="end" class="hex">#1F232B</text>
+<rect x="596" y="210" width="58" height="30" rx="7" fill="#2C323C" stroke="#ECEFF5" stroke-opacity="0.17"/>
+<text x="672" y="231" font-size="17" fill="#ECEFF5" font-weight="400" text-anchor="start" class="">Giá trị chỉ đọc</text>
+<text x="1084" y="231" font-size="16" fill="#B0BBCC" font-weight="400" text-anchor="end" class="hex">#2C323C</text>
+<rect x="596" y="254" width="58" height="30" rx="7" fill="#273955" stroke="#ECEFF5" stroke-opacity="0.17"/>
+<text x="672" y="275" font-size="17" fill="#ECEFF5" font-weight="400" text-anchor="start" class="">Máy đang chọn</text>
+<text x="1084" y="275" font-size="16" fill="#B0BBCC" font-weight="400" text-anchor="end" class="hex">#273955</text>
+<rect x="596" y="298" width="58" height="30" rx="7" fill="#1E2126" stroke="#ECEFF5" stroke-opacity="0.17"/>
+<text x="672" y="319" font-size="17" fill="#ECEFF5" font-weight="400" text-anchor="start" class="">Viền màn hình Android</text>
+<text x="1084" y="319" font-size="16" fill="#B0BBCC" font-weight="400" text-anchor="end" class="hex">#1E2126</text>
+<rect x="596" y="342" width="58" height="30" rx="7" fill="#ECEFF5" stroke="#ECEFF5" stroke-opacity="0.17"/>
+<text x="672" y="363" font-size="17" fill="#ECEFF5" font-weight="400" text-anchor="start" class="">Chữ và biểu tượng</text>
+<text x="1084" y="363" font-size="16" fill="#B0BBCC" font-weight="400" text-anchor="end" class="hex">#ECEFF5</text>
+<rect x="596" y="386" width="58" height="30" rx="7" fill="#B0BBCC" stroke="#ECEFF5" stroke-opacity="0.17"/>
+<text x="672" y="407" font-size="17" fill="#ECEFF5" font-weight="400" text-anchor="start" class="">Chú thích và gợi ý</text>
+<text x="1084" y="407" font-size="16" fill="#B0BBCC" font-weight="400" text-anchor="end" class="hex">#B0BBCC</text>
+<rect x="596" y="430" width="58" height="30" rx="7" fill="#78AAFF" stroke="#ECEFF5" stroke-opacity="0.17"/>
+<text x="672" y="451" font-size="17" fill="#ECEFF5" font-weight="400" text-anchor="start" class="">Thao tác chính và focus</text>
+<text x="1084" y="451" font-size="16" fill="#B0BBCC" font-weight="400" text-anchor="end" class="hex">#78AAFF</text>
+<rect x="596" y="474" width="58" height="30" rx="7" fill="#64D29E" stroke="#ECEFF5" stroke-opacity="0.17"/>
+<text x="672" y="495" font-size="17" fill="#ECEFF5" font-weight="400" text-anchor="start" class="">Thành công</text>
+<text x="1084" y="495" font-size="16" fill="#B0BBCC" font-weight="400" text-anchor="end" class="hex">#64D29E</text>
+<rect x="596" y="518" width="58" height="30" rx="7" fill="#F0C473" stroke="#ECEFF5" stroke-opacity="0.17"/>
+<text x="672" y="539" font-size="17" fill="#ECEFF5" font-weight="400" text-anchor="start" class="">Cảnh báo</text>
+<text x="1084" y="539" font-size="16" fill="#B0BBCC" font-weight="400" text-anchor="end" class="hex">#F0C473</text>
+<rect x="596" y="562" width="58" height="30" rx="7" fill="#FF9696" stroke="#ECEFF5" stroke-opacity="0.17"/>
+<text x="672" y="583" font-size="17" fill="#ECEFF5" font-weight="400" text-anchor="start" class="">Lỗi và xóa dữ liệu</text>
+<text x="1084" y="583" font-size="16" fill="#B0BBCC" font-weight="400" text-anchor="end" class="hex">#FF9696</text>
+<rect x="596" y="622" width="488" height="1" rx="0" fill="#2C323C" stroke="none" stroke-opacity="1"/>
+<text x="596" y="661" font-size="14" fill="#B0BBCC" font-weight="650" text-anchor="start" class="">THAO TÁC</text>
+<rect x="596" y="684" width="114" height="43" rx="10" fill="#78AAFF" stroke="#78AAFF" stroke-opacity="1"/>
+<text x="653" y="711" font-size="16" fill="#000000" font-weight="400" text-anchor="middle" class="">Tạo máy</text>
+<text x="653" y="755" font-size="14" fill="#B0BBCC" font-weight="400" text-anchor="middle" class="">Chính</text>
+<rect x="720" y="684" width="114" height="43" rx="10" fill="#181B21" stroke="#9EA0A5" stroke-opacity="1"/>
+<text x="777" y="711" font-size="16" fill="#ECEFF5" font-weight="400" text-anchor="middle" class="">Hủy</text>
+<text x="777" y="755" font-size="14" fill="#B0BBCC" font-weight="400" text-anchor="middle" class="">Phụ</text>
+<rect x="844" y="684" width="114" height="43" rx="10" fill="#CC7878" stroke="#FF9696" stroke-opacity="1"/>
+<text x="901" y="711" font-size="16" fill="#000000" font-weight="400" text-anchor="middle" class="">Xóa máy</text>
+<text x="901" y="755" font-size="14" fill="#B0BBCC" font-weight="400" text-anchor="middle" class="">Xóa</text>
+<rect x="968" y="684" width="114" height="43" rx="10" fill="#2C323C" stroke="#ECEFF5" stroke-opacity="0.2"/>
+<text x="1025" y="711" font-size="16" fill="#B0BBCC" font-weight="400" text-anchor="middle" class="">Tạo máy</text>
+<text x="1025" y="755" font-size="14" fill="#B0BBCC" font-weight="400" text-anchor="middle" class="">Đã khóa</text>
+<text x="36" y="816" font-size="14" font-weight="700" fill="#2563EB">CỠ CHỮ VÀ ĐỘ ĐẬM</text>
+<text x="36" y="858" font-size="20" font-weight="500" fill="#212429">Tiêu đề hộp thoại</text>
+<text x="522" y="858" font-size="14" text-anchor="end" fill="#5A6678">20 pt · Medium 500</text>
+<text x="36" y="891" font-size="18" font-weight="500" fill="#212429">Tiêu đề bảng cài đặt</text>
+<text x="522" y="891" font-size="14" text-anchor="end" fill="#5A6678">18 pt · Medium 500</text>
+<text x="36" y="924" class="inter" font-size="18" font-weight="700" fill="#212429">Android<tspan dx="3" fill="#2563EB">Hub</tspan></text>
+<text x="522" y="924" font-size="14" text-anchor="end" fill="#5A6678">18 pt · Inter Bold 700</text>
+<text x="36" y="957" class="inter" font-size="14" font-weight="600" fill="#212429">Tiêu đề thông báo</text>
+<text x="522" y="957" font-size="14" text-anchor="end" fill="#5A6678">14 pt · Inter SemiBold 600</text>
+<text x="36" y="990" class="inter" font-size="13" font-weight="400" fill="#5A6678">Tên thiết bị hoặc tệp</text>
+<text x="522" y="990" font-size="14" text-anchor="end" fill="#5A6678">13 pt · Inter Regular 400</text>
+<text x="36" y="1023" class="inter" font-size="13" font-weight="500" fill="#212429">Chi tiết</text>
+<text x="522" y="1023" font-size="14" text-anchor="end" fill="#5A6678">13 pt · Inter Medium 500</text>
+<text x="36" y="1056" class="inter" font-size="12" font-weight="400" fill="#5A6678">+2 thông báo</text>
+<text x="522" y="1056" font-size="14" text-anchor="end" fill="#5A6678">12 pt · Inter Regular 400</text>
+<text x="36" y="1089" font-size="14" font-weight="400" fill="#212429">Nội dung và ô nhập</text>
+<text x="522" y="1089" font-size="14" text-anchor="end" fill="#5A6678">14 pt · Regular 400</text>
+<text x="36" y="1122" font-size="13" font-weight="400" fill="#212429">Nhãn và nút</text>
+<text x="522" y="1122" font-size="14" text-anchor="end" fill="#5A6678">13 pt · Regular 400</text>
+<text x="36" y="1155" font-size="12" font-weight="400" fill="#5A6678">Chú thích và tooltip</text>
+<text x="522" y="1155" font-size="14" text-anchor="end" fill="#5A6678">12 pt · Regular 400</text>
+<text x="596" y="816" font-size="14" font-weight="700" fill="#78AAFF">CỠ CHỮ VÀ ĐỘ ĐẬM</text>
+<text x="596" y="858" font-size="20" font-weight="500" fill="#ECEFF5">Tiêu đề hộp thoại</text>
+<text x="1082" y="858" font-size="14" text-anchor="end" fill="#B0BBCC">20 pt · Medium 500</text>
+<text x="596" y="891" font-size="18" font-weight="500" fill="#ECEFF5">Tiêu đề bảng cài đặt</text>
+<text x="1082" y="891" font-size="14" text-anchor="end" fill="#B0BBCC">18 pt · Medium 500</text>
+<text x="596" y="924" class="inter" font-size="18" font-weight="700" fill="#ECEFF5">Android<tspan dx="3" fill="#78AAFF">Hub</tspan></text>
+<text x="1082" y="924" font-size="14" text-anchor="end" fill="#B0BBCC">18 pt · Inter Bold 700</text>
+<text x="596" y="957" class="inter" font-size="14" font-weight="600" fill="#ECEFF5">Tiêu đề thông báo</text>
+<text x="1082" y="957" font-size="14" text-anchor="end" fill="#B0BBCC">14 pt · Inter SemiBold 600</text>
+<text x="596" y="990" class="inter" font-size="13" font-weight="400" fill="#B0BBCC">Tên thiết bị hoặc tệp</text>
+<text x="1082" y="990" font-size="14" text-anchor="end" fill="#B0BBCC">13 pt · Inter Regular 400</text>
+<text x="596" y="1023" class="inter" font-size="13" font-weight="500" fill="#ECEFF5">Chi tiết</text>
+<text x="1082" y="1023" font-size="14" text-anchor="end" fill="#B0BBCC">13 pt · Inter Medium 500</text>
+<text x="596" y="1056" class="inter" font-size="12" font-weight="400" fill="#B0BBCC">+2 thông báo</text>
+<text x="1082" y="1056" font-size="14" text-anchor="end" fill="#B0BBCC">12 pt · Inter Regular 400</text>
+<text x="596" y="1089" font-size="14" font-weight="400" fill="#ECEFF5">Nội dung và ô nhập</text>
+<text x="1082" y="1089" font-size="14" text-anchor="end" fill="#B0BBCC">14 pt · Regular 400</text>
+<text x="596" y="1122" font-size="13" font-weight="400" fill="#ECEFF5">Nhãn và nút</text>
+<text x="1082" y="1122" font-size="14" text-anchor="end" fill="#B0BBCC">13 pt · Regular 400</text>
+<text x="596" y="1155" font-size="12" font-weight="400" fill="#B0BBCC">Chú thích và tooltip</text>
+<text x="1082" y="1155" font-size="14" text-anchor="end" fill="#B0BBCC">12 pt · Regular 400</text>
+</svg>

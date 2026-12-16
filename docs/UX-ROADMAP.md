@@ -1,4 +1,6 @@
-# Android Hub — UX roadmap
+# Android Hub — UX roadmap — Lịch sử
+
+> Tài liệu này ghi lại kế hoạch tại thời điểm viết. Xem [phạm vi hiện tại](PLAN.md) và [ưu tiên mới](ROADMAP.md).
 
 Ngày: 2026-11-17. Người dùng yêu cầu hai agent phân tích review UI/UX, đưa thành US và bắt đầu triển khai. Đây là kế hoạch công việc có phạm vi, không phải tuyên bố toàn bộ review đã hoàn tất hoặc thay thế backlog engine/SDK/input cũ.
 

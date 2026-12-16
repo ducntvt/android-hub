@@ -1293,3 +1293,79 @@ fn image_removal_requires_explicit_confirmation_and_discards_duplicate_results()
     let _ = hub.update(Message::ImageRemovalFinished(submitted, Ok(())));
     assert!(hub.feedback.toast.is_none());
 }
+
+#[test]
+fn disclosures_preserve_device_and_path_edits_and_reveal_invalid_paths() {
+    let (mut hub, _) = Hub::new();
+    let _ = hub.update(Message::Loaded(Ok(stopped_snapshot("A")), Work::Initialize));
+    assert!(!hub.settings_advanced && !hub.sdk_paths_open);
+    let _ = hub.update(Message::ToggleSettingsAdvanced);
+    assert!(hub.settings_advanced);
+    let _ = hub.update(Message::Fps(60));
+    let _ = hub.update(Message::ToggleSettingsAdvanced);
+    assert!(!hub.settings_advanced && hub.can_save_settings());
+    assert_eq!(hub.draft.as_ref().unwrap().fps, 60);
+    let _ = hub.update(Message::DiscardSettings);
+    let _ = hub.update(Message::ToggleSdkPaths);
+    assert!(hub.sdk_paths_open);
+    let _ = hub.update(Message::JavaPath("/fixture/java".into()));
+    let _ = hub.update(Message::ToggleSdkPaths);
+    assert!(!hub.sdk_paths_open);
+    assert_eq!(hub.java_draft, "/fixture/java");
+    let _ = hub.update(Message::JavaSaved(Err("invalid".into())));
+    assert!(hub.sdk_paths_open);
+    let _ = hub.update(Message::ToggleSdkPaths);
+    let _ = hub.update(Message::SdkSaved(Err("invalid".into())));
+    assert!(hub.sdk_paths_open);
+}
+
+#[test]
+fn sdk_verification_is_scoped_to_the_current_paths() {
+    let (mut hub, _) = Hub::new();
+    let _ = hub.update(Message::Loaded(Ok(stopped_snapshot("A")), Work::Initialize));
+    let _ = hub.update(Message::SdkSaved(Ok(PathBuf::from("/fixture/sdk"))));
+    assert!(hub.sdk_verified);
+    let _ = hub.update(Message::Loaded(Ok(stopped_snapshot("A")), Work::Initialize));
+    let _ = hub.update(Message::JavaSaved(Ok(PathBuf::from("/fixture/java"))));
+    assert!(hub.java_verified);
+    let _ = hub.update(Message::Loaded(Ok(stopped_snapshot("A")), Work::Initialize));
+    let _ = hub.update(Message::SdkPath("/other/sdk".into()));
+    assert!(!hub.sdk_verified);
+    let _ = hub.update(Message::SdkSaved(Ok(PathBuf::from("/other/sdk"))));
+    assert!(hub.sdk_verified && !hub.java_verified);
+    let _ = hub.update(Message::Loaded(Ok(stopped_snapshot("A")), Work::Initialize));
+    let _ = hub.update(Message::JavaSaved(Ok(PathBuf::from("/fixture/java"))));
+    let _ = hub.update(Message::Loaded(Ok(stopped_snapshot("A")), Work::Initialize));
+    let _ = hub.update(Message::JavaPath("/other/java".into()));
+    assert!(!hub.java_verified && hub.sdk_verified);
+}
+
+#[test]
+fn log_panel_rejects_late_results_on_pause_selection_source_and_close() {
+    use android_hub_infrastructure::LogSource;
+    let (mut hub, _) = Hub::new();
+    let _ = hub.update(Message::Loaded(
+        Ok(three_stopped_devices()),
+        Work::Initialize,
+    ));
+    assert!(!hub.logs.open);
+    let _ = hub.update(Message::ToggleLogs);
+    let first = hub.logs.epoch;
+    let _ = hub.update(Message::LogsLoaded(first, Some("first".into())));
+    let _ = hub.update(Message::PauseLogs);
+    let _ = hub.update(Message::LogsLoaded(first, Some("late".into())));
+    assert_eq!(hub.logs.content.as_deref(), Some("first"));
+    let _ = hub.update(Message::PauseLogs);
+    let resumed = hub.logs.epoch;
+    let _ = hub.update(Message::Select("second".into()));
+    let _ = hub.update(Message::LogsLoaded(resumed, Some("old device".into())));
+    assert!(hub.logs.content.is_none());
+    let second = hub.logs.epoch;
+    let _ = hub.update(Message::LogSource(LogSource::Crash));
+    let _ = hub.update(Message::LogsLoaded(second, Some("engine".into())));
+    assert!(hub.logs.content.is_none());
+    let crash = hub.logs.epoch;
+    let _ = hub.update(Message::ToggleLogs);
+    let _ = hub.update(Message::LogsLoaded(crash, Some("old crash".into())));
+    assert!(!hub.logs.open && hub.logs.content.is_none());
+}

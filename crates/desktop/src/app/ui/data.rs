@@ -64,7 +64,7 @@ pub(super) fn storage_usage(hub: &Hub) -> Element<'_, Message> {
             } else {
                 "Đo lại"
             }))
-            .size(13)
+            .size(LABEL)
         )
         .padding(10)
         .on_press_maybe(
@@ -150,7 +150,7 @@ pub(super) fn device_data(hub: &Hub, editable: bool, dirty: bool) -> Element<'_,
     let lang = hub.language;
     let mut fields = column![
         hint(
-            button(text(lang.tr("Tạo bản sao lưu")).size(13))
+            button(text(lang.tr("Tạo bản sao lưu")).size(LABEL))
                 .padding(12)
                 .width(Length::Fill)
                 .on_press_maybe((editable && !dirty).then_some(Message::Backup)),
@@ -164,7 +164,7 @@ pub(super) fn device_data(hub: &Hub, editable: bool, dirty: bool) -> Element<'_,
             } else {
                 "Tìm bản sao lưu"
             }))
-            .size(13)
+            .size(LABEL)
         )
         .padding(12)
         .width(Length::Fill)
@@ -198,7 +198,7 @@ pub(super) fn device_data(hub: &Hub, editable: bool, dirty: bool) -> Element<'_,
                 Message::PickBackup(v.0)
             })
             .placeholder(lang.tr("Chọn bản sao…"))
-            .text_size(13)
+            .text_size(LABEL)
             .width(Length::Fill)
             .padding(10),
         );
@@ -230,7 +230,7 @@ pub(super) fn device_data(hub: &Hub, editable: bool, dirty: bool) -> Element<'_,
                 "Bản sao sẽ được kiểm tra đầy đủ trước khi thay dữ liệu.",
             )))
             .push(
-                button(text(lang.tr("Khôi phục…")).size(13))
+                button(text(lang.tr("Khôi phục…")).size(LABEL))
                     .padding(12)
                     .width(Length::Fill)
                     .on_press_maybe((editable && !dirty).then_some(Message::AskRestore)),
@@ -250,7 +250,7 @@ pub(super) fn device_data(hub: &Hub, editable: bool, dirty: bool) -> Element<'_,
     fields = fields
         .push(horizontal_rule(1))
         .push(
-            button(text(lang.tr("Xóa máy…")).size(13))
+            button(text(lang.tr("Xóa máy…")).size(LABEL))
                 .style(danger)
                 .padding(12)
                 .width(Length::Fill)
@@ -286,7 +286,7 @@ pub(super) fn removed_devices(hub: &Hub) -> Element<'_, Message> {
             } else {
                 lang.tr("Làm mới")
             })
-            .size(13)
+            .size(LABEL)
         )
         .style(pill)
         .padding(10)
@@ -310,7 +310,7 @@ pub(super) fn removed_devices(hub: &Hub) -> Element<'_, Message> {
             button(
                 column![
                     text(&info.profile.name)
-                        .size(15)
+                        .size(BODY)
                         .width(Length::Fill)
                         .wrapping(text::Wrapping::WordOrGlyph),
                     text(&info.profile.id)
@@ -331,7 +331,7 @@ pub(super) fn removed_devices(hub: &Hub) -> Element<'_, Message> {
     }
     if let Some(info) = &hub.chosen_removed {
         fields = fields
-            .push(text(profile_summary(&info.profile)).size(13))
+            .push(text(profile_summary(&info.profile)).size(LABEL))
             .push(tool(
                 lang.tr(if hub.archive_details {
                     "Ẩn chi tiết"
@@ -348,10 +348,10 @@ pub(super) fn removed_devices(hub: &Hub) -> Element<'_, Message> {
             );
         }
         if let Some(reason) = &info.unavailable {
-            fields = fields.push(text(lang.tr(reason)).size(13));
+            fields = fields.push(text(lang.tr(reason)).size(LABEL));
         }
         fields = fields.push(
-            button(text(lang.tr("Đưa máy trở lại…")).size(13))
+            button(text(lang.tr("Đưa máy trở lại…")).size(LABEL))
                 .style(primary)
                 .padding(12)
                 .on_press_maybe(
@@ -366,7 +366,7 @@ pub(super) fn removed_devices(hub: &Hub) -> Element<'_, Message> {
                 } else {
                     "Xóa vĩnh viễn…"
                 }))
-                .size(13),
+                .size(LABEL),
             )
             .style(danger)
             .padding(12)

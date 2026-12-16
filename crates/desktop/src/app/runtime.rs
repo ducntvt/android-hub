@@ -30,7 +30,17 @@ pub(super) fn frame_interval(fps: u32) -> Duration {
 
 pub(crate) fn run() -> iced::Result {
     quit::install();
+    #[cfg(target_os = "macos")]
+    let _observer = super::minimization::install();
     iced::application("Android Hub", Hub::update, Hub::view)
+        .settings(iced::Settings {
+            default_text_size: super::ui::BODY.into(),
+            ..Default::default()
+        })
+        .font(include_bytes!("../../assets/inter/Inter-Regular.ttf").as_slice())
+        .font(include_bytes!("../../assets/inter/Inter-Medium.ttf").as_slice())
+        .font(include_bytes!("../../assets/inter/Inter-SemiBold.ttf").as_slice())
+        .font(include_bytes!("../../assets/inter/Inter-Bold.ttf").as_slice())
         .theme(|hub: &Hub| appearance::theme(hub.appearance.is_dark(hub.system_dark)))
         .subscription(|hub: &Hub| {
             let boots = hub
@@ -84,11 +94,24 @@ pub(crate) fn run() -> iced::Result {
                         }))
                 {
                     // Animate pending start/stop or devices waiting for frames.
-                    iced::time::every(Duration::from_millis(80)).map(|_| Message::LoadingTick)
+                    iced::time::every(Duration::from_millis(40)).map(|_| Message::LoadingTick)
                 } else {
                     Subscription::none()
                 },
                 hub.connectivity_subscription(),
+                hub.log_subscription(),
+                #[cfg(target_os = "macos")]
+                if super::minimization::enabled() {
+                    Subscription::run_with_id(
+                        "minimize",
+                        iced::futures::stream::unfold((), |_| async {
+                            super::minimization::CHANGED.notified().await;
+                            Some((Message::HostWindowChanged, ()))
+                        }),
+                    )
+                } else {
+                    Subscription::none()
+                },
                 iced::time::every(Duration::from_secs(3)).map(|_| Message::Tick),
                 Subscription::run_with_id(
                     "native-quit",

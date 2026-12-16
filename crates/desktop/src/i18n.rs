@@ -65,8 +65,8 @@ impl Language {
                 "Create a new device to change Android version."
             }
             "Đang cập nhật trạng thái…" => "Updating status…",
-            "Game vẫn có thể tự chọn chiều màn hình." => {
-                "Games may choose their own orientation."
+            "Ứng dụng có thể tự xoay màn hình." => {
+                "Apps may choose their own orientation."
             }
             "FPS cao có thể tăng tải CPU/GPU." => "Higher FPS may increase CPU/GPU usage.",
             "Áp dụng khi khởi động lại." => "Applies on next start.",
@@ -100,8 +100,8 @@ impl Language {
             }
             "Gỡ cài đặt Android Hub…" => "Uninstall Android Hub…",
             "Gỡ cài đặt Android Hub" => "Uninstall Android Hub",
-            "Xóa vĩnh viễn máy Android, game, tài khoản, SDK do Hub quản lý, cấu hình và cache. Không thể hoàn tác." => {
-                "Permanently deletes Android devices, games, accounts, Hub-managed SDKs, settings and cache. This cannot be undone."
+            "Xóa vĩnh viễn máy Android, ứng dụng, tài khoản, SDK do Hub quản lý, cấu hình và cache. Không thể hoàn tác." => {
+                "Permanently deletes Android devices, apps, accounts, Hub-managed SDKs, settings and cache. This cannot be undone."
             }
             "SDK/Java bên ngoài, source và các bản app khác được giữ nguyên." => {
                 "External SDKs/Java, source code and other app copies are kept."
@@ -225,8 +225,8 @@ impl Language {
             }
             "Tải và tạo máy" => "Download and create",
             "Đang cài image Android…" => "Installing Android image…",
-            "Phiên bản Android cố định sau khi tạo. Muốn dùng bản khác, hãy tạo máy mới." => {
-                "Android version is fixed after creation. Create a new device to use another version."
+            "Không thể đổi phiên bản sau khi tạo." => {
+                "You can’t change the version after creation."
             }
             "Image đã cài; chưa tạo máy. Có thể dùng lại khi tạo máy mới." => {
                 "Image installed; no device created. You can reuse it when creating a new device."
@@ -238,7 +238,7 @@ impl Language {
                 "The image changed after installation. Check again before creating the device."
             }
             "Cài image Android" => "Install Android image",
-            "Image đã sẵn sàng" => "Image ready",
+            "Đã có bản Android này" => "Android version installed",
             "Đã cài image Android" => "Android image installed",
             "Không cài được image Android" => "Android image installation failed",
             "Tải và cài image" => "Download and install image",
@@ -285,6 +285,9 @@ impl Language {
             "Input bị ngắt" => "Input disconnected",
             "Chưa kết nối cuộn" => "Scrolling is not connected",
             "Input quá thời gian" => "Input timed out",
+            "Phiên hiển thị đã đóng" => "The display session closed",
+            "Phiên màn hình đã thay đổi" => "The display session changed",
+            "Khôi phục màn hình quá thời gian" => "Restoring the display timed out",
             "Mở stream màn hình quá thời gian" => "Opening the display stream timed out",
             "Không mở được stream màn hình" => "Could not open the display stream",
             "Kết nối input quá thời gian" => "Input connection timed out",
@@ -470,6 +473,18 @@ impl Language {
             "Bản sao lưu" => "Backups",
             "Dữ liệu thao tác dở" => "Incomplete operation data",
             "Dữ liệu trước khôi phục" => "Pre-restore data",
+            "Nhật ký thiết bị" => "Device logs",
+            "Máy ảo" => "Emulator",
+            "Tạm dừng" => "Pause",
+            "Tiếp tục" => "Resume",
+            "Sao chép" => "Copy",
+            "Đang đọc log…" => "Reading logs…",
+            "Chưa có log." => "No logs yet.",
+            "Chưa có crash trong bộ đệm Android." => "No crashes in the Android buffer.",
+            "Bật máy để đọc log Android." => "Start the device to read Android logs.",
+            "Không cập nhật được log. Đang thử lại…" => {
+                "Could not refresh logs. Retrying…"
+            }
             "Nhật ký máy" => "Engine logs",
             "Dữ liệu runtime khác" => "Other runtime data",
             "Đo lúc" => "Measured at",
@@ -524,17 +539,22 @@ impl Language {
             "Tên máy đã có trong danh sách. Chọn tên khác trước khi tạo." => {
                 "This device name is already in use. Choose another name."
             }
-            "Đã tìm thấy các thành phần SDK và Java." => {
-                "SDK and Java components were found."
-            }
+            "Sẵn sàng tạo máy" => "Ready to create",
+            "Quay lại tạo máy" => "Back to device creation",
             "Thiếu thành phần SDK/Java hoặc cấu hình không còn hợp lệ." => {
                 "SDK/Java components are missing or settings are no longer valid."
             }
             "Chưa đọc được dung lượng trống." => "Available space could not be read.",
             "Đang kiểm tra môi trường…" => "Checking prerequisites…",
-            "Cần tối thiểu 12 GiB trống để tạo máy; không bảo đảm dung lượng cho game về sau." => {
-                "Creation requires at least 12 GiB of free space; this does not guarantee space for future games."
+            "Cần ít nhất 12 GiB trống để tạo máy." => {
+                "Allow at least 12 GiB of free space to create a device."
             }
+            "Đã kiểm tra và lưu" => "Verified and saved",
+            "Không thể lưu đường dẫn SDK" => "Couldn’t save the SDK path",
+            "Không thể lưu đường dẫn Java" => "Couldn’t save the Java path",
+            "Đã chọn thư mục" => "Folder selected",
+            "Chưa chọn đường dẫn" => "No path selected",
+            "Đường dẫn và thông số" => "Paths and details",
             "Ẩn cấu hình nâng cao" => "Hide advanced settings",
             "Cấu hình nâng cao" => "Advanced settings",
             "Khởi động sau khi tạo" => "Start after creation",
@@ -561,9 +581,7 @@ impl Language {
             }
             "Nạp lại cấu hình" => "Reload settings",
             "Giá trị chưa được hỗ trợ." => "This value is not supported.",
-            "FPS là giới hạn cấu hình, không phải FPS game đang đo." => {
-                "FPS is a configured limit, not a measured game frame rate."
-            }
+            "FPS thực tế có thể thấp hơn." => "Actual frame rates may be lower.",
             "Thay đổi áp dụng ở lần khởi động máy tiếp theo." => {
                 "Changes apply the next time this device starts."
             }
@@ -658,7 +676,7 @@ impl Language {
                 "Display disconnected · Reconnecting…"
             }
             "Android đang khởi động…" => "Android is booting…",
-            "Đang khởi động Android…" => "Starting Android…",
+            "Đang mở Android…" => "Starting Android…",
             "Đang kết nối lại…" => "Reconnecting…",
             "Chưa xác minh được Android" => "Android status unavailable",
             "Không xác định được transport Android" => {
@@ -672,16 +690,14 @@ impl Language {
                 "Save settings before starting the device."
             }
             "Chưa có máy Android" => "No Android devices yet",
-            "Tạo máy để bắt đầu sử dụng Android trong Hub." => {
-                "Create a device to start using Android in Hub."
+            "Tạo máy đầu tiên để bắt đầu." => {
+                "Create your first device to get started."
             }
             "Tạo máy Android" => "Create Android device",
             "Hiện danh sách" => "Show sidebar",
             "Ẩn danh sách" => "Hide sidebar",
             "Chọn máy" => "Choose device",
-            "Chọn một máy để hiển thị tại đây." => {
-                "Choose a device to display here."
-            }
+            "Chọn máy để hiển thị." => "Choose a device.",
             "Đang nhận bàn phím" => "Keyboard active",
             "Chép vào Android" => "Copy to Android",
             "Lưu cấu hình trước khi chuyển sang máy khác." => {
@@ -843,8 +859,8 @@ impl Language {
             "Số CPU" => "CPU cores",
             "Giới hạn FPS" => "FPS limit",
             "Chiều khung màn hình" => "Display orientation",
-            "Áp dụng lần khởi động sau. Game vẫn có thể tự chọn chiều màn hình." => {
-                "Applies on next start. Games may choose their own orientation."
+            "Áp dụng lần khởi động sau. Ứng dụng có thể tự xoay màn hình." => {
+                "Applies on next start. Apps may choose their own orientation."
             }
             "Độ phân giải" => "Resolution",
             "Lưu cấu hình" => "Save settings",

@@ -58,11 +58,11 @@ sửa bằng công cụ khác.
 
 Hub không tự nâng engine/thay revision. Nếu SDK ngoài bị thay image, hãy phục hồi
 đúng image/revision đã gắn với máy; sửa trường version không phải cách phục hồi.
-Play Store mở được không bảo đảm mọi game/dịch vụ đều tương thích.
+Play Store mở được không bảo đảm mọi ứng dụng và dịch vụ đều tương thích.
 
 ## Những phần còn đang kiểm chứng
 
-Luồng SDK có download/resume/recovery và xoay log engine đã triển khai. Cài SDK candidate trên máy sạch và benchmark hai game dài hạn còn thiếu. Backup/restore và wheel đã có smoke riêng; giới hạn cụ thể nằm trong story tương ứng, không suy ra gameplay hay hiệu năng từ unit tests.
+Khi máy dừng, mở **Cấu hình** để đổi tên hoặc hướng màn hình. Trong bản dựng sau v0.5.0, mở **Cấu hình nâng cao** để chỉnh CPU, RAM, giới hạn FPS hoặc độ phân giải được hỗ trợ. Thu gọn mục này vẫn giữ các thay đổi chưa lưu.
 
 ## Nếu tạo máy bị gián đoạn
 
@@ -78,13 +78,23 @@ Nếu registry đã ghi thành công nhưng refresh thất bại, thông báo s�
 
 ## Dung lượng tạo máy
 
-Hub yêu cầu ít nhất 12 GiB trống trên filesystem chứa AVD trước khi tạo máy mới. Đây là ngưỡng tối thiểu cho cấu hình máy hiện tại, không phải dung lượng cấp phát ngay hoặc cam kết đủ chỗ cho game về sau. Hub không xóa dữ liệu để lấy chỗ. Máy cũ không bị đổi kích thước disk bởi kiểm tra này.
+Hub yêu cầu ít nhất 12 GiB trống trên filesystem chứa AVD trước khi tạo máy mới. Đây là ngưỡng tối thiểu cho cấu hình máy hiện tại, không phải dung lượng cấp phát ngay hoặc cam kết đủ chỗ cho ứng dụng về sau. Hub không xóa dữ liệu để lấy chỗ. Máy cũ không bị đổi kích thước disk bởi kiểm tra này.
 
 ## Log engine
+
+Chọn máy rồi bấm **Logs** ở góc dưới bên trái vùng máy ảo để mở hoặc đóng bảng nhật ký.
+**Máy ảo** hiển thị cuối tệp log hiện tại, kể cả khi máy đã dừng. Khi máy đang chạy
+và kết nối được ADB, chọn **Crash** để xem lỗi trong bộ đệm crash của Android
+hoặc **Logcat** để xem thêm các sự kiện hệ thống và ứng dụng.
+Hub đọc lại tối đa 200 dòng gần nhất (64 KiB) sau mỗi 3 giây khi bảng mở.
+Dùng **Tạm dừng** để đọc và **Sao chép** để lấy nội dung đang hiển thị.
+Kiểm tra thông tin riêng tư trước khi chia sẻ. Hub không lưu bản sao Logcat xuống đĩa.
 
 Hub ghi stdout/stderr engine vào data-root/<id>.log. Trước lần khởi động tiếp theo, nếu file đạt 8 MiB, Hub chuyển nó thành .log.1, dịch bản cũ sang .log.2/.log.3 và xóa .log.3 cũ nhất. Tối đa ba archive được giữ cho mỗi máy; sao chép log ra ngoài trước lần mở máy tiếp theo nếu cần giữ lịch sử lâu dài. Không xoay hoặc cắt log khi engine đang chạy, nên một phiên dài vẫn có thể tạo log lớn hơn 8 MiB. Panel Dung lượng dữ liệu tính cả archive vào Log engine.
 
 ## Chọn SDK trong Hub
+
+Trong bản dựng sau v0.5.0, mở **Đường dẫn và thông số** ở đầu **Thiết lập SDK** để chỉnh đường dẫn SDK hoặc Java. Khi xác minh thất bại, Hub tự mở mục này.
 
 Mở **Thiết lập SDK**, nhập đường dẫn tuyệt đối tới SDK đã cài, rồi bấm **Kiểm tra và lưu SDK** khi tất cả máy đã dừng. Hub kiểm tra Emulator, Platform-Tools, Command-line Tools, metadata image đã chọn và Java hiện có; không tải hay cài thành phần mới.
 
@@ -127,7 +137,7 @@ Mở `Android Hub QA.app` trong thư mục đó bằng Finder. Launcher dùng th
 - **Không clone được repo**: tài khoản GitHub cần được mời vào repo private; xem [GitHub](GITHUB.md).
 - **Không tạo được máy**: kiểm tra SDK/Java trong panel, đủ 12 GiB trống và không có biến môi trường đang ghi đè lựa chọn.
 - **Không kết nối được màn hình**: thử kiểm tra lại trạng thái; khi cần restart, dừng đúng máy từ Hub rồi mở lại. Không xóa disk để thử sửa.
-- **Một app báo lỗi HTTP**: dùng kiểm tra kết nối trong cấu hình thiết bị; kết quả endpoint kiểm tra không bảo đảm mọi dịch vụ/game đều hoạt động.
+- **Một app báo lỗi HTTP**: dùng kiểm tra kết nối trong cấu hình thiết bị; kết quả endpoint kiểm tra không bảo đảm mọi dịch vụ và ứng dụng đều hoạt động.
 - **Icon Dock mặc định**: chạy lại script build để cập nhật bundle/đăng ký icon, rồi mở lại app khi thuận tiện. Không cần xóa dữ liệu Android.
 - **Cần báo lỗi**: ghi tag/commit, macOS/chip, phiên bản SDK/image, bước tái hiện và lỗi đã che thông tin riêng; không gửi mật khẩu, token hay userdata.
 

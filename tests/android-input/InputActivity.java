@@ -15,7 +15,50 @@ import android.view.View;
 public final class InputActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        setContentView(new Surface());
+        boolean motion = getIntent().getBooleanExtra("motion", false);
+        boolean drag = getIntent().getBooleanExtra("dragProbe", false);
+        if (motion) {
+            // Long-running display probes need the fixture to keep drawing.
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+        if (motion || drag || getIntent().getBooleanExtra("probe", false)) {
+            setContentView(new View(this) {
+                final Paint paint = new Paint();
+                boolean marker;
+                boolean started, crossed;
+                @Override public boolean onTouchEvent(MotionEvent event) {
+                    int action = event.getActionMasked();
+                    if (drag && action == MotionEvent.ACTION_DOWN) {
+                        started = event.getX() < getWidth() * .3f;
+                        crossed = false;
+                    } else if (drag && action == MotionEvent.ACTION_MOVE) {
+                        crossed |= started && event.getX() > getWidth() * .65f;
+                    } else if (drag && action == MotionEvent.ACTION_CANCEL) {
+                        started = crossed = false;
+                    } else if (drag ? action == MotionEvent.ACTION_UP && crossed
+                                    : action == MotionEvent.ACTION_DOWN) {
+                        started = crossed = false;
+                        marker = !marker;
+                        invalidate();
+                    }
+                    return true;
+                }
+                @Override protected void onDraw(Canvas canvas) {
+                    canvas.drawColor(0xff132937);
+                    if (motion) {
+                        paint.setColor(0xff56bfba);
+                        float x = (android.os.SystemClock.uptimeMillis() / 3) % getWidth();
+                        canvas.drawCircle(x, 500, 120, paint);
+                        postInvalidateOnAnimation();
+                    }
+                    // A deterministic response region for the offline frame probe.
+                    paint.setColor(marker ? Color.WHITE : Color.BLACK);
+                    canvas.drawRect(0, getHeight() * .4f, getWidth(), getHeight() * .6f, paint);
+                }
+            });
+        } else {
+            setContentView(new Surface());
+        }
     }
     final class Surface extends View {
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);

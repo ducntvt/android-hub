@@ -24,9 +24,25 @@ branch promotion. Feature PRs may use squash merge. Remove merged short-lived
 branches when no longer needed. Do not force-push shared branches or release tags.
 
 For a solo maintainer, PRs still record intent/checks, but another reviewer's
-approval is not a requirement. CI runs the shared checks and app packaging on PRs and pushes to `main`/`develop`.
-Wait for the macOS ARM64 check before merging. Branch protection/rulesets are
-configured separately; workflow files do not enable those settings.
+approval is not a requirement. Install the local checks once per Apple Silicon clone:
+
+```bash
+bash scripts/install-mac-ci.sh
+```
+
+Before pushing a branch other than `main`, Git runs `scripts/mac-ci.sh` once per
+distinct outgoing commit tip. A failure stops the push. The hook runs code on
+your Mac, so push only reviewed, trusted commits. Each run uses a temporary clone
+and app bundle, ignores uncommitted edits and reuses `target/mac-ci`. Run
+`bash scripts/mac-ci.sh` to check HEAD manually. To remove this hook, delete only
+the installed copy of `pre-push` in the repository's Git hooks directory.
+
+For PRs into `develop`, verify the pushed tip locally and wait for Android helper
+checks on GitHub. GitHub merges and pushes from other clones do not trigger this
+Mac's hook. To check a merge locally, fetch and run
+`bash scripts/mac-ci.sh "$(git rev-parse origin/develop)"`.
+PRs into `main` still require the hosted macOS ARM64 check. Branch protection
+and rulesets are configured separately.
 
 ## Code conventions
 
