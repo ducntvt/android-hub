@@ -79,7 +79,7 @@ dependencies = [
 
 [[package]]
 name = "android-hub"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "android-hub-domain",
  "android-hub-infrastructure",
@@ -100,14 +100,14 @@ dependencies = [
 
 [[package]]
 name = "android-hub-domain"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "android-hub-infrastructure"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "android-hub-domain",
  "flate2",

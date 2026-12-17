@@ -5,7 +5,12 @@ see [Releasing](docs/RELEASING.md).
 
 ## Unreleased
 
-- Android Hub checks for stable updates at startup and in Hub settings. Choose Update now to verify, install and restart a writable Applications copy. Development builds retain the manual DMG option.
+## [0.8.0] - 2026-12-17
+
+- Android Hub checks for stable releases at startup and in Hub settings. On writable installations in Applications, choose **Update now** to download and verify the update, stop devices and restart Hub. Development and linked builds offer a manual DMG download.
+- View Android CPU and memory usage in device diagnostics. Dialog buttons now use consistent spacing and keyboard focus.
+- Existing devices and system image bindings need no migration. Back up stopped devices before updating.
+- This build is ad-hoc signed. Gatekeeper may block downloaded apps, including automatic updates. Hub attempts to restore the previous version if the updated app fails to launch.
 
 ## [0.7.0] - 2026-12-16
 
