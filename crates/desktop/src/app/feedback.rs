@@ -345,6 +345,7 @@ impl Hub {
                 | Message::BootObserved(..)
                 | Message::BootPrepared(..)
                 | Message::LogsLoaded(..)
+                | Message::Resources(..)
                 | Message::ConnectivityFinished(..)
                 | Message::Loaded(..)
                 | Message::ReceiptsLoaded(..)

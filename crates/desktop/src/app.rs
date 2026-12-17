@@ -10,6 +10,8 @@ mod logs;
 mod message;
 #[cfg(target_os = "macos")]
 mod minimization;
+mod releases;
+mod resources;
 mod runtime;
 mod sdk;
 use message::Message;
@@ -139,8 +141,11 @@ struct DisplayState {
     input_generation: Option<u64>,
 }
 struct Hub {
+    release: releases::State,
+    release_hidden: bool,
     logs: logs::Panel,
     uninstall: Option<uninstall::Dialog>,
+    resources: Option<resources::Reading>,
     connectivity: Option<connectivity::Check>,
     connectivity_epoch: u64,
     quit_requested: bool,
@@ -271,10 +276,20 @@ impl Hub {
             Backend::environment_sdk(root).expect("macOS home directory")
         });
         let task = Self::task(backend.clone(), Work::Initialize);
+        let (release, check) = if std::env::args_os().nth(1).as_deref()
+            == Some(std::ffi::OsStr::new("--update-rolled-back"))
+        {
+            (releases::State::RolledBack, Task::none())
+        } else {
+            (releases::State::Checking, releases::State::check())
+        };
         (
             Self {
+                release,
+                release_hidden: false,
                 uninstall: None,
                 logs: logs::Panel::default(),
+                resources: None,
                 connectivity: None,
                 connectivity_epoch: 0,
                 quit_requested: false,
@@ -393,7 +408,7 @@ impl Hub {
                 location_notice,
                 notice: "Đang đọc danh sách máy…".into(),
             },
-            task,
+            Task::batch([task, check]),
         )
     }
     fn task(backend: Backend, work: Work) -> Task<Message> {

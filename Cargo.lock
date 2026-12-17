@@ -79,7 +79,7 @@ dependencies = [
 
 [[package]]
 name = "android-hub"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "android-hub-domain",
  "android-hub-infrastructure",
@@ -89,20 +89,25 @@ dependencies = [
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
  "rfd",
+ "semver",
+ "serde",
  "serde_json",
+ "sha2",
+ "tempfile",
  "tokio",
+ "zip",
 ]
 
 [[package]]
 name = "android-hub-domain"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "android-hub-infrastructure"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "android-hub-domain",
  "flate2",

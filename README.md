@@ -71,7 +71,7 @@ Choosing 90 or 120 FPS sets a requested limit. Key mapping, multi-touch, cloning
 Hub stores device disks, the device registry, preferences, backups and logs in
 `~/Library/Application Support/Android Hub/`, separate from the app and source checkout.
 
-- **Update manually.** Stop and back up your devices, quit Hub, then replace the app in **Applications**. Versions before 0.4.0 cannot read a device list containing tablets.
+- **Update Android Hub.** Hub checks GitHub Releases once at startup. To check again, open **Hub settings → Check for updates**. Back up devices first. For a writable installation in Applications, **Update now** downloads the official ZIP, checks its SHA-256 against GitHub and verifies the bundle signature. Hub stops devices, replaces the app after exit and reopens it. If the new app fails to start, Hub attempts to restore the previous version. Gatekeeper can block ad-hoc builds. Linked or development builds offer a manual DMG download instead. Versions before 0.4.0 cannot read a device list containing tablets.
 - **Restore a backup.** The destination device must still be registered and stopped, with a compatible SDK and system image. **Deleting a device is permanent.** Choosing **Back up first…** only creates a backup.
 - **Quit normally.** Hub stops its registered engines before exiting. Force Quit or a crash may leave Android running.
 

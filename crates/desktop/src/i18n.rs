@@ -30,6 +30,47 @@ impl Language {
             return value;
         }
         match value {
+            "Thoát Android Hub" => "Quit Android Hub",
+            "Kiểm tra bản cập nhật" => "Check for updates",
+            "Đang mở DMG…" => "Opening DMG…",
+            "Sao lưu thiết bị, thoát Hub rồi kéo Android Hub.app vào Applications và chọn Replace." => {
+                "Back up devices, quit Hub, then drag Android Hub.app to Applications and choose Replace."
+            }
+            "Không mở được DMG. Kiểm tra thư mục Downloads." => {
+                "Couldn’t open the DMG. Check your Downloads folder."
+            }
+            "Mở DMG để cài đặt" => "Open DMG to install",
+            "Đã xác minh tệp DMG trong Downloads. Sao lưu thiết bị trước khi cài đặt." => {
+                "Verified the DMG in Downloads. Back up your devices before installing."
+            }
+            "Không tải hoặc xác minh được DMG. Kiểm tra mạng và thư mục Downloads." => {
+                "Couldn’t download or verify the DMG. Check your connection and Downloads folder."
+            }
+            "Đang xác minh bản cập nhật…" => "Verifying update…",
+            "Hub sẽ dừng máy Android và tự mở lại sau khi cập nhật." => {
+                "Hub will stop Android devices and restart after updating."
+            }
+            "Bản mới không mở được. Hub đã khôi phục phiên bản trước." => {
+                "The update did not open. Hub restored the previous version."
+            }
+            "Cập nhật ngay" => "Update now",
+            "Đang cập nhật…" => "Updating…",
+            "Đã sẵn sàng. Hoàn tất thao tác và lưu thay đổi trước khi khởi động lại." => {
+                "Ready to install. Finish your task and save changes before restarting."
+            }
+            "Cài và mở lại" => "Install and restart",
+            "Chưa thể cài đặt. Bản hiện tại vẫn được giữ lại." => {
+                "Installation failed. The current version is still installed."
+            }
+            "Không thể chuẩn bị bản cập nhật. Kiểm tra mạng và quyền ghi vào thư mục ứng dụng." => {
+                "Couldn’t prepare the update. Check your connection and permission to write to the app folder."
+            }
+            "Tải bản cập nhật" => "Download update",
+            "Không kiểm tra được GitHub Releases. Kiểm tra kết nối và thử lại." => {
+                "Couldn’t check GitHub Releases. Check your connection and try again."
+            }
+            "Bạn đang dùng bản mới nhất." => "Android Hub is up to date.",
+            "Đang kiểm tra bản cập nhật…" => "Checking for updates…",
             "Thiết lập môi trường Android" => "Android setup",
             "Cần chuẩn bị Java và công cụ Android trước khi tạo máy." => {
                 "Set up Java and Android tools before creating a device."
@@ -898,9 +939,9 @@ impl Language {
             }
             "Đang chờ cập nhật trạng thái thiết bị." => "Waiting for device status.",
             "Dừng máy để chỉnh cấu hình." => "Stop the device to edit settings.",
-            "Tài nguyên đang dùng" => "Resource usage",
-            "CPU 100% = một core.\nRSS chưa gồm GPU/helper." => {
-                "CPU 100% = one core.\nRSS excludes GPU/helper processes."
+            "Tài nguyên Android" => "Android resource usage",
+            "CPU tính trên tất cả lõi ảo.\nRAM đang dùng / tổng RAM Android nhận diện." => {
+                "CPU across all virtual cores.\nRAM used / total memory visible to Android."
             }
             "Sao lưu dữ liệu" => "Back up data",
             "Tạo bản sao khi máy đã dừng. Có thể cần vài phút và dung lượng tương đương dữ liệu máy." => {

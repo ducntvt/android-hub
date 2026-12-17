@@ -57,6 +57,8 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
         ),
         section(lang.tr("Giao diện"), themes),
         horizontal_rule(1),
+        updates(hub, false),
+        horizontal_rule(1),
         column![
             destination(lang.tr("Thiết lập SDK"), Message::OpenSdk, !hub.busy),
             destination(
@@ -101,4 +103,115 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
         content,
         320.,
     )
+}
+
+pub(super) fn updates(hub: &Hub, card: bool) -> Element<'_, Message> {
+    use crate::app::releases::State;
+    let lang = hub.language;
+    let current = env!("CARGO_PKG_VERSION");
+    let (status, action): (String, _) = match &hub.release {
+        State::Checking => (lang.tr("Đang kiểm tra bản cập nhật…").into(), None),
+        State::Current => (
+            lang.tr("Bạn đang dùng bản mới nhất.").into(),
+            Some("Kiểm tra bản cập nhật"),
+        ),
+        State::CheckFailed => (
+            lang.tr("Không kiểm tra được GitHub Releases. Kiểm tra kết nối và thử lại.").into(),
+            Some("Thử lại"),
+        ),
+        State::Available(r) => {
+            let mut status = localized_format!(
+                lang,
+                "Có bản v{} · {} MB",
+                "Update available · v{} · {} MB",
+                r.version,
+                r.size.div_ceil(1_000_000)
+            );
+            if r.target.is_some() {
+                status.push('\n');
+                status.push_str(lang.tr("Hub sẽ dừng máy Android và tự mở lại sau khi cập nhật."));
+                (status, Some("Cập nhật ngay"))
+            } else {
+                (status, Some("Tải bản cập nhật"))
+            }
+        }
+        State::Downloading(bytes, total) => {
+            let n = bytes.load(std::sync::atomic::Ordering::Relaxed);
+            if n == *total {
+                (lang.tr("Đang xác minh bản cập nhật…").into(), None)
+            } else {
+                (localized_format!(lang, "Đang tải… {}%", "Downloading… {}%", n * 100 / total), None)
+            }
+        }
+        State::Prepared(_) => (
+            lang.tr("Đã sẵn sàng. Hoàn tất thao tác và lưu thay đổi trước khi khởi động lại.").into(),
+            Some("Cài và mở lại"),
+        ),
+        State::Installing(_) => (lang.tr("Đang cập nhật…").into(), None),
+        State::RolledBack => (
+            lang.tr("Bản mới không mở được. Hub đã khôi phục phiên bản trước.").into(),
+            Some("Kiểm tra bản cập nhật"),
+        ),
+        State::InstallFailed => (
+            lang.tr("Chưa thể cài đặt. Bản hiện tại vẫn được giữ lại.").into(),
+            Some("Kiểm tra bản cập nhật"),
+        ),
+        State::DownloadFailed(r) if r.target.is_some() => (
+            lang.tr("Không thể chuẩn bị bản cập nhật. Kiểm tra mạng và quyền ghi vào thư mục ứng dụng.").into(),
+            Some("Thử lại"),
+        ),
+        State::DownloadFailed(_) => (
+            lang.tr("Không tải hoặc xác minh được DMG. Kiểm tra mạng và thư mục Downloads.").into(),
+            Some("Thử lại"),
+        ),
+        State::Ready(..) => (
+            lang.tr("Đã xác minh tệp DMG trong Downloads. Sao lưu thiết bị trước khi cài đặt.").into(),
+            Some("Mở DMG để cài đặt"),
+        ),
+        State::Opening => (lang.tr("Đang mở DMG…").into(), None),
+        State::Opened => (
+            lang.tr("Sao lưu thiết bị, thoát Hub rồi kéo Android Hub.app vào Applications và chọn Replace.").into(),
+            Some("Thoát Android Hub"),
+        ),
+        State::OpenFailed => (
+            lang.tr("Không mở được DMG. Kiểm tra thư mục Downloads.").into(),
+            Some("Kiểm tra bản cập nhật"),
+        ),
+    };
+    let mut actions = row![].spacing(6);
+    if let Some(label) = action {
+        let button = tool(
+            lang.tr(label),
+            if matches!(hub.release, State::Opened) {
+                Message::RequestQuit
+            } else {
+                Message::ReleaseAction
+            },
+        );
+        actions = actions.push(
+            if matches!(hub.release, State::Available(_) | State::Ready(..)) {
+                button.style(primary)
+            } else {
+                button
+            },
+        );
+    }
+    if card {
+        actions = actions.push(tool(lang.tr("Để sau"), Message::DismissRelease).style(quiet));
+    }
+    let mut content = column![
+        heading_text(format!("Android Hub v{current}"), BODY),
+        text(status).size(LABEL).style(secondary_text),
+    ]
+    .spacing(8);
+    if let State::Downloading(bytes, total) = &hub.release {
+        content = content.push(
+            iced::widget::progress_bar(
+                0.0..=*total as f32,
+                bytes.load(std::sync::atomic::Ordering::Relaxed) as f32,
+            )
+            .height(6),
+        );
+    }
+    content.push(actions).into()
 }
