@@ -9,6 +9,9 @@ use std::path::PathBuf;
 
 #[derive(Clone, Debug)]
 pub(super) enum Message {
+    ReleaseAction,
+    DismissRelease,
+    ReleaseFinished(super::releases::State),
     OpenUninstall,
     UninstallPrepared(Result<android_hub_infrastructure::UninstallPlan, String>),
     UninstallKeepBackups(bool),

@@ -1,5 +1,6 @@
 use super::*;
 use crate::app::feedback::{Kind, Notification};
+use crate::app::releases::State as ReleaseState;
 use iced::widget::{column, opaque, stack, tooltip};
 
 pub(super) fn layers<'a>(hub: &'a Hub, base: Element<'a, Message>) -> Element<'a, Message> {
@@ -11,9 +12,38 @@ pub(super) fn layers<'a>(hub: &'a Hub, base: Element<'a, Message>) -> Element<'a
     if let Some(n) = &hub.feedback.toast {
         notifications = notifications.push(notification(hub, n, 1));
     }
+    let show_update = !hub.release_hidden
+        && !hub.preferences_open
+        && !hub.workspace_focus
+        && !hub.modal_open()
+        && !hub.quit_requested
+        && !hub.busy
+        && hub.feedback.toast.is_none()
+        && hub.feedback.persistent.is_empty()
+        && matches!(
+            hub.release,
+            ReleaseState::Available(_)
+                | ReleaseState::Downloading(..)
+                | ReleaseState::Prepared(_)
+                | ReleaseState::InstallFailed
+                | ReleaseState::RolledBack
+                | ReleaseState::DownloadFailed(_)
+                | ReleaseState::Ready(..)
+                | ReleaseState::Opening
+                | ReleaseState::Opened
+                | ReleaseState::OpenFailed
+        );
+    if show_update {
+        notifications = notifications.push(opaque(
+            container(preferences::updates(hub, true))
+                .width(320)
+                .padding(16)
+                .style(|theme| surface(theme, Surface::Raised, 12.)),
+        ));
+    }
     // The stack takes its constraints from the base. Neither alerts nor modals
     // participate in stage sizing. Only the notification cards capture clicks.
-    if hub.feedback.toast.is_some() || !hub.feedback.persistent.is_empty() {
+    if show_update || hub.feedback.toast.is_some() || !hub.feedback.persistent.is_empty() {
         layers.push(
             container(notifications)
                 // Leave the device navigation strip reachable below the overlay.

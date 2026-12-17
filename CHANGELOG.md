@@ -5,6 +5,8 @@ see [Releasing](docs/RELEASING.md).
 
 ## Unreleased
 
+- Android Hub checks for stable updates at startup and in Hub settings. Choose Update now to verify, install and restart a writable Applications copy. Development builds retain the manual DMG option.
+
 ## [0.7.0] - 2026-12-16
 
 - First-run setup finds Java and Android tools, downloads missing dependencies after license review and opens device creation. Android Studio is optional.

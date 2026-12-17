@@ -34,6 +34,17 @@ impl Hub {
             return Task::none();
         }
         match message {
+            // A dialog or a canceled quit must not swallow a background result.
+            Message::ReleaseFinished(state) => {
+                self.release = state;
+                if matches!(self.release, releases::State::Prepared(_))
+                    && !self.quitting
+                    && !self.release_hidden
+                {
+                    return self.release_action();
+                }
+                return Task::none();
+            }
             Message::RequestQuit => {
                 if self.quitting || self.uninstall.as_ref().is_some_and(|u| u.confirmed) {
                     return Task::none();
@@ -50,6 +61,9 @@ impl Hub {
                 }
             }
             Message::CancelQuit if !self.quitting => {
+                if let releases::State::Installing(pending) = &self.release {
+                    self.release = releases::State::Prepared(pending.clone());
+                }
                 self.quit_requested = false;
                 self.quit_error = None;
                 self.polling = false;
@@ -69,7 +83,16 @@ impl Hub {
                     };
                 }
                 match result {
-                    Ok(()) => return iced::exit(),
+                    Ok(()) => {
+                        if let releases::State::Installing(pending) = &self.release
+                            && pending.commit().is_err()
+                        {
+                            self.release = releases::State::InstallFailed;
+                            self.release_hidden = false;
+                            return self.update(Message::CancelQuit);
+                        }
+                        return iced::exit();
+                    }
                     Err(error) => self.quit_error = Some(error),
                 }
                 return Task::none();
@@ -259,6 +282,8 @@ impl Hub {
                     self.error("Không lưu được giao diện", error.to_string());
                 }
             }
+            Message::ReleaseAction => return self.release_action(),
+            Message::DismissRelease => self.release_hidden = true,
             Message::OpenPreferences if !self.busy => {
                 self.release_inputs();
                 self.workspace_focus = false;

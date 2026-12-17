@@ -52,7 +52,7 @@ or docs/SETUP.vi.md in the repository.
 The complete fresh-machine SDK installation flow is not yet qualified.
 
 Existing device data stays in ~/Library/Application Support/Android Hub.
-Back up stopped devices before updating. No automatic app updates are included.
+Back up stopped devices before updating. Choose Update now in Hub settings to install a new release and restart.
 INSTALL
 ditto -c -k --sequesterRsrc --keepParent "$app" "$work/output/$name.app.zip"
 mkdir "$work/dmg"
