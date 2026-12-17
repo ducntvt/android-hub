@@ -71,7 +71,7 @@ Mức 90 hoặc 120 FPS chỉ là giới hạn yêu cầu. Hub chưa hỗ trợ 
 Hub lưu dữ liệu máy, danh sách thiết bị, tùy chọn, bản sao lưu và nhật ký tại
 `~/Library/Application Support/Android Hub/`, độc lập với ứng dụng và mã nguồn.
 
-- **Cập nhật thủ công.** Dừng máy, sao lưu, thoát Hub rồi thay ứng dụng trong **Applications**. Các bản trước 0.4.0 không đọc được danh sách thiết bị có Tablet.
+- **Cập nhật Android Hub.** Hub kiểm tra GitHub Releases một lần khi khởi động. Để kiểm tra lại, mở **Cài đặt Hub → Kiểm tra bản cập nhật**. Hãy sao lưu thiết bị trước. Với bản cài trong Applications có quyền ghi, chọn **Cập nhật ngay** để tải ZIP chính thức. Hub đối chiếu SHA-256 với GitHub, kiểm tra chữ ký, dừng thiết bị, thoát, thay ứng dụng rồi mở lại. Nếu bản mới không khởi động được, Hub sẽ thử khôi phục bản cũ. Gatekeeper có thể chặn bản ký ad-hoc. Bản Develop và bản mở qua liên kết tới repo chỉ hỗ trợ tải DMG thủ công. Các bản trước 0.4.0 không đọc được danh sách thiết bị có Tablet.
 - **Khôi phục.** Máy đích phải còn trong danh sách, đã dừng và có SDK cùng ảnh hệ thống tương thích. **Xóa máy là thao tác vĩnh viễn.** Chọn **Sao lưu trước…** chỉ tạo bản sao lưu.
 - **Thoát ứng dụng.** Hub sẽ dừng các máy do Hub quản lý trước khi thoát bình thường. Nếu buộc thoát hoặc ứng dụng gặp sự cố, máy Android có thể vẫn chạy.
 

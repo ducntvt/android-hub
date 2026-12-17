@@ -1,5 +1,5 @@
 Android Hub third-party notices
-Cargo.lock SHA-256: db5f7afbdf47695187b97bd2e1b399cce93ad834ad87588c8164aed802ea1925
+Cargo.lock SHA-256: 2e6a048b50028034389f8e5468038fa31df23312923307befb5566dba26e829c
 
 Dependency notice snapshot for the resolved macOS ARM64 Cargo graph, including
 build/test dependencies conservatively. License text retains its original wording.
@@ -38957,6 +38957,37 @@ proprietary programs.  If your program is a subroutine library, you may
 consider it more useful to permit linking proprietary applications with the
 library.  If this is what you want to do, use the GNU Lesser General
 Public License instead of this License.
+
+==============================================================================
+semver 1.0.28
+Declared license: MIT OR Apache-2.0
+Repository: https://github.com/dtolnay/semver
+Authors: David Tolnay <dtolnay@gmail.com>
+
+--- LICENSE-MIT ---
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
 serde 1.0.229
