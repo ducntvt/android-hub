@@ -255,7 +255,7 @@ fn dialog(hub: &Hub) -> Option<Element<'_, Message>> {
         (localized_format!(lang, "Khôi phục dữ liệu của {}?", "Restore data for {}?", p.profile.name), lang.tr("Dữ liệu và cấu hình hiện tại sẽ được thay bằng bản sao. Dữ liệu cũ được giữ để phục hồi.").to_owned(), Some(super::data::backup_description(&p.backup, lang)), "Khôi phục dữ liệu", true)
     } else if let Some(plan) = &hub.pending_purge {
         (
-            localized_format!(lang, "Xóa vĩnh viễn {}?", "Permanently delete {}?", plan.device.profile.name),
+            localized_format!(lang, "Xóa vĩnh viễn {}?", "Permanently delete {}?", plan.device),
             lang.tr("Toàn bộ ứng dụng, tài khoản và dữ liệu trong máy này sẽ bị xóa, không thể hoàn tác. SDK/image dùng chung và backup riêng được giữ nguyên.").to_owned(),
             Some(localized_format!(lang,
                 "Dung lượng đang chiếm: {:.2} GiB. Dung lượng thực tế thu hồi có thể khác do snapshot hoặc dữ liệu dùng chung trên ổ đĩa.",
@@ -417,7 +417,7 @@ fn delete_dialog<'a>(
     let lang = hub.language;
     let ready = !hub.busy && !hub.stale && hub.delete_plan.is_some() && hub.delete_target_current();
     let mut fields = column![
-        heading_text(localized_format!(lang, "Xóa {}?", "Delete {}?", profile.name), DIALOG_TITLE),
+        heading_text(localized_format!(lang, "Xóa {}?", "Delete {}?", hub.device_label(profile)), DIALOG_TITLE),
         text(lang.tr("Toàn bộ ứng dụng, tài khoản và dữ liệu trong máy này sẽ bị xóa, không thể hoàn tác. SDK/image dùng chung và backup riêng được giữ nguyên.")).size(BODY),
     ].spacing(16);
     if let Some(plan) = &hub.delete_plan {

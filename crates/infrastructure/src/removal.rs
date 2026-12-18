@@ -201,6 +201,30 @@ impl Backend {
             archive,
         })
     }
+    // Undo retains the original receipt for history. Only a matching committed
+    // undo with no retained payload can release that archive's image reference.
+    pub(super) fn restored_archive(&self, archive: &Path) -> Result<bool, String> {
+        identity(archive, true)?;
+        let receipt = archive.join("restored.json");
+        if !present(&receipt)? {
+            return Ok(false);
+        }
+        let removed = self.read_removal(&archive.join("removed.json"))?;
+        let restored = self.read_removal(&receipt)?;
+        if removed.profile != restored.profile
+            || present(&archive.join("purging.json"))?
+            || present(&archive.join("data.avd"))?
+            || present(&archive.join("registration.ini"))?
+            || ["data_identity", "ini_identity"].iter().any(|key| {
+                removed.value[*key] != restored.value[*key]
+                    || !removed.value[*key]["dev"].is_u64()
+                    || !removed.value[*key]["ino"].is_u64()
+            })
+        {
+            return Err("Biên nhận khôi phục không khớp archive gỡ máy".into());
+        }
+        Ok(true)
+    }
     fn recover_removal_offline(&self, path: &Path) -> Result<(), String> {
         let Journal {
             value,
@@ -288,11 +312,34 @@ impl Backend {
     pub(super) fn recover_removals_locked(&self) -> Result<(), String> {
         for entry in fs::read_dir(self.runtime()).map_err(err)? {
             let path = entry.map_err(err)?.path();
-            if path
+            let Some(name) = path
                 .file_name()
                 .and_then(|s| s.to_str())
-                .is_some_and(|s| s.starts_with("remove-pending-") && s.ends_with(".json"))
-            {
+                .and_then(|s| s.strip_prefix("remove-pending-"))
+            else {
+                continue;
+            };
+            if let Some(id) = name.strip_suffix(".json.new") {
+                Profile::validate_id(id)?;
+                // Publication precedes any data move, for both removal and undo.
+                // If both files exist, normal recovery owns the staging file.
+                if present(&self.removal_journal(id))? || !present(&path)? {
+                    continue;
+                }
+                identity(&path, false)?;
+                let suffix = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map_err(err)?
+                    .as_nanos();
+                let kept = self
+                    .runtime()
+                    .join(format!("unfinished-remove-{id}-{suffix}.json"));
+                if present(&kept)? {
+                    return Err("Đã có journal gỡ máy tạm".into());
+                }
+                fs::rename(path, kept).map_err(err)?;
+                sync_dir(&self.runtime())?;
+            } else if name.ends_with(".json") {
                 let profile = self.read_removal(&path)?.profile;
                 self.ensure_stopped(&profile)?;
                 self.recover_removal_offline(&path)?;
@@ -562,6 +609,95 @@ mod tests {
         )
         .unwrap();
         (b, p)
+    }
+    #[test]
+    fn restored_receipts_release_only_empty_valid_archives() {
+        use android_hub_domain::{AndroidVersion, ImageIdentity};
+        let version = AndroidVersion::Android12;
+        for bound in [false, true] {
+            let (b, mut p) = fixture();
+            if bound {
+                p.image = Some(ImageIdentity {
+                    version,
+                    revision: [9, 0, 0],
+                    fingerprint: "a".repeat(64),
+                });
+                b.write_profiles(std::slice::from_ref(&p)).unwrap();
+            }
+            fs::write(
+                b.data(&p).join("config.ini"),
+                format!("image.sysdir.1={}\n", version.directory()),
+            )
+            .unwrap();
+            let archive = b.commit_removal(&p, |_| Ok(())).unwrap();
+            assert!(
+                b.image_references(version)
+                    .unwrap()
+                    .contains(&"Archive: Fixture".into())
+            );
+            b.commit_undo_removal(&archive, &p, |_| Ok(())).unwrap();
+            let refs = b.image_references(version).unwrap();
+            assert!(refs.contains(&"Device: Fixture".into()));
+            assert!(!refs.iter().any(|label| label.starts_with("Archive:")));
+            fs::write(archive.join("registration.ini"), "unexpected").unwrap();
+            assert!(b.image_references(version).is_err());
+            fs::remove_file(archive.join("registration.ini")).unwrap();
+            let restored = archive.join("restored.json");
+            let mut forged = b.read_removal(&restored).unwrap().value;
+            forged["data_identity"]["ino"] = json!(0);
+            fs::write(&restored, forged.to_string()).unwrap();
+            assert!(b.image_references(version).is_err());
+            fs::write(&restored, "{}").unwrap();
+            assert!(b.image_references(version).is_err());
+            fs::remove_dir_all(b.root).unwrap();
+        }
+    }
+    #[test]
+    fn orphan_removal_stage_is_preserved_without_blocking_remove_or_undo() {
+        let (b, p) = fixture();
+        let stage = b.removal_journal(&p.id).with_extension("json.new");
+        let _guard = b.lock_raw().unwrap();
+        fs::write(&stage, "partial").unwrap();
+        b.recover_removals_locked().unwrap();
+        assert!(!stage.exists());
+        let archive = b.commit_removal(&p, |_| Ok(())).unwrap();
+        fs::write(&stage, "partial").unwrap();
+        b.recover_removals_locked().unwrap();
+        b.commit_undo_removal(&archive, &p, |_| Ok(())).unwrap();
+        assert_eq!(
+            fs::read(b.data(&p).join("userdata.img")).unwrap(),
+            b"original guest bytes"
+        );
+        let kept = fs::read_dir(b.runtime())
+            .unwrap()
+            .flatten()
+            .filter(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with("unfinished-remove-")
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(kept.len(), 2);
+        for file in kept {
+            assert_eq!(fs::read(file.path()).unwrap(), b"partial");
+        }
+        fs::remove_dir_all(b.root).unwrap();
+    }
+    #[test]
+    fn orphan_removal_stage_refuses_symlinks_and_invalid_ids() {
+        let (b, p) = fixture();
+        let _guard = b.lock_raw().unwrap();
+        let stage = b.removal_journal(&p.id).with_extension("json.new");
+        std::os::unix::fs::symlink(b.registry(), &stage).unwrap();
+        assert!(b.recover_removals_locked().is_err());
+        assert!(stage.is_symlink());
+        fs::remove_file(stage).unwrap();
+        let invalid = b.removal_journal("other").with_extension("json.new");
+        fs::write(&invalid, "foreign").unwrap();
+        assert!(b.recover_removals_locked().is_err());
+        assert_eq!(fs::read(invalid).unwrap(), b"foreign");
+        assert_eq!(b.existing(&p.id).unwrap(), p);
+        fs::remove_dir_all(b.root).unwrap();
     }
     #[test]
     fn archive_and_undo_preserve_the_exact_image_binding() {

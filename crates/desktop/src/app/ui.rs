@@ -225,7 +225,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
                 row![
                     icon(Icon::Device),
                     column![
-                        text(&p.name)
+                        text(hub.device_label(p))
                             .size(BODY)
                             .wrapping(text::Wrapping::WordOrGlyph),
                         hint(
@@ -375,7 +375,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
                 .iter()
                 .find(|p| Some(&p.id) == hub.selected.as_ref())
         })
-        .map(|p| p.name.clone())
+        .map(|p| hub.device_label(p))
         .unwrap_or_else(|| lang.tr("Thiết bị của bạn").to_owned());
     let mut toolbar_controls = row![].spacing(8).align_y(Alignment::Center);
     if !hub.workspace_focus {

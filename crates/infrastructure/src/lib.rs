@@ -73,6 +73,14 @@ pub struct Backend {
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
+fn command_output(cmd: &Command, reader: impl Read) -> Result<String, String> {
+    // A truncated ps listing can make a running emulator appear stopped.
+    if cmd.get_program() == "/bin/ps" {
+        std::io::read_to_string(reader).map_err(err)
+    } else {
+        std::io::read_to_string(reader.take(2 * 1024 * 1024)).map_err(err)
+    }
+}
 fn quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
@@ -163,12 +171,7 @@ impl Backend {
                 }
                 thread::sleep(Duration::from_millis(30));
             };
-            let mut text = String::new();
-            File::open(&path)
-                .map_err(err)?
-                .take(2 * 1024 * 1024)
-                .read_to_string(&mut text)
-                .map_err(err)?;
+            let text = command_output(&cmd, File::open(&path).map_err(err)?)?;
             if !status.success() {
                 return Err(format!(
                     "Lệnh thất bại: {}",
@@ -313,9 +316,18 @@ impl Backend {
         if old.display_density() != profile.display_density() {
             return Err("Muốn đổi mật độ màn hình, hãy tạo máy mới.".into());
         }
+        let mut all = self.read_profiles()?;
+        // Legacy registries can have duplicate names. Keep unrelated edits possible.
+        if old.name != profile.name
+            && all.iter().any(|other| {
+                other.id != profile.id
+                    && other.name.trim().eq_ignore_ascii_case(profile.name.trim())
+            })
+        {
+            return Err("Tên máy đã có trong danh sách. Chọn tên khác trước khi lưu.".into());
+        }
         self.ensure_stopped(&old)?;
         // Registry is the desired configuration; start reapplies it before launch.
-        let mut all = self.read_profiles()?;
         let id = profile.id.clone();
         *all.iter_mut()
             .find(|p| p.id == id)

@@ -1,4 +1,57 @@
 use super::*;
+
+#[test]
+fn command_output_never_returns_a_truncated_process_list() {
+    let mut output = "1 0 1024 /bin/unrelated\n".repeat(100_000);
+    output.push_str("42 0 1024 /sdk/qemu-system-aarch64 -avd hub-test -port 5584\n");
+    let text = command_output(&Command::new("/bin/ps"), output.as_bytes()).unwrap();
+    let profile = Profile::standard("hub-test".into(), "Test".into(), 5584);
+    assert_eq!(
+        parse_processes(&text, &[profile]).unwrap()["hub-test"].pid,
+        Some(42)
+    );
+    assert_eq!(
+        command_output(&Command::new("adb"), output.as_bytes())
+            .unwrap()
+            .len(),
+        2 * 1024 * 1024
+    );
+}
+
+#[test]
+fn rename_rejects_another_devices_name_but_legacy_duplicates_remain_readable() {
+    let root = std::env::temp_dir().join(format!(
+        "hub-rename-{}-{}",
+        std::process::id(),
+        SEQUENCE.fetch_add(1, Ordering::Relaxed)
+    ));
+    let backend = Backend {
+        sdk: root.join("sdk"),
+        root,
+    };
+    fs::create_dir_all(backend.runtime()).unwrap();
+    let original = Profile::standard("hub-first".into(), "First".into(), 5660);
+    let other = Profile::standard("hub-other".into(), " Other ".into(), 5662);
+    backend
+        .write_profiles(&[original.clone(), other.clone()])
+        .unwrap();
+    let before = fs::read(backend.registry()).unwrap();
+    let mut draft = original.clone();
+    draft.name = " oTHer".into();
+    assert!(
+        backend
+            .save_if_unchanged(&original, draft.clone())
+            .unwrap_err()
+            .contains("Tên máy đã có")
+    );
+    assert_eq!(fs::read(backend.registry()).unwrap(), before);
+    draft.name = other.name.clone();
+    let legacy = vec![draft, other];
+    backend.write_profiles(&legacy).unwrap();
+    assert_eq!(backend.read_profiles().unwrap(), legacy);
+    fs::remove_dir_all(backend.root).unwrap();
+}
+
 #[test]
 fn changing_an_existing_device_type_does_not_rewrite_its_registry() {
     let root = std::env::temp_dir().join(format!(
