@@ -24,20 +24,37 @@ impl std::fmt::Display for DeviceChoice {
     }
 }
 
+fn launch_button(hub: &Hub, label: &str, action: Message, width: f32) -> Element<'static, Message> {
+    let enabled = !hub.busy && !hub.stale;
+    if gundam::enabled(hub) && width >= gundam::LAUNCH_WIDTH {
+        gundam::launch(label, action, enabled)
+    } else {
+        tool(label, action.clone())
+            .style(primary)
+            .on_press_maybe(enabled.then_some(action))
+            .into()
+    }
+}
+
 pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     responsive(move |size| {
         let lang = hub.language;
         if hub.state.as_ref().is_none_or(|s| s.profiles.is_empty()) {
             return container(
-                column![
-                    heading_text(lang.tr("Chưa có máy Android"), DIALOG_TITLE),
-                    muted(lang.tr("Tạo máy đầu tiên để bắt đầu.")),
-                    tool(lang.tr("Tạo máy Android"), Message::Create)
-                        .style(primary)
-                        .on_press_maybe((!hub.busy && !hub.stale).then_some(Message::Create))
-                ]
-                .spacing(16)
-                .align_x(Alignment::Center),
+                column![]
+                    .push_maybe(
+                        (gundam::enabled(hub) && size.height >= 300.).then(|| gundam::crest(160.)),
+                    )
+                    .push(heading_text(lang.tr("Chưa có máy Android"), DIALOG_TITLE))
+                    .push(muted(lang.tr("Tạo máy đầu tiên để bắt đầu.")))
+                    .push(launch_button(
+                        hub,
+                        lang.tr("Tạo máy Android"),
+                        Message::Create,
+                        size.width,
+                    ))
+                    .spacing(16)
+                    .align_x(Alignment::Center),
             )
             .center_x(Length::Fill)
             .center_y(Length::Fill)
@@ -82,9 +99,9 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
                 .map(|p| DeviceChoice {
                     id: p.id.clone(),
                     label: if Some(p.id.as_str()) == id {
-                        format!("✓ {}", p.name)
+                        format!("✓ {}", hub.device_label(p))
                     } else {
-                        p.name.clone()
+                        hub.device_label(p)
                     },
                 })
                 .collect::<Vec<_>>()
@@ -142,7 +159,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
         let selector: Element<'_, Message> = if hub.busy {
             text(
                 profile
-                    .map(|p| p.name.clone())
+                    .map(|p| hub.device_label(p))
                     .unwrap_or_else(|| lang.tr("Chọn máy").to_owned()),
             )
             .size(BODY)
@@ -264,36 +281,48 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
             fit.height,
         ));
     } else {
+        let label = lang.tr(if hub.busy {
+            "Đang xử lý…"
+        } else {
+            "Khởi động"
+        });
+        const PADDING: f32 = 16.;
+        let error = hub.lifecycle_errors.get(&p.id);
+        let show_art = gundam::enabled(hub) && error.is_none();
+        let show_deck = show_art && !hub.split && !hub.workspace_focus;
+        let launch = launch_button(
+            hub,
+            label,
+            Message::StartDevice(p.id.clone()),
+            device_width - 2. * PADDING,
+        );
         content = content.push(
             container(
                 column![]
-                    .push_maybe(hub.lifecycle_errors.get(&p.id).map(|error| {
+                    .push_maybe(
+                        (show_art && fit.height >= 244.)
+                            .then(|| gundam::crest((device_width - 40.).clamp(80., 160.))),
+                    )
+                    .push_maybe(error.map(|error| {
                         text(lang.diagnostic(error))
                             .size(BODY)
                             .align_x(Alignment::Center)
                             .style(error_text)
                     }))
-                    .push(
-                        tool(
-                            if hub.busy {
-                                lang.tr("Đang xử lý…")
-                            } else {
-                                lang.tr("Khởi động")
-                            },
-                            Message::StartDevice(p.id.clone()),
-                        )
-                        .style(primary)
-                        .on_press_maybe(
-                            (available && !running).then(|| Message::StartDevice(p.id.clone())),
-                        ),
-                    )
+                    .push(launch)
                     .spacing(16)
                     .align_x(Alignment::Center),
             )
-            .padding(16)
+            .padding(PADDING)
             .center_x(device_width)
             .center_y(fit.height.max(140.))
-            .style(|theme| surface(theme, Surface::Panel, 18.)),
+            .style(move |theme| {
+                if show_deck {
+                    container::Style::default()
+                } else {
+                    surface(theme, Surface::Panel, 18.)
+                }
+            }),
         );
     }
     let generation = d
@@ -405,11 +434,23 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
             .align_y(Alignment::Center),
         );
     }
-    container(content)
+    let card = container(content)
         .center_x(size.width)
         .height(size.height)
-        .align_y(Alignment::Center)
-        .into()
+        .align_y(Alignment::Center);
+    if gundam::enabled(hub)
+        && !hub.workspace_focus
+        && !hub.split
+        && !stopping
+        && d.is_some_and(|display| display.image.is_some())
+        && let Some(marks) = gundam::watermarks(size.width, device_width)
+    {
+        return iced::widget::stack![marks, card]
+            .width(size.width)
+            .height(size.height)
+            .into();
+    }
+    card.into()
 }
 
 fn waiting_screen(label: &str, animate: bool, width: f32, height: f32) -> Element<'_, Message> {

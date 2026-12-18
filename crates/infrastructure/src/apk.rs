@@ -32,8 +32,8 @@ fn same_engine(state: &Snapshot, id: &str, pid: u32) -> Result<(), String> {
 fn install_command(adb: &Path, port: u16, path: &Path) -> Command {
     let mut cmd = Command::new(adb);
     // Absolute file path is a single argument. Never select the first ADB device
-    // implicitly or enable replace/downgrade/grant-permissions options.
-    cmd.args(["-s", &format!("emulator-{port}"), "install"])
+    // implicitly. Android replaces existing packages by default unless given -R.
+    cmd.args(["-s", &format!("emulator-{port}"), "install", "-R"])
         .arg(path);
     cmd
 }
@@ -84,7 +84,14 @@ mod tests {
         let args: Vec<_> = cmd.get_args().map(OsString::from).collect();
         assert_eq!(
             args,
-            ["-s", "emulator-5582", "install", path.to_str().unwrap()].map(OsString::from)
+            [
+                "-s",
+                "emulator-5582",
+                "install",
+                "-R",
+                path.to_str().unwrap()
+            ]
+            .map(OsString::from)
         );
     }
     #[test]

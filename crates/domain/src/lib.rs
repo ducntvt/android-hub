@@ -30,21 +30,25 @@ impl Profile {
         Ok(())
     }
 
-    pub fn validate(&self) -> Result<(), String> {
-        if let Some(image) = &self.image {
-            image.validate()?;
-        }
-        if !self.id.starts_with("p0-google-") && !self.id.starts_with("hub-") {
+    pub fn validate_id(id: &str) -> Result<(), String> {
+        if !id.starts_with("p0-google-") && !id.starts_with("hub-") {
             return Err("Tên kỹ thuật không thuộc Hub".into());
         }
-        if self.id.len() > 48
-            || !self
-                .id
+        if id.len() > 48
+            || !id
                 .bytes()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
         {
             return Err("ID máy không hợp lệ".into());
         }
+        Ok(())
+    }
+
+    pub fn validate(&self) -> Result<(), String> {
+        if let Some(image) = &self.image {
+            image.validate()?;
+        }
+        Self::validate_id(&self.id)?;
         Self::validate_name(&self.name)?;
         if !(5580..=5680).contains(&self.port) || !self.port.is_multiple_of(2) {
             return Err("Port máy không hợp lệ".into());

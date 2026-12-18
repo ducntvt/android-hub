@@ -1,5 +1,5 @@
 //! Presentation feedback. Diagnostics never become clipboard payloads implicitly.
-use super::{Hub, Message, Work};
+use super::{Hub, Message, Profile, Work};
 use crate::i18n::Language;
 use iced::keyboard::key::Named;
 use std::collections::VecDeque;
@@ -208,6 +208,18 @@ impl Hub {
             subject,
             error.cloned(),
         );
+    }
+    pub(super) fn device_label(&self, profile: &Profile) -> String {
+        if self.state.as_ref().is_some_and(|state| {
+            state.profiles.iter().any(|other| {
+                other.id != profile.id
+                    && other.name.trim().eq_ignore_ascii_case(profile.name.trim())
+            })
+        }) {
+            format!("{} · {}", profile.port, profile.name)
+        } else {
+            profile.name.clone()
+        }
     }
     pub(super) fn device_name(&self, id: &str) -> Option<String> {
         self.state

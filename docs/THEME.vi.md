@@ -10,6 +10,16 @@ Chế độ **Hệ thống** chọn bảng sáng hoặc tối theo macOS. Đổi
 
 ## Màu sắc và kiểu chữ
 
+### Gundam
+
+Chọn **Cài đặt Hub → Giao diện → Gundam** để dùng bảng sáng cố định lấy cảm hứng từ RX-78-2. Hub lưu lựa chọn này dưới khóa `gundam` trong `ui-appearance`. Thanh bên dùng nền navy `#0D1D37`, viền vàng cho máy đang chọn và đèn xanh cho máy sẵn sàng. Nhãn trạng thái vẫn hiển thị bằng chữ. Logo đầu RX-78-2 rộng 32 pt trên thanh bên và tối đa 160 pt ở màn hình chờ. Khi một máy đang hiển thị, logo chìm xuất hiện ở hai bên nếu mỗi lề rộng ít nhất 96 pt. Nền lục giác nằm sau vùng hiển thị Android và ẩn trong chế độ tập trung.
+
+| Vai trò | Màu Gundam |
+| --- | --- |
+| Base · Panel · Raised · Selected | `#FAFCFF` · `#E5ECF6` · `#D3DEED` · `#BED7FF` |
+| Text · Secondary · Primary | `#14243C` · `#41546D` · `#1246B5` |
+| Success · Warning · Danger | `#00644E` · `#824E08` · `#B7192C` |
+
 ### Màu theo vai trò
 
 Giá trị HEX dùng hệ sRGB. Chọn theo vai trò và lấy cả cặp sáng, tối khi thêm màn hình.
@@ -57,7 +67,7 @@ Các tiêu đề còn lại dùng Helvetica Neue và cho phép thay phông khi t
 
 ## Màu nút
 
-Mỗi ô ghi **nền / chữ / viền**. Đây là kết quả từ các hàm `primary`, `pill` và `danger` khi chạy với hai theme của Hub. Iced tính một số màu từ bảng mở rộng. Cần đo lại nếu thay phiên bản Iced hoặc màu gốc.
+Mỗi ô ghi **nền / chữ / viền**. Đây là kết quả từ các hàm `primary`, `pill` và `danger` khi chạy với hai theme Sáng và Tối của Hub. Iced tính một số màu từ bảng mở rộng. Cần đo lại nếu thay phiên bản Iced hoặc màu gốc.
 
 | Loại và trạng thái | Sáng | Tối |
 | --- | --- | --- |

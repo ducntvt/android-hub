@@ -5,6 +5,16 @@ see [Releasing](docs/RELEASING.md).
 
 ## Unreleased
 
+## [0.9.0] - 2026-12-18
+
+- Choose Gundam in Hub settings for an RX-78-2 cockpit theme with a navy sidebar, device status lights and a hexagonal workspace.
+- Hub now shows port numbers for devices with duplicate names and prevents conflicting renames.
+- Installing an APK through Hub no longer replaces an installed package.
+- Hub waits for the first display frame before accepting input, retries stalled display connections and finds running emulators even on Macs with long process lists.
+- Undoing device removal leaves fewer stale archive entries. Hub preserves records of interrupted removals for recovery.
+- Existing devices and system image bindings need no migration. Back up stopped devices before updating.
+- The macOS app is ad-hoc signed. Gatekeeper may block downloaded builds.
+
 ## [0.8.0] - 2026-12-17
 
 - Android Hub checks for stable releases at startup and in Hub settings. On writable installations in Applications, choose **Update now** to download and verify the update, stop devices and restart Hub. Development and linked builds offer a manual DMG download.

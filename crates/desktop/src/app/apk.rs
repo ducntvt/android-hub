@@ -62,7 +62,7 @@ impl Hub {
                     .filter_map(|p| {
                         Some(Target {
                             id: p.id.clone(),
-                            name: p.name.clone(),
+                            name: self.device_label(p),
                             pid: s.runtime.get(&p.id)?.pid?,
                         })
                     })
@@ -298,6 +298,17 @@ mod tests {
         let _ = hub.update(Message::DropApk(file().path));
         let token = hub.apk_request.as_ref().unwrap().token;
         let _ = hub.update(Message::ApkInspected(token, Ok(file())));
+    }
+    #[test]
+    fn duplicate_names_show_the_same_port_in_selection_and_confirmation() {
+        let mut hub = hub();
+        hub.state.as_mut().unwrap().profiles[1].name = "qa a".into();
+        let targets = hub.apk_targets();
+        assert_eq!(targets[0].name, "5584 · QA A");
+        assert_eq!(targets[1].name, "5586 · qa a");
+        drop_inspected(&mut hub);
+        let _ = hub.update(Message::ChooseApkTarget("b".into()));
+        assert_eq!(hub.pending_apk.unwrap().name, targets[1].name);
     }
     #[test]
     fn drop_requires_destination_then_confirmation_and_does_not_accept_extra_files() {
