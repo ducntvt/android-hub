@@ -8,14 +8,16 @@ pub enum Preference {
     System,
     Light,
     Dark,
+    Gundam,
 }
 impl Preference {
-    pub const ALL: [Self; 3] = [Self::System, Self::Light, Self::Dark];
+    pub const ALL: [Self; 4] = [Self::System, Self::Light, Self::Dark, Self::Gundam];
     pub fn label(self) -> &'static str {
         match self {
             Self::System => "Hệ thống",
             Self::Light => "Sáng",
             Self::Dark => "Tối",
+            Self::Gundam => "Gundam",
         }
     }
     fn key(self) -> &'static str {
@@ -23,21 +25,38 @@ impl Preference {
             Self::System => "system",
             Self::Light => "light",
             Self::Dark => "dark",
+            Self::Gundam => "gundam",
         }
     }
-    pub fn is_dark(self, system_dark: bool) -> bool {
+    pub fn theme(self, system_dark: bool) -> Theme {
         match self {
-            Self::System => system_dark,
-            Self::Light => false,
-            Self::Dark => true,
+            Self::System => theme(system_dark),
+            Self::Light => theme(false),
+            Self::Dark => theme(true),
+            Self::Gundam => GUNDAM
+                .get_or_init(|| {
+                    Theme::custom(
+                        "Android Hub Gundam".into(),
+                        Palette {
+                            background: iced::color!(0xFAFCFF),
+                            text: iced::color!(0x14243C),
+                            primary: iced::color!(0x1246B5),
+                            success: iced::color!(0x00644E),
+                            danger: iced::color!(0xB7192C),
+                        },
+                    )
+                })
+                .clone(),
         }
     }
     pub fn load(root: &Path) -> Self {
-        match std::fs::read_to_string(root.join("ui-appearance")) {
-            Ok(s) if s.trim() == "light" => Self::Light,
-            Ok(s) if s.trim() == "dark" => Self::Dark,
-            _ => Self::System,
-        }
+        let Ok(key) = std::fs::read_to_string(root.join("ui-appearance")) else {
+            return Self::System;
+        };
+        Self::ALL
+            .into_iter()
+            .find(|p| p.key() == key.trim())
+            .unwrap_or_default()
     }
     pub fn save(self, root: &Path) -> std::io::Result<()> {
         let dir = root;
@@ -73,6 +92,12 @@ pub fn system_dark() -> Option<bool> {
 #[cfg(not(target_os = "macos"))]
 pub fn system_dark() -> Option<bool> {
     None
+}
+
+static GUNDAM: OnceLock<Theme> = OnceLock::new();
+
+pub fn is_gundam(theme: &Theme) -> bool {
+    GUNDAM.get() == Some(theme)
 }
 
 pub fn theme(dark: bool) -> Theme {
@@ -135,10 +160,13 @@ mod tests {
         assert_eq!(Preference::load(&root), Preference::System);
         std::fs::write(&file, [0xff]).unwrap();
         assert_eq!(Preference::load(&root), Preference::System);
-        assert!(Preference::System.is_dark(true));
-        assert!(!Preference::System.is_dark(false));
-        assert!(!Preference::Light.is_dark(true));
-        assert!(Preference::Dark.is_dark(false));
+        for dark in [false, true] {
+            assert_eq!(Preference::System.theme(dark), theme(dark));
+            assert_eq!(Preference::Light.theme(dark), theme(false));
+            assert_eq!(Preference::Dark.theme(dark), theme(true));
+            assert!(is_gundam(&Preference::Gundam.theme(dark)));
+            assert!(!is_gundam(&theme(dark)));
+        }
         std::fs::remove_dir_all(root).unwrap();
     }
 }

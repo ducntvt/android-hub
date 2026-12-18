@@ -29,15 +29,26 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
         let lang = hub.language;
         if hub.state.as_ref().is_none_or(|s| s.profiles.is_empty()) {
             return container(
-                column![
-                    heading_text(lang.tr("Chưa có máy Android"), DIALOG_TITLE),
-                    muted(lang.tr("Tạo máy đầu tiên để bắt đầu.")),
-                    tool(lang.tr("Tạo máy Android"), Message::Create)
-                        .style(primary)
-                        .on_press_maybe((!hub.busy && !hub.stale).then_some(Message::Create))
-                ]
-                .spacing(16)
-                .align_x(Alignment::Center),
+                column![]
+                    .push_maybe(
+                        (gundam::enabled(hub) && size.height >= 300.).then(|| gundam::crest(160.)),
+                    )
+                    .push(heading_text(lang.tr("Chưa có máy Android"), DIALOG_TITLE))
+                    .push(muted(lang.tr("Tạo máy đầu tiên để bắt đầu.")))
+                    .push(if gundam::enabled(hub) {
+                        gundam::launch(
+                            lang.tr("Tạo máy Android"),
+                            Message::Create,
+                            !hub.busy && !hub.stale,
+                        )
+                    } else {
+                        tool(lang.tr("Tạo máy Android"), Message::Create)
+                            .style(primary)
+                            .on_press_maybe((!hub.busy && !hub.stale).then_some(Message::Create))
+                            .into()
+                    })
+                    .spacing(16)
+                    .align_x(Alignment::Center),
             )
             .center_x(Length::Fill)
             .center_y(Length::Fill)
@@ -264,36 +275,53 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
             fit.height,
         ));
     } else {
+        let label = lang.tr(if hub.busy {
+            "Đang xử lý…"
+        } else {
+            "Khởi động"
+        });
+        let show_deck = gundam::enabled(hub)
+            && !hub.split
+            && !hub.workspace_focus
+            && !hub.lifecycle_errors.contains_key(&p.id);
+        let start = Message::StartDevice(p.id.clone());
+        let launch = if gundam::enabled(hub) && device_width >= 200. {
+            gundam::launch(label, start, available && !running)
+        } else {
+            tool(label, start.clone())
+                .style(primary)
+                .on_press_maybe((available && !running).then_some(start))
+                .into()
+        };
         content = content.push(
             container(
                 column![]
+                    .push_maybe(
+                        (gundam::enabled(hub)
+                            && fit.height >= 244.
+                            && !hub.lifecycle_errors.contains_key(&p.id))
+                        .then(|| gundam::crest((device_width - 40.).clamp(80., 160.))),
+                    )
                     .push_maybe(hub.lifecycle_errors.get(&p.id).map(|error| {
                         text(lang.diagnostic(error))
                             .size(BODY)
                             .align_x(Alignment::Center)
                             .style(error_text)
                     }))
-                    .push(
-                        tool(
-                            if hub.busy {
-                                lang.tr("Đang xử lý…")
-                            } else {
-                                lang.tr("Khởi động")
-                            },
-                            Message::StartDevice(p.id.clone()),
-                        )
-                        .style(primary)
-                        .on_press_maybe(
-                            (available && !running).then(|| Message::StartDevice(p.id.clone())),
-                        ),
-                    )
+                    .push(launch)
                     .spacing(16)
                     .align_x(Alignment::Center),
             )
             .padding(16)
             .center_x(device_width)
             .center_y(fit.height.max(140.))
-            .style(|theme| surface(theme, Surface::Panel, 18.)),
+            .style(move |theme| {
+                if show_deck {
+                    container::Style::default()
+                } else {
+                    surface(theme, Surface::Panel, 18.)
+                }
+            }),
         );
     }
     let generation = d
@@ -405,11 +433,23 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
             .align_y(Alignment::Center),
         );
     }
-    container(content)
+    let card = container(content)
         .center_x(size.width)
         .height(size.height)
-        .align_y(Alignment::Center)
-        .into()
+        .align_y(Alignment::Center);
+    if gundam::enabled(hub)
+        && !hub.workspace_focus
+        && !hub.split
+        && !stopping
+        && d.is_some_and(|display| display.image.is_some())
+        && let Some(marks) = gundam::watermarks(size.width, device_width)
+    {
+        return iced::widget::stack![marks, card]
+            .width(size.width)
+            .height(size.height)
+            .into();
+    }
+    card.into()
 }
 
 fn waiting_screen(label: &str, animate: bool, width: f32, height: f32) -> Element<'_, Message> {

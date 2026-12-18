@@ -8,6 +8,7 @@ mod feedback;
 mod focus;
 pub(super) mod focus_reveal;
 use focus::{checkbox, pick_list, text_input};
+mod gundam;
 mod icons;
 mod logs;
 mod modal;
@@ -65,7 +66,7 @@ fn muted(value: &str) -> iced::widget::Text<'_> {
 }
 
 /// Sidebar summaries stay brief; the full lifecycle phase remains in a tooltip.
-fn compact_device_phase<'a>(hub: &'a Hub, id: &str) -> &'a str {
+fn compact_device_phase(hub: &Hub, id: &str) -> (&'static str, bool) {
     let label = if let Some(action) = &hub.lifecycle_action
         && action.id == id
     {
@@ -98,7 +99,7 @@ fn compact_device_phase<'a>(hub: &'a Hub, id: &str) -> &'a str {
             .get(id)
             .is_some_and(|d| d.image.is_some() && d.session.input_generation().is_some())
         {
-            "Sẵn sàng"
+            return (hub.language.tr("Sẵn sàng"), true);
         } else {
             "Đang kết nối…"
         }
@@ -107,7 +108,7 @@ fn compact_device_phase<'a>(hub: &'a Hub, id: &str) -> &'a str {
     } else {
         "Đã dừng"
     };
-    hub.language.tr(label)
+    (hub.language.tr(label), false)
 }
 /// One compact help treatment for toolbars, notifications and long hints.
 fn hint<'a>(
@@ -212,7 +213,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         {
             found = true;
             let selected = hub.selected.as_ref() == Some(&p.id);
-            let phase = compact_device_phase(hub, &p.id);
+            let (phase, ready) = compact_device_phase(hub, &p.id);
             let summary = match state.android_versions.get(&p.id) {
                 Some(version) => format!(
                     "{} · {phase}",
@@ -223,13 +224,24 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             let stopped = state.runtime.get(&p.id).is_none_or(|r| r.pid.is_none());
             let selection = button(
                 row![
-                    icon(Icon::Device),
+                    if gundam::enabled(hub) && (ready || selected) {
+                        gundam::device_icon(ready)
+                    } else {
+                        icon(Icon::Device)
+                    },
                     column![
                         text(hub.device_label(p))
                             .size(BODY)
                             .wrapping(text::Wrapping::WordOrGlyph),
                         hint(
-                            text(summary).size(CAPTION).style(secondary_text),
+                            text(summary)
+                                .size(CAPTION)
+                                .font(if gundam::enabled(hub) {
+                                    iced::Font::MONOSPACE
+                                } else {
+                                    iced::Font::DEFAULT
+                                })
+                                .style(secondary_text),
                             &hub.device_phase(&p.id),
                             iced::widget::tooltip::Position::Right,
                         )
@@ -304,7 +316,11 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         || hub.state.as_ref().is_some_and(|s| s.profiles.len() >= 6);
     let mut sidebar_content = column![
         row![
-            logo(),
+            if gundam::enabled(hub) {
+                Element::from(gundam::crest(32.))
+            } else {
+                logo().into()
+            },
             row![
                 inter("Android", SECTION, iced::font::Weight::Bold),
                 inter("Hub", SECTION, iced::font::Weight::Bold).style(|theme: &Theme| {
@@ -335,6 +351,9 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         .align_y(Alignment::Center),
     ]
     .spacing(16);
+    if gundam::enabled(hub) {
+        sidebar_content = sidebar_content.push(gundam::identification());
+    }
     if show_search {
         sidebar_content = sidebar_content.push(
             text_input(lang.tr("Tìm thiết bị…"), &hub.search)
@@ -482,6 +501,11 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
     let toolbar = container(toolbar_controls).padding([10, 16]);
 
     let stage = workspace::view(hub);
+    let stage = if gundam::enabled(hub) && !hub.workspace_focus {
+        gundam::deck(stage)
+    } else {
+        stage
+    };
     let mut workspace = row![stage];
     if !hub.workspace_focus {
         if hub.history_open {
@@ -498,7 +522,12 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             workspace = workspace.push(settings::view(hub));
         }
     }
-    let mut content = column![toolbar, horizontal_rule(1)];
+    let divider: Element<'_, Message> = if gundam::enabled(hub) {
+        gundam::divider()
+    } else {
+        horizontal_rule(1).into()
+    };
+    let mut content = column![toolbar, divider];
     // Keep actionable/background progress visible, without a permanent Ready footer.
     if hub.stale || (hub.busy && hub.lifecycle_action.is_none() && !hub.modal_open()) {
         content = content.push(
@@ -520,7 +549,11 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
     }
     let mut layout = row![];
     if !hub.sidebar_collapsed && !hub.workspace_focus {
-        layout = layout.push(sidebar);
+        layout = if gundam::enabled(hub) {
+            layout.push(iced::widget::themer(gundam::navy(), sidebar))
+        } else {
+            layout.push(sidebar)
+        };
     }
     let base = container(
         layout.push(

@@ -123,7 +123,7 @@ hoặc đổi phiên bỏ kết quả cũ, backend vẫn giữ lock/AVD/boot gat
 chỉ báo thành công sau ACK và nhắc người dùng dán trong Android.
 
 Theo [ADR 0049](decisions/0049-host-appearance-and-semantic-palette.md), theme Hub
-lưu riêng `ui-appearance` (System/Light/Dark). AppKit effectiveAppearance được
+lưu riêng `ui-appearance` (System/Light/Dark/Gundam). AppKit effectiveAppearance được
 đọc trên main thread trong Tick 3 giây sẵn có; không helper hay đổi setting macOS.
 Palette và vector icon thuộc desktop, không thay stream/session/profile Android.
 

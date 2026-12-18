@@ -1,5 +1,6 @@
 //! Semantic colors shared by shell, panels, dialogs and feedback.
 use super::*;
+use crate::appearance::is_gundam;
 
 pub(super) const CONTROL_RADIUS: f32 = 10.;
 pub(in crate::app) const BODY: u16 = 14;
@@ -52,6 +53,11 @@ pub(super) fn surface(theme: &Theme, role: Surface, radius: f32) -> container::S
     let dark = theme.extended_palette().is_dark;
     let color = match role {
         Surface::Base => theme.palette().background,
+        Surface::Panel if gundam::is_navy(theme) => theme.palette().background,
+        Surface::Selected if gundam::is_navy(theme) => iced::color!(0x1A3963),
+        Surface::Panel if is_gundam(theme) => iced::color!(0xE5ECF6),
+        Surface::Raised if is_gundam(theme) => iced::color!(0xD3DEED),
+        Surface::Selected if is_gundam(theme) => iced::color!(0xBED7FF),
         Surface::Panel => {
             if dark {
                 Color::from_rgb8(31, 35, 43)
@@ -75,19 +81,23 @@ pub(super) fn surface(theme: &Theme, role: Surface, radius: f32) -> container::S
         }
         Surface::Scrim => Color::from_rgba(0.02, 0.03, 0.05, 0.45),
     };
+    let highlighted = matches!(role, Surface::Selected) && gundam::is_navy(theme);
     container::Style {
         background: Some(color.into()),
         text_color: Some(theme.palette().text),
         border: Border {
-            radius: radius.into(),
-            ..Default::default()
+            radius: if highlighted { 3. } else { radius }.into(),
+            color: theme.palette().primary,
+            width: if highlighted { 1.5 } else { 0. },
         },
         ..Default::default()
     }
 }
 pub(super) fn secondary_text(theme: &Theme) -> text::Style {
     text::Style {
-        color: Some(if theme.extended_palette().is_dark {
+        color: Some(if is_gundam(theme) {
+            iced::color!(0x41546D)
+        } else if theme.extended_palette().is_dark {
             Color::from_rgb8(176, 187, 204)
         } else {
             Color::from_rgb8(90, 102, 120)
@@ -254,6 +264,9 @@ pub(super) fn primary(theme: &Theme, status: button_style::Status) -> button_sty
     style.background = Some(pair.color.into());
     style.text_color = pair.text;
     style.border.color = pair.color;
+    if is_gundam(theme) {
+        style.border.radius = iced::border::top_left(10.).bottom_right(10.);
+    }
     style
 }
 /// Quiet icon controls share one toolbar surface instead of individual outlines.
@@ -313,9 +326,12 @@ pub(super) fn danger(theme: &Theme, status: button_style::Status) -> button_styl
 mod tests {
     use super::*;
     #[test]
-    fn tooltip_outline_masks_the_divider_in_both_themes() {
-        for dark in [false, true] {
-            let theme = crate::appearance::theme(dark);
+    fn tooltip_outline_masks_the_divider_in_all_themes() {
+        for theme in crate::appearance::Preference::ALL
+            .into_iter()
+            .map(|p| p.theme(false))
+            .chain([gundam::navy()])
+        {
             let style = tooltip_style(&theme);
             assert_eq!(style.border.color.a, 1.);
             assert_ne!(style.border.color, theme.palette().background);
@@ -339,9 +355,12 @@ mod tests {
         (a.max(b) + 0.05) / (a.min(b) + 0.05)
     }
     #[test]
-    fn semantic_text_and_buttons_keep_readable_contrast_in_both_palettes() {
-        for dark in [false, true] {
-            let theme = crate::appearance::theme(dark);
+    fn semantic_text_and_buttons_keep_readable_contrast_in_all_palettes() {
+        for theme in crate::appearance::Preference::ALL
+            .into_iter()
+            .map(|p| p.theme(false))
+            .chain([gundam::navy()])
+        {
             for role in [Surface::Base, Surface::Panel] {
                 let Some(iced::Background::Color(background)) =
                     surface(&theme, role, 0.).background
@@ -358,7 +377,7 @@ mod tests {
                 ] {
                     assert!(
                         contrast(background, foreground) >= 4.5,
-                        "dark={dark}, contrast={}",
+                        "{theme}, contrast={}",
                         contrast(background, foreground)
                     );
                 }
@@ -372,7 +391,7 @@ mod tests {
                 for foreground in [theme.palette().text, secondary_text(&theme).color.unwrap()] {
                     assert!(
                         contrast(background, foreground) >= 4.5,
-                        "sidebar dark={dark}, contrast={}",
+                        "sidebar {theme}, contrast={}",
                         contrast(background, foreground)
                     );
                 }
@@ -399,7 +418,7 @@ mod tests {
                     };
                     assert!(
                         contrast(background, style.text_color) >= 4.5,
-                        "dark={dark}, status={status:?}, contrast={}",
+                        "{theme}, status={status:?}, contrast={}",
                         contrast(background, style.text_color)
                     );
                 }

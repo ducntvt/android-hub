@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">
+  <defs>
+    <pattern id="cells" patternUnits="userSpaceOnUse" width="60" height="34.64">
+      <path d="M0 17.32H10L20 0H40L50 17.32H60M10 17.32L20 34.64H40L50 17.32" fill="none" stroke="#97adc7" stroke-width=".8" opacity=".43"/>
+    </pattern>
+    <radialGradient id="light">
+      <stop offset="0" stop-color="#fafcff"/><stop offset=".32" stop-color="#fafcff" stop-opacity=".92"/>
+      <stop offset="1" stop-color="#fafcff" stop-opacity="0"/>
+    </radialGradient>
+    <g id="rail" fill="none" stroke="#aabbcf" stroke-width="1.4">
+      <path d="M0 64H345L389 108H495L522 81H600M0 71H342L386 115H455"/>
+      <path d="M350 64L384 98H426L392 64Z" fill="#b7c6d9" stroke="none"/>
+      <path d="M400 64L434 98H446L412 64ZM420 64L454 98H466L432 64Z" fill="#d34b44" stroke="none"/>
+    </g>
+  </defs>
+  <rect width="1200" height="900" fill="#e3ebf5"/>
+  <rect width="1200" height="900" fill="url(#cells)"/>
+  <rect width="1200" height="900" fill="url(#light)"/>
+  <g xmlns:xlink="http://www.w3.org/1999/xlink">
+    <use xlink:href="#rail"/><use xlink:href="#rail" transform="translate(1200 0) scale(-1 1)"/>
+    <use xlink:href="#rail" transform="translate(0 900) scale(1 -1)"/><use xlink:href="#rail" transform="translate(1200 900) scale(-1 -1)"/>
+  </g>
+  <g transform="translate(600 450)" fill="none" stroke="#9fb4cd" opacity=".53">
+    <circle r="277" stroke-dasharray="2 12.5" stroke-width="9"/>
+    <circle r="267"/><circle r="255" stroke-width="3" stroke-dasharray="112 288.55" transform="rotate(32)"/>
+    <path d="M-329 0H-246M246 0H329M0 -316V-244M0 244V316" stroke-width="2"/>
+  </g>
+</svg>
