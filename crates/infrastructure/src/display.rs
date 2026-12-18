@@ -596,6 +596,25 @@ impl HiddenTraffic {
     }
 }
 
+// The input gate is closed until a validated frame arrives, so the only
+// packet that can be queued during this wait is Session::drop's disconnect.
+async fn first_frame(
+    frame: impl Future<Output = Result<Frame, String>>,
+    deadline: tokio::time::Instant,
+    events: &mut mpsc::Receiver<Packet>,
+    gate: &Mutex<InputGate>,
+) -> Result<Option<Frame>, String> {
+    tokio::select! {
+        biased;
+        _ = events.recv() => Ok(None),
+        result = tokio::time::timeout_at(deadline, frame) => {
+            let frame = result.map_err(|_| "Chờ khung hình đầu tiên quá thời gian")??;
+            gate.lock().unwrap().ready = true;
+            Ok(Some(frame))
+        }
+    }
+}
+
 #[allow(clippy::result_large_err)] // tonic interceptor requires its concrete Status type.
 async fn run(
     backend: &Backend,
@@ -629,8 +648,14 @@ async fn run(
     // After any failed MMAP connection the normal authenticated reconnect
     // uses inline RGBA for the rest of this session, including subsequent resumes.
     bounds.mmap = std::mem::take(try_mmap);
+    // Headers, pointer release and the first usable pixels share the startup budget.
+    let deadline = tokio::time::Instant::now() + timeout;
     let mut stream = establish_input(&mut client, bounds, timeout).await?;
-    gate.lock().unwrap().ready = true;
+    let Some(mut frame) =
+        first_frame(next_frame(&mut stream, bounds), deadline, events, gate).await?
+    else {
+        return Ok(());
+    };
     // Poll frames independently: guest input setup/ack must never stall rendering.
     let mut visibility = shared
         .lock()
@@ -641,8 +666,6 @@ async fn run(
     let mut screen = client.clone();
     let frames = async {
         let mut traffic = HiddenTraffic::default();
-        // Every new connection must deliver its first frame, even during boot in the Dock.
-        let mut frame = next_frame(&mut stream, bounds).await?;
         loop {
             if shared.lock().unwrap().publish(frame) {
                 changed.notify_one();
@@ -1248,6 +1271,50 @@ mod tests {
                 assert!(calls[1].ends_with("/sendTouch"));
             }
         }
+    }
+
+    #[tokio::test]
+    async fn first_frame_must_arrive_before_input_is_ready_and_disconnect_can_cancel() {
+        let (sender, mut events) = mpsc::channel(1);
+        let gate = Mutex::new(InputGate::default());
+        let expired = tokio::time::Instant::now();
+        let timeout = first_frame(std::future::pending(), expired, &mut events, &gate).await;
+        assert_eq!(
+            timeout.err().as_deref(),
+            Some("Chờ khung hình đầu tiên quá thời gian")
+        );
+        assert!(!gate.lock().unwrap().ready);
+        let deadline = tokio::time::Instant::now() + STREAM_TIMEOUT;
+        let invalid = first_frame(
+            async { Err("Frame không hợp lệ".into()) },
+            deadline,
+            &mut events,
+            &gate,
+        )
+        .await;
+        assert!(invalid.is_err());
+        assert!(!gate.lock().unwrap().ready);
+        sender.send(Packet::disconnect()).await.unwrap();
+        let disconnected = first_frame(std::future::pending(), deadline, &mut events, &gate)
+            .await
+            .unwrap();
+        assert!(disconnected.is_none());
+        assert!(!gate.lock().unwrap().ready);
+        let valid = async {
+            Ok(Frame {
+                width: 1,
+                height: 1,
+                rotation: 0,
+                pixels: vec![0; 4],
+            })
+        };
+        assert!(
+            first_frame(valid, deadline, &mut events, &gate)
+                .await
+                .unwrap()
+                .is_some()
+        );
+        assert!(gate.lock().unwrap().ready);
     }
 
     #[test]

@@ -82,9 +82,9 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
                 .map(|p| DeviceChoice {
                     id: p.id.clone(),
                     label: if Some(p.id.as_str()) == id {
-                        format!("✓ {}", p.name)
+                        format!("✓ {}", hub.device_label(p))
                     } else {
-                        p.name.clone()
+                        hub.device_label(p)
                     },
                 })
                 .collect::<Vec<_>>()
@@ -142,7 +142,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
         let selector: Element<'_, Message> = if hub.busy {
             text(
                 profile
-                    .map(|p| p.name.clone())
+                    .map(|p| hub.device_label(p))
                     .unwrap_or_else(|| lang.tr("Chọn máy").to_owned()),
             )
             .size(BODY)

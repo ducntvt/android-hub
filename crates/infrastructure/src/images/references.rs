@@ -54,6 +54,9 @@ impl Backend {
                 .and_then(|n| n.to_str())
                 .ok_or("Tên AVD không hợp lệ")?;
             if name.starts_with(".removed-") {
+                if self.restored_archive(&path)? {
+                    continue;
+                }
                 for receipt in ["removed.json", "purging.json"] {
                     let receipt = path.join(receipt);
                     if fs::symlink_metadata(&receipt).is_ok() {

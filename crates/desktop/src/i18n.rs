@@ -264,6 +264,12 @@ impl Language {
             }
             "Image thay đổi sau xác nhận" => "Image changed after confirmation",
             "SDK thay đổi sau xác nhận" => "SDK changed after confirmation",
+            "Biên nhận khôi phục không khớp archive gỡ máy" => {
+                "Restore receipt does not match the archived device"
+            }
+            "Đã có journal gỡ máy tạm" => {
+                "A temporary device removal journal already exists"
+            }
             "Biên nhận image không hợp lệ" => "Invalid image receipt",
             "Biên nhận gỡ image không hợp lệ" => "Invalid image removal receipt",
             "Biên nhận gỡ image không khớp SDK" => {
@@ -358,6 +364,9 @@ impl Language {
             "Phiên hiển thị đã đóng" => "The display session closed",
             "Phiên màn hình đã thay đổi" => "The display session changed",
             "Khôi phục màn hình quá thời gian" => "Restoring the display timed out",
+            "Chờ khung hình đầu tiên quá thời gian" => {
+                "Waiting for the first display frame timed out"
+            }
             "Mở stream màn hình quá thời gian" => "Opening the display stream timed out",
             "Không mở được stream màn hình" => "Could not open the display stream",
             "Kết nối input quá thời gian" => "Input connection timed out",
@@ -606,7 +615,8 @@ impl Language {
             "Không lưu được giao diện" => "Could not save appearance",
 
             "Tên máy phải có 1–48 ký tự" => "Use 1–48 characters for the device name.",
-            "Tên máy đã có trong danh sách. Chọn tên khác trước khi tạo." => {
+            "Tên máy đã có trong danh sách. Chọn tên khác trước khi lưu."
+            | "Tên máy đã có trong danh sách. Chọn tên khác trước khi tạo." => {
                 "This device name is already in use. Choose another name."
             }
             "Sẵn sàng tạo máy" => "Ready to create",
