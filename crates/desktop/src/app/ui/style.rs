@@ -325,13 +325,16 @@ pub(super) fn danger(theme: &Theme, status: button_style::Status) -> button_styl
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn tooltip_outline_masks_the_divider_in_all_themes() {
-        for theme in crate::appearance::Preference::ALL
+    fn themes() -> impl Iterator<Item = Theme> {
+        crate::appearance::Preference::ALL
             .into_iter()
             .map(|p| p.theme(false))
             .chain([gundam::navy()])
-        {
+    }
+
+    #[test]
+    fn tooltip_outline_masks_the_divider_in_all_themes() {
+        for theme in themes() {
             let style = tooltip_style(&theme);
             assert_eq!(style.border.color.a, 1.);
             assert_ne!(style.border.color, theme.palette().background);
@@ -356,11 +359,7 @@ mod tests {
     }
     #[test]
     fn semantic_text_and_buttons_keep_readable_contrast_in_all_palettes() {
-        for theme in crate::appearance::Preference::ALL
-            .into_iter()
-            .map(|p| p.theme(false))
-            .chain([gundam::navy()])
-        {
+        for theme in themes() {
             for role in [Surface::Base, Surface::Panel] {
                 let Some(iced::Background::Color(background)) =
                     surface(&theme, role, 0.).background

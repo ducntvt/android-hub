@@ -130,9 +130,11 @@ pub(super) fn divider() -> Element<'static, Message> {
     .into()
 }
 
+pub(super) const LAUNCH_WIDTH: f32 = 168.;
+
 pub(super) fn launch(label: &str, message: Message, enabled: bool) -> Element<'static, Message> {
     let shape = art(include_bytes!("../../../assets/gundam/action.svg"))
-        .width(168)
+        .width(LAUNCH_WIDTH)
         .height(40)
         .style(move |theme: &Theme, status| svg::Style {
             color: Some(if !enabled {

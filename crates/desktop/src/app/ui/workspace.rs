@@ -24,6 +24,18 @@ impl std::fmt::Display for DeviceChoice {
     }
 }
 
+fn launch_button(hub: &Hub, label: &str, action: Message, width: f32) -> Element<'static, Message> {
+    let enabled = !hub.busy && !hub.stale;
+    if gundam::enabled(hub) && width >= gundam::LAUNCH_WIDTH {
+        gundam::launch(label, action, enabled)
+    } else {
+        tool(label, action.clone())
+            .style(primary)
+            .on_press_maybe(enabled.then_some(action))
+            .into()
+    }
+}
+
 pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     responsive(move |size| {
         let lang = hub.language;
@@ -35,18 +47,12 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
                     )
                     .push(heading_text(lang.tr("Chưa có máy Android"), DIALOG_TITLE))
                     .push(muted(lang.tr("Tạo máy đầu tiên để bắt đầu.")))
-                    .push(if gundam::enabled(hub) {
-                        gundam::launch(
-                            lang.tr("Tạo máy Android"),
-                            Message::Create,
-                            !hub.busy && !hub.stale,
-                        )
-                    } else {
-                        tool(lang.tr("Tạo máy Android"), Message::Create)
-                            .style(primary)
-                            .on_press_maybe((!hub.busy && !hub.stale).then_some(Message::Create))
-                            .into()
-                    })
+                    .push(launch_button(
+                        hub,
+                        lang.tr("Tạo máy Android"),
+                        Message::Create,
+                        size.width,
+                    ))
                     .spacing(16)
                     .align_x(Alignment::Center),
             )
@@ -280,29 +286,24 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
         } else {
             "Khởi động"
         });
-        let show_deck = gundam::enabled(hub)
-            && !hub.split
-            && !hub.workspace_focus
-            && !hub.lifecycle_errors.contains_key(&p.id);
-        let start = Message::StartDevice(p.id.clone());
-        let launch = if gundam::enabled(hub) && device_width >= 200. {
-            gundam::launch(label, start, available && !running)
-        } else {
-            tool(label, start.clone())
-                .style(primary)
-                .on_press_maybe((available && !running).then_some(start))
-                .into()
-        };
+        const PADDING: f32 = 16.;
+        let error = hub.lifecycle_errors.get(&p.id);
+        let show_art = gundam::enabled(hub) && error.is_none();
+        let show_deck = show_art && !hub.split && !hub.workspace_focus;
+        let launch = launch_button(
+            hub,
+            label,
+            Message::StartDevice(p.id.clone()),
+            device_width - 2. * PADDING,
+        );
         content = content.push(
             container(
                 column![]
                     .push_maybe(
-                        (gundam::enabled(hub)
-                            && fit.height >= 244.
-                            && !hub.lifecycle_errors.contains_key(&p.id))
-                        .then(|| gundam::crest((device_width - 40.).clamp(80., 160.))),
+                        (show_art && fit.height >= 244.)
+                            .then(|| gundam::crest((device_width - 40.).clamp(80., 160.))),
                     )
-                    .push_maybe(hub.lifecycle_errors.get(&p.id).map(|error| {
+                    .push_maybe(error.map(|error| {
                         text(lang.diagnostic(error))
                             .size(BODY)
                             .align_x(Alignment::Center)
@@ -312,7 +313,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
                     .spacing(16)
                     .align_x(Alignment::Center),
             )
-            .padding(16)
+            .padding(PADDING)
             .center_x(device_width)
             .center_y(fit.height.max(140.))
             .style(move |theme| {
