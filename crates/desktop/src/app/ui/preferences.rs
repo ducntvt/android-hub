@@ -55,7 +55,7 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
             ]
             .spacing(4)
         ),
-        section(lang.tr("Giao diện"), themes),
+        section(lang.tr("Giao diện"), themes.wrap()),
         horizontal_rule(1),
         updates(hub, false),
         horizontal_rule(1),

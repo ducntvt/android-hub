@@ -1,6 +1,6 @@
 //! Window bootstrap and subscriptions; no guest state mutations.
 use super::{Hub, Message, lifecycle, shortcuts, workspace};
-use crate::{appearance, quit};
+use crate::quit;
 use android_hub_domain::{DEFAULT_FPS, FPS_OPTIONS};
 use iced::Subscription;
 use std::time::Duration;
@@ -41,7 +41,7 @@ pub(crate) fn run() -> iced::Result {
         .font(include_bytes!("../../assets/inter/Inter-Medium.ttf").as_slice())
         .font(include_bytes!("../../assets/inter/Inter-SemiBold.ttf").as_slice())
         .font(include_bytes!("../../assets/inter/Inter-Bold.ttf").as_slice())
-        .theme(|hub: &Hub| appearance::theme(hub.appearance.is_dark(hub.system_dark)))
+        .theme(|hub: &Hub| hub.appearance.theme(hub.system_dark))
         .subscription(|hub: &Hub| {
             let boots = hub
                 .boot_checks
