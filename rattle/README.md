@@ -1,0 +1,57 @@
+# Android Hub in Rattle
+
+The goal is a standalone Rattle application for Apple Silicon. This first
+library covers profile rules, Android image metadata and creation requests.
+It has no Cargo dependencies. The Rust workspace is the behavioral reference.
+Persistence (including serde field names and defaults), emulator integration
+and the desktop UI remain in the original application. Do not open live
+registries with the experimental code.
+
+## Local comparison on macOS
+
+Run `./check-host.sh` from here with the Rust workspace dependencies cached.
+It stages temporary copies of the .rt sources, removes the dialect directives
+and runs the tests with rustc against the original domain crate. This checks
+the common subset of both languages. It cannot check Rattle syntax, library
+availability, proof obligations or the generated Linux executable.
+
+## Native Rattle tests on Linux
+
+Use an x86-64 Linux host with AVX2. Follow the
+[upstream bootstrap instructions](https://github.com/anthropics/rattle/blob/main/rattle/README.md#building-from-source)
+with 32 GiB RAM. From this directory, link the root of that upstream checkout
+(the folder containing both antt and rattle) and run Bazelisk as bazel.
+
+```sh
+ln -s /absolute/path/to/anthropics-rattle toolchain
+./check-linux.sh --bootstrap  # install musl target and build a missing compiler
+./check-linux.sh              # subsequent runs with the existing compiler
+```
+
+These targets have yet to run on Linux. The library uses Rattle's Rust dialect
+except for the port predicate. There are no functional correctness proofs yet.
+Before expanding the port, check the text and formatting APIs against Rattle's
+standard library and reproduce the test results with the native toolchain.
+
+The macOS release requires an ARM64 backend, Mach-O output, macOS runtime and
+native API integration. Validate a minimal macOS window and emulator frame
+before replacing the Rust renderer or changing packaging.
+
+## GitHub Actions
+
+Pushes affecting this directory or the Rattle workflow on branch `rattle`
+trigger [Rattle Linux](../.github/workflows/rattle.yml). Only the experimental
+library is built. The workflow does not package a macOS app.
+
+The compiler job uses the upstream bootstrap functions at `RATTLE_REV`.
+Review `ci-bootstrap.sh` against upstream `rattle/bootstrap.sh` whenever
+changing that revision. The final executable is cached only after stages
+4 and 5 compare equal. A separate job restores it and runs the Bazel tests.
+
+The standard runner has less RAM than the upstream bootstrap recommendation.
+The first attempt limits parallel AnTT work to three processes. If the
+compiler reaches 310 minutes, the job fails and attempts to cache the build
+directory. Check the cache save log before choosing **Re-run failed jobs**.
+A retry restores the latest available checkpoint for the same revision.
+Stage 1 can reuse completed evaluations. Later incomplete stages restart.
+Cache eviction, disk pressure or memory exhaustion can still prevent progress.

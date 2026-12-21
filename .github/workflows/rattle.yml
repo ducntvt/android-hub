@@ -1,0 +1,88 @@
+name: Rattle Linux
+on:
+  push:
+    branches: [rattle]
+    paths: ['rattle/**', '.github/workflows/rattle.yml']
+permissions:
+  contents: read
+concurrency:
+  group: rattle-linux
+  cancel-in-progress: false
+env:
+  RATTLE_REV: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+jobs:
+  compiler:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: compiler
+        with:
+          path: rattle/toolchain/rattle/build/rattle
+          key: rattle-bin-v1-${{ env.RATTLE_REV }}
+      - if: steps.compiler.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: anthropics/rattle
+          ref: ${{ env.RATTLE_REV }}
+          path: rattle/toolchain
+          persist-credentials: false
+      - if: steps.compiler.outputs.cache-hit != 'true'
+        run: |
+          grep -qw avx2 /proc/cpuinfo
+          free -h
+          df -h .
+          cd rattle/toolchain/antt
+          rustup target add x86_64-unknown-linux-musl
+          cargo fetch --locked --target x86_64-unknown-linux-musl --target x86_64-unknown-linux-gnu
+      - if: steps.compiler.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: progress
+        with:
+          path: rattle/toolchain/rattle/build
+          key: rattle-work-v1-${{ env.RATTLE_REV }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: rattle-work-v1-${{ env.RATTLE_REV }}-
+      - if: steps.compiler.outputs.cache-hit != 'true'
+        id: build
+        env:
+          JOBS: '3'
+        run: |
+          status=0
+          timeout -k 30s 310m ./rattle/ci-bootstrap.sh || status=$?
+          if [[ $status == 124 ]]; then
+            echo 'resume=true' >> "$GITHUB_OUTPUT"
+          fi
+          exit "$status"
+      - if: failure() && steps.build.outputs.resume == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: rattle/toolchain/rattle/build
+          key: ${{ steps.progress.outputs.cache-primary-key }}
+      - if: steps.compiler.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: rattle/toolchain/rattle/build/rattle
+          key: ${{ steps.compiler.outputs.cache-primary-key }}
+  domain:
+    needs: compiler
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: anthropics/rattle
+          ref: ${{ env.RATTLE_REV }}
+          path: rattle/toolchain
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: rattle/toolchain/rattle/build/rattle
+          key: rattle-bin-v1-${{ env.RATTLE_REV }}
+          fail-on-cache-miss: true
+      - run: ./rattle/check-linux.sh

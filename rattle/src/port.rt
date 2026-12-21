@@ -1,0 +1,5 @@
+#![dialect(Rattle)]
+
+pub fn valid_port(port: u16) -> bool {
+    port >= 5580 && port <= 5680 && (port & 1) == 0
+}
