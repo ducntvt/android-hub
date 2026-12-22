@@ -38,7 +38,7 @@ mkdir -p "$tmp/src" "$tmp/demo/src"
 stage_sources() {
     for file in "$1"/*.rt; do
         name=$(basename "$file" .rt)
-        sed -E '1{/^#!\[dialect\((Rust|Rattle)\)\]$/d;}' "$file" > "$2/$name.rs"
+        sed -E '1{/^#!\[dialect\((Rust|Rattle)\)\]$/d;}; /^#\[derive\(Drop\)\]$/d' "$file" > "$2/$name.rs"
     done
 }
 stage_sources src "$tmp/src"

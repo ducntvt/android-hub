@@ -1,11 +1,13 @@
 #![dialect(Rattle)]
 
 // Keep the public ABI scalar. Aggregate layouts stay inside this module.
+#[derive(Drop)]
 struct Panel {
     width: u32,
     height: u32,
 }
 
+#[derive(Drop)]
 enum State {
     Offline,
     Booting,
