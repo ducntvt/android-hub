@@ -46,7 +46,7 @@ already available through ADB can be viewed or controlled when selected.
 `--smoke-test` checks the window and exits. `--test-pair` requires a disposable
 root and creates two new AVDs, selects them, waits for frames in the two panes
 and exits. A separate command-line probe creates one guest, verifies its AVD
-name, sends Home and a tap and captures two screenshots. Each test leaves its
+name, sends Home and a tap and checks PNG capture and live frame delivery during scrolling. Each test leaves its
 AVDs in the chosen root. Run one test at a time.
 
 ```sh
@@ -56,8 +56,13 @@ HUB_RATTLE_ROOT="$(mktemp -d)" /path/to/new-probe/probe
 
 ## Coverage
 
-The native path currently uses ADB PNG snapshots. The frame rate depends on
-the guest and ADB. The original high-rate display stream, full SDK installer,
+Guests launched by Rattle use host graphics and an authenticated local
+EmulatorController screenshot stream. The longest image edge is capped at
+1280 pixels. Each pane keeps only its latest frame and maps input to the
+guest resolution. External devices and unavailable streams use ADB PNG
+snapshots. Touch gestures still go through ADB on release.
+
+The full SDK installer,
 backup/restore, updates, existing user data and all settings have not been
 ported. The compiled `remember` function uses String::new, push_str, Vec::push
 and Vec::len on a native runtime with up to 1024 entries. Its private string

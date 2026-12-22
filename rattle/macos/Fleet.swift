@@ -73,7 +73,8 @@ final class Fleet {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: Android.sdk + "/emulator/emulator")
         process.arguments = ["@" + name, "-port", String(port), "-no-window", "-no-audio",
-                             "-no-snapshot", "-gpu", "swiftshader_indirect", "-no-boot-anim"]
+                             "-no-snapshot", "-gpu", "host", "-no-boot-anim",
+                             "-grpc-use-token", "-grpc", String(port + 3000), "-vsync-rate", "60"]
         process.environment = ProcessInfo.processInfo.environment.merging(env) { _, new in new }
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
@@ -103,5 +104,37 @@ final class Fleet {
         lock.unlock()
         for child in children where child.isRunning { child.terminate() }
         for child in children where child.isRunning { child.waitUntilExit() }
+    }
+}
+
+extension Fleet {
+    func stream(_ id: String, transport: String) -> FrameStream? {
+        func unavailable(_ reason: String) -> FrameStream? {
+            if CommandLine.arguments.contains("--test-pair") || CommandLine.arguments.first?.hasSuffix("/probe") == true {
+                print("Stream unavailable", id, reason)
+            }
+            return nil
+        }
+        guard let child = lock.withLock({ running[id] }), child.isRunning,
+              let name = child.arguments?.first?.dropFirst(),
+              let port = UInt16(id.dropFirst("emulator-".count)) else { return unavailable("process") }
+        let file = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Caches/TemporaryItems/avd/running/pid_\(child.processIdentifier).ini")
+        guard let contents = try? String(contentsOf: file, encoding: .utf8) else { return unavailable("discovery") }
+        var fields = [String: String]()
+        for line in contents.split(whereSeparator: { $0.isNewline }) {
+            let pair = line.split(separator: "=", maxSplits: 1)
+            if pair.count == 2 { fields[String(pair[0])] = String(pair[1]) }
+        }
+        guard fields["avd.name"] == String(name) else { return unavailable("name") }
+        guard fields["avd.dir"] == avds.appendingPathComponent("\(name).avd").path else { return unavailable("directory") }
+        guard fields["port.serial"] == String(port), fields["grpc.port"] == String(port + 3000),
+              let token = fields["grpc.token"] else { return unavailable("port or token") }
+        guard let size = try? Android.shell(transport, ["wm", "size"]).split(whereSeparator: { $0.isWhitespace }).last,
+              child.isRunning else { return unavailable("identity or size") }
+        let dimensions = size.split(separator: "x").compactMap { UInt32($0) }
+        guard dimensions.count == 2, let short = dimensions.min(), let long = dimensions.max(),
+              short > 0, long <= 32768 else { return unavailable("dimensions") }
+        return FrameStream(child, port + 3000, token, short, long)
     }
 }

@@ -376,9 +376,14 @@ struct Monitor: View {
         let testing = CommandLine.arguments.contains("--test-pair")
         if testing { print("Watching", id) }
         var ready = false
-        defer { if testing { print("Ended", id) } }
+        var live: FrameStream?
+        var retry = ContinuousClock.now
+        let serial = id
+        defer { live?.stop() }
         while !Task.isCancelled {
             if paused || NSApp.isHidden || !NSApp.windows.contains(where: { $0.isVisible && !$0.isMiniaturized }) {
+                live?.stop()
+                live = nil
                 try? await Task.sleep(for: .milliseconds(400))
                 continue
             }
@@ -392,6 +397,23 @@ struct Monitor: View {
                     status = "Starting Android…"
                     try await Task.sleep(for: .seconds(1))
                     continue
+                }
+                if live == nil && ContinuousClock.now >= retry && Fleet.shared.owns(serial) {
+                    live = await Task.detached { Fleet.shared.stream(serial, transport: session) }.value
+                    retry = .now + .seconds(5)
+                }
+                if let stream = live {
+                    if stream.running {
+                        if let next = stream.take(), !Task.isCancelled && !paused {
+                            if testing && frame == nil { print("Streaming", id, next.image.width, next.image.height) }
+                            frame = next
+                        }
+                        try await Task.sleep(for: .milliseconds(16))
+                        continue
+                    }
+                    stream.stop()
+                    live = nil
+                    retry = .now + .seconds(5)
                 }
                 let next = try await Task.detached { try Android.capture(session) }.value
                 if !Task.isCancelled && !paused {

@@ -30,9 +30,12 @@ for test in test_runtime.c test_strings.c; do
     xcrun clang "${host[@]}" "$test" Runtime.c "$work/records.ll" -o "$work/check"
     "$work/check"
 done
+xcrun clang "${host[@]}" test_stream.c "$work/frame.ll" -lcurl -o "$work/check"
+"$work/check"
+xcrun clang "${flags[@]}" -c Stream.c -o "$work/stream.o"
 compile() {
     xcrun swiftc -swift-version 5 -target arm64-apple-macos15 -O -module-cache-path "$work/cache" \
-        -import-objc-header Hub.h Android.swift Fleet.swift "$1" "$work/runtime.o" "${objects[@]}" -o "$2"
+        -import-objc-header Hub.h Android.swift Fleet.swift Stream.swift "$1" "$work/stream.o" -lcurl "$work/runtime.o" "${objects[@]}" -o "$2"
 }
 if [[ ${3:-} == --probe ]]; then
     compile Probe.swift "$out/probe"

@@ -31,6 +31,33 @@ import Foundation
             _ = try Android.shell(transport, ["input", "tap", "1", "1"])
             let next = try Android.capture(transport)
             print("Android AVD booted, captured two frames and sent Home + tap:", frame.description, next.width)
+            // WindowManager can still be starting when the first PNG becomes available.
+            var stream: FrameStream?
+            for _ in 0..<10 {
+                stream = fleet.stream(id, transport: transport)
+                if stream != nil { break }
+                Thread.sleep(forTimeInterval: 1)
+            }
+            guard let live = stream else { throw HubError("Missing stream") }
+            defer { live.stop() }
+            _ = try Android.shell(transport, ["am", "start", "-a", "android.settings.SETTINGS"])
+            let started = Date()
+            var count = 0
+            for i in 0..<260 {
+                if i < 240 && i % 40 == 0 {
+                    let ys = i % 80 == 0 ? ["1650", "500"] : ["500", "1650"]
+                    DispatchQueue.global().async {
+                        _ = try? Android.shell(transport, ["input", "swipe", "500", ys[0], "500", ys[1], "350"])
+                    }
+                }
+                Thread.sleep(forTimeInterval: 0.016)
+                if let screen = live.take() {
+                    guard screen.width == frame.width, screen.height == frame.height else { throw HubError("Wrong touch scale") }
+                    count += 1
+                }
+            }
+            print("Live frames consumed:", count, "seconds:", Date().timeIntervalSince(started))
+            guard count > 5 else { throw HubError("Stream stalled") }
             return
         }
         throw HubError("Timed out waiting for Android")
