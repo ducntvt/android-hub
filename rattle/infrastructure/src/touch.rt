@@ -1,0 +1,223 @@
+//! Screen coordinates are relative to the displayed image. Android expects
+//! coordinates on the physical panel, regardless of the current orientation.
+#[derive(Clone, Copy)]
+pub struct Bounds {
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Panel {
+    width: u32,
+    height: u32,
+    rotation: u8,
+}
+
+impl Panel {
+    /// Use dimensions from a validated frame. Current tablet presets reach 2560 pixels.
+    pub fn new(width: u32, height: u32, rotation: u8) -> Option<Self> {
+        if width == 0 || height == 0 || width > 2560 || height > 2560 || rotation > 3 {
+            return None;
+        }
+        Some(Self {
+            width,
+            height,
+            rotation,
+        })
+    }
+
+    pub fn position(&self, x: f32, y: f32, bounds: Bounds) -> Option<(i32, i32)> {
+        if !x.is_finite()
+            || !y.is_finite()
+            || !bounds.x.is_finite()
+            || !bounds.y.is_finite()
+            || !bounds.width.is_finite()
+            || !bounds.height.is_finite()
+            || bounds.width <= 0.
+            || bounds.height <= 0.
+        {
+            return None;
+        }
+        let (w, h) = if self.rotation % 2 == 1 {
+            (self.height, self.width)
+        } else {
+            (self.width, self.height)
+        };
+        let x = ((x - bounds.x) / bounds.width * w as f32).clamp(0., (w - 1) as f32) as i32;
+        let y = ((y - bounds.y) / bounds.height * h as f32).clamp(0., (h - 1) as f32) as i32;
+        let right = (self.width - 1) as i32;
+        let bottom = (self.height - 1) as i32;
+        Some(match self.rotation {
+            1 => (right - y, x),
+            2 => (right - x, bottom - y),
+            3 => (y, bottom - x),
+            _ => (x, y),
+        })
+    }
+}
+
+pub enum WheelUnit {
+    Lines,
+    Pixels,
+}
+
+/// One instance per device. Reset on session, focus epoch or rotation changes.
+pub struct Pointer {
+    panel: Panel,
+    generation: Option<u64>,
+    last: Option<(i32, i32)>,
+    remainder: (f32, f32),
+}
+
+impl Pointer {
+    pub fn new(panel: Panel, generation: Option<u64>) -> Self {
+        Self {
+            panel,
+            generation,
+            last: None,
+            remainder: (0., 0.),
+        }
+    }
+
+    pub fn reset(&mut self, panel: Panel, generation: Option<u64>) {
+        *self = Self::new(panel, generation);
+    }
+
+    pub fn press(&mut self, generation: u64, x: f32, y: f32, bounds: Bounds) -> Option<(i32, i32)> {
+        if self.generation != Some(generation)
+            || x < bounds.x
+            || y < bounds.y
+            || x >= bounds.x + bounds.width
+            || y >= bounds.y + bounds.height
+        {
+            return None;
+        }
+        let point = self.panel.position(x, y, bounds)?;
+        self.last = Some(point);
+        Some(point)
+    }
+
+    pub fn drag(&mut self, generation: u64, x: f32, y: f32, bounds: Bounds) -> Option<(i32, i32)> {
+        if self.generation != Some(generation) || self.last.is_none() {
+            return None;
+        }
+        let point = self.panel.position(x, y, bounds)?;
+        self.last = Some(point);
+        Some(point)
+    }
+
+    pub fn release(&mut self, generation: u64) -> Option<(i32, i32)> {
+        if self.generation != Some(generation) {
+            return None;
+        }
+        self.last.take()
+    }
+
+    /// The caller forwards wheel events only while hovering this device.
+    pub fn wheel(&mut self, generation: u64, unit: WheelUnit, x: f32, y: f32) -> (i32, i32) {
+        if self.generation != Some(generation)
+            || self.last.is_some()
+            || !x.is_finite()
+            || !y.is_finite()
+        {
+            return (0, 0);
+        }
+        let scale = match unit {
+            WheelUnit::Lines => 120.,
+            WheelUnit::Pixels => 3.,
+        };
+        let x = (x * scale).clamp(-1200., 1200.) + self.remainder.0;
+        let y = (y * scale).clamp(-1200., 1200.) + self.remainder.1;
+        let dx = x as i32;
+        let dy = y as i32;
+        self.remainder = (x - dx as f32, y - dy as f32);
+        match self.panel.rotation {
+            1 => (-dy, dx),
+            2 => (-dx, -dy),
+            3 => (dy, -dx),
+            _ => (dx, dy),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn bounds() -> Bounds {
+        Bounds {
+            x: 40.,
+            y: 60.,
+            width: 100.,
+            height: 100.,
+        }
+    }
+
+    #[test]
+    fn all_quarter_turns_map_to_the_physical_panel() {
+        for (rotation, point, vector) in [
+            (0, (180, 960), (120, -240)),
+            (1, (179, 320), (240, 120)),
+            (2, (539, 319), (-120, 240)),
+            (3, (540, 959), (-240, -120)),
+        ] {
+            let panel = Panel::new(720, 1280, rotation).unwrap();
+            assert_eq!(panel.position(65., 135., bounds()), Some(point));
+            let mut pointer = Pointer::new(panel, Some(7));
+            assert_eq!(pointer.wheel(7, WheelUnit::Lines, 1., -2.), vector);
+        }
+    }
+
+    #[test]
+    fn reject_invalid_geometry_and_clamp_drag_outside() {
+        assert!(Panel::new(0, 1280, 0).is_none());
+        assert!(Panel::new(720, 1280, 4).is_none());
+        let panel = Panel::new(720, 1280, 0).unwrap();
+        let mut invalid = bounds();
+        invalid.width = 0.;
+        assert_eq!(panel.position(50., 80., invalid), None);
+        let mut p = Pointer::new(panel, Some(5));
+        assert_eq!(p.press(5, 5., 5., bounds()), None);
+        assert_eq!(p.drag(5, 60., 80., bounds()), None);
+        assert_eq!(p.press(5, 90., 110., bounds()), Some((360, 640)));
+        assert_eq!(p.wheel(5, WheelUnit::Lines, 1., 0.), (0, 0));
+        assert_eq!(p.drag(5, -10., 1000., bounds()), Some((0, 1279)));
+        assert_eq!(p.release(4), None);
+        assert_eq!(p.release(5), Some((0, 1279)));
+        assert_eq!(p.release(5), None);
+    }
+
+    #[test]
+    fn restoring_only_the_image_stream_preserves_the_active_drag() {
+        let mut display = super::super::display::Display::default();
+        let mut pointer = Pointer::new(Panel::new(720, 1280, 0).unwrap(), Some(7));
+        assert!(pointer.press(7, 90., 110., bounds()).is_some());
+        display.set_minimized(true);
+        for i in 0..6 {
+            assert_eq!(display.publish(i, i * 20, false).suspend_stream, i == 5);
+        }
+        assert!(display.set_minimized(false));
+        assert_eq!(display.take_latest(), Some(5));
+        assert!(display.publish(6, 500, false).wake);
+        assert_eq!(pointer.drag(7, 65., 135., bounds()), Some((180, 960)));
+        assert_eq!(pointer.release(7), Some((180, 960)));
+    }
+
+    #[test]
+    fn session_reset_drops_drag_and_fractional_scroll() {
+        let panel = Panel::new(720, 1280, 0).unwrap();
+        let mut p = Pointer::new(panel, Some(1));
+        assert_eq!(p.wheel(1, WheelUnit::Pixels, 0., 0.2), (0, 0));
+        assert!(p.press(1, 90., 110., bounds()).is_some());
+        p.reset(panel, None);
+        assert_eq!(p.press(1, 90., 110., bounds()), None);
+        p.reset(panel, Some(2));
+        assert_eq!(p.drag(2, 90., 110., bounds()), None);
+        assert_eq!(p.release(1), None);
+        assert_eq!(p.wheel(2, WheelUnit::Pixels, 0., 0.2), (0, 0));
+        assert_eq!(p.wheel(2, WheelUnit::Pixels, 0., 0.2), (0, 1));
+        assert_eq!(p.wheel(2, WheelUnit::Lines, 100., -100.), (1200, -1199));
+    }
+}

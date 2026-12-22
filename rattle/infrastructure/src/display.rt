@@ -1,0 +1,197 @@
+//! Frame admission, pacing and visibility policy. The host owns pixels and streams.
+use hub_domain::{DEFAULT_FPS, FPS_OPTIONS, Profile};
+
+pub struct FrameBounds {
+    edge: u32,
+    pixels: u64,
+}
+
+impl FrameBounds {
+    pub fn for_profile(profile: &Profile) -> Result<Self, String> {
+        profile.validate()?;
+        Ok(Self {
+            edge: profile.width.max(profile.height),
+            pixels: profile.width as u64 * profile.height as u64,
+        })
+    }
+
+    /// The square stream request allows rotation but does not increase the pixel budget.
+    pub fn accepts(&self, format: i32, width: u32, height: u32, bytes: u64) -> bool {
+        let pixels = width as u64 * height as u64;
+        format == 1
+            && width > 0
+            && height > 0
+            && width <= self.edge
+            && height <= self.edge
+            && pixels <= self.pixels
+            && pixels * 4 == bytes
+    }
+}
+
+pub fn frame_interval_ns(fps: u32) -> u64 {
+    let rate = if FPS_OPTIONS.contains(&fps) {
+        fps
+    } else {
+        DEFAULT_FPS
+    } as u64;
+    (1_000_000_000 + rate / 2) / rate
+}
+
+pub fn retry_delay_ms(starting: bool, elapsed_ms: u64, failures: u32) -> u64 {
+    if starting && elapsed_ms < 20_000 {
+        match failures {
+            0 => 100,
+            1 => 200,
+            2 => 400,
+            _ => 500,
+        }
+    } else {
+        2000
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct FrameDecision {
+    pub wake: bool,
+    pub suspend_stream: bool,
+}
+
+/// Per display session. Pass visibility transitions only when adaptive
+/// rendering is enabled. All timestamps are monotonic milliseconds.
+#[derive(Default)]
+pub struct Display {
+    minimized: bool,
+    ready: bool,
+    pending: Option<u64>,
+    window_start: Option<u64>,
+    hidden_frames: u32,
+}
+
+impl Display {
+    /// Return whether to wake the renderer for a retained frame.
+    pub fn set_minimized(&mut self, minimized: bool) -> bool {
+        if self.minimized == minimized {
+            return false;
+        }
+        self.minimized = minimized;
+        self.window_start = None;
+        self.hidden_frames = 0;
+        !minimized && self.pending.is_some()
+    }
+
+    pub fn take_latest(&mut self) -> Option<u64> {
+        self.pending.take()
+    }
+
+    /// Called only after validation. A new token supersedes any unconsumed one.
+    pub fn publish(&mut self, token: u64, now_ms: u64, recovering: bool) -> FrameDecision {
+        self.pending = Some(token);
+        let wake = !self.minimized || !self.ready || recovering;
+        self.ready = true;
+        if self.minimized {
+            let reset = match self.window_start {
+                Some(start) => now_ms < start || now_ms - start > 250,
+                None => true,
+            };
+            if reset || recovering {
+                self.window_start = Some(now_ms);
+                self.hidden_frames = 0;
+            }
+            self.hidden_frames += 1;
+            if self.hidden_frames == 6 {
+                self.window_start = None;
+                return FrameDecision {
+                    wake,
+                    suspend_stream: true,
+                };
+            }
+        }
+        FrameDecision {
+            wake,
+            suspend_stream: false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bound_rotated_rgba_frames_by_edge_and_area() {
+        let mut p = Profile::standard("hub-display".into(), "Display".into(), 5584);
+        for (w, h) in [
+            (480, 854),
+            (720, 1280),
+            (1080, 1920),
+            (1280, 800),
+            (2560, 1600),
+        ] {
+            p.width = w;
+            p.height = h;
+            let bounds = FrameBounds::for_profile(&p).unwrap();
+            let size = w as u64 * h as u64 * 4;
+            assert!(bounds.accepts(1, w, h, size));
+            assert!(bounds.accepts(1, h, w, size));
+            assert!(!bounds.accepts(1, w, h, size - 1));
+            assert!(!bounds.accepts(0, w, h, size));
+            let edge = w.max(h);
+            assert!(!bounds.accepts(1, edge, edge, edge as u64 * edge as u64 * 4));
+            assert!(!bounds.accepts(1, edge + 1, 1, (edge + 1) as u64 * 4));
+            assert!(!bounds.accepts(1, 0, h, 0));
+            assert!(!bounds.accepts(1, u32::MAX, u32::MAX, 0));
+        }
+    }
+
+    #[test]
+    fn pacing_and_startup_retry_have_bounded_defaults() {
+        for (fps, ns) in [
+            (15, 66666667),
+            (30, 33333333),
+            (60, 16666667),
+            (90, 11111111),
+            (120, 8333333),
+            (0, 33333333),
+            (144, 33333333),
+        ] {
+            assert_eq!(frame_interval_ns(fps), ns);
+        }
+        assert_eq!(retry_delay_ms(true, 0, 0), 100);
+        assert_eq!(retry_delay_ms(true, 19999, 99), 500);
+        assert_eq!(retry_delay_ms(true, 20000, 0), 2000);
+        assert_eq!(retry_delay_ms(false, 0, 0), 2000);
+    }
+
+    #[test]
+    fn minimized_boot_and_recovery_wake_but_only_latest_frame_survives() {
+        let mut d = Display::default();
+        assert!(!d.set_minimized(true));
+        assert!(d.publish(1, 0, false).wake);
+        assert!(!d.publish(2, 10, false).wake);
+        assert!(d.publish(3, 20, true).wake);
+        assert!(!d.publish(4, 30, false).wake);
+        assert!(d.set_minimized(false));
+        assert!(!d.set_minimized(false));
+        assert_eq!(d.take_latest(), Some(4));
+        assert_eq!(d.take_latest(), None);
+    }
+
+    #[test]
+    fn only_dense_traffic_in_one_minimization_suspends_the_stream() {
+        let mut d = Display::default();
+        d.set_minimized(true);
+        for i in 0..5 {
+            assert!(!d.publish(i, i * 50, false).suspend_stream);
+        }
+        assert!(!d.publish(5, 251, false).suspend_stream);
+        d.set_minimized(false);
+        d.set_minimized(true);
+        for i in 0..6 {
+            assert_eq!(d.publish(i, 300 + i * 50, false).suspend_stream, i == 5);
+        }
+        assert!(d.set_minimized(false));
+        for i in 0..10 {
+            assert!(!d.publish(i, 600 + i, false).suspend_stream);
+        }
+    }
+}

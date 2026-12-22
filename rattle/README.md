@@ -32,6 +32,15 @@ different boots. The log module keeps the last 200 lines within a 64 KiB input
 window and plans three generations of archives at the 8 MiB threshold. These
 modules do not invoke ADB, read devices or rotate files.
 
+The display module validates RGBA geometry and byte counts, computes frame
+intervals and retry delays, and keeps only the latest frame token. When adaptive
+rendering is enabled, the host forwards minimization changes. Six hidden frames
+within 250 ms request stream suspension. Restoring the image stream alone must
+keep the input session intact. The touch module maps the displayed rectangle to
+the physical panel in all four rotations. Reset the pointer on device, input
+generation, focus epoch or rotation changes. The host still handles gRPC, pixel
+buffers, GPU rendering, window events and delivery of input to Android.
+
 Neither library needs Cargo. The Rust workspace is the behavioral reference.
 Persistence (including serde field names and defaults), emulator integration
 and the desktop UI remain in the original application. Do not open live
