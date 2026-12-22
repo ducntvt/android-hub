@@ -2,6 +2,16 @@
 # Exercise the Rust-compatible subset without a Linux Rattle compiler.
 set -euo pipefail
 cd "$(dirname "$0")"
+case "${1:-}" in
+    "") ;;
+    --arm64-probe)
+        [[ $(uname -sm) == "Darwin arm64" ]] || { echo 'Requires an Apple Silicon Mac' >&2; exit 1; }
+        export MACOSX_DEPLOYMENT_TARGET=15.0
+        export CARGO_BUILD_TARGET=aarch64-apple-darwin
+        python3 -B arm64/test_predicate.py
+        ;;
+    *) echo "Usage: ./check-host.sh [--arm64-probe]" >&2; exit 1 ;;
+esac
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/src" "$tmp/demo/src"
@@ -68,6 +78,38 @@ serde = { version = "1", features = ["derive"] }
 [dev-dependencies]
 android-hub-domain = { path = "domain" }
 TOML
+if [[ ${1:-} == --arm64-probe ]]; then
+    # Replace the Rust copy in the temporary workspace only. A missing native
+    # symbol must fail the link instead of silently using the host implementation.
+    python3 arm64/predicate.py src/port.rt > "$tmp/port.ll"
+    xcrun clang -target arm64-apple-macos15 -O2 -c "$tmp/port.ll" -o "$tmp/port.o"
+    xcrun clang -target arm64-apple-macos15 -Wall -Wextra -Werror arm64/check_port.c "$tmp/port.o" -o "$tmp/check_port"
+    "$tmp/check_port"
+    xcrun ar rcs "$tmp/libhub_port.a" "$tmp/port.o"
+    cat > "$tmp/src/port.rs" <<'RS'
+#[link(name = "hub_port", kind = "static")]
+unsafe extern "C" {
+    fn hub_valid_port(port: u16) -> bool;
+}
+pub fn valid_port(port: u16) -> bool {
+    // SAFETY: the generated leaf function accepts all u16 values and returns i1.
+    unsafe { hub_valid_port(port) }
+}
+RS
+    cat > "$tmp/build.rs" <<'RS'
+fn main() {
+    println!("cargo:rustc-link-search=native={}", env!("CARGO_MANIFEST_DIR"));
+}
+RS
+    xcrun otool -tv "$tmp/port.o"
+fi
+export CARGO_TARGET_DIR="$tmp/target"
 cargo test --manifest-path "$tmp/Cargo.toml" --offline --workspace
 cargo run --manifest-path "$tmp/Cargo.toml" --offline -p hub_demo | tee "$tmp/output.txt"
 diff -u demo/expected.txt "$tmp/output.txt"
+if [[ ${1:-} == --arm64-probe ]]; then
+    demo="$tmp/target/aarch64-apple-darwin/debug/hub_demo"
+    file "$demo" | grep 'Mach-O 64-bit executable arm64'
+    xcrun nm "$demo" | grep ' T _hub_valid_port$'
+    codesign --verify --strict "$demo"
+fi

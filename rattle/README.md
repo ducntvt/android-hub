@@ -85,6 +85,12 @@ the common subset of both languages. A host-only test also decodes the bundled
 SDK install plan and image catalog and runs them through the package checks. It cannot check Rattle syntax, library
 availability, proof obligations or the generated Linux executable.
 
+## Apple Silicon experiment
+
+Run `./check-host.sh --arm64-probe` to link one LLVM-generated ARM64 predicate
+into the temporary Rust demo and compare it against the reference validator.
+See the [backend investigation](arm64/README.md) for results and limitations.
+
 ## Native Rattle tests on Linux
 
 Use an x86-64 Linux host with AVX2. Follow the
