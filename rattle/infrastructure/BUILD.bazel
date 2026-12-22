@@ -1,0 +1,15 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "hub_infrastructure",
+    deps = [
+        "//:hub_domain",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_test(
+    name = "infrastructure_test",
+    size = "small",
+    crate = ":hub_infrastructure",
+)

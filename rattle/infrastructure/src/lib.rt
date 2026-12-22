@@ -1,0 +1,170 @@
+#![dialect(Rust)]
+
+use hub_domain::{CreateRequest, Profile};
+
+/// Component presence, not a guarantee that SDK processes will execute successfully.
+#[derive(Clone, Debug)]
+pub struct CreationEnvironment {
+    pub components: Result<(), String>,
+    /// None means absent; an invalid existing image is an error, never a download target.
+    pub image: Result<Option<[u32; 3]>, String>,
+    pub available_bytes: Result<u64, String>,
+    pub minimum_bytes: u64,
+}
+impl CreationEnvironment {
+    pub fn ready(&self) -> bool {
+        self.prerequisites_ready() && matches!(self.image, Ok(Some(_)))
+    }
+    pub fn downloadable(&self) -> bool {
+        self.prerequisites_ready() && matches!(self.image, Ok(None))
+    }
+    fn prerequisites_ready(&self) -> bool {
+        self.components.is_ok() && matches!(self.available_bytes, Ok(n) if n >= self.minimum_bytes)
+    }
+}
+
+/// Profile validation limits a valid registry to 51 even ports.
+pub fn validate_registry(profiles: &[Profile]) -> Result<(), String> {
+    for (i, profile) in profiles.iter().enumerate() {
+        profile.validate()?;
+        if profiles[..i]
+            .iter()
+            .any(|p| p.id == profile.id || p.port == profile.port)
+        {
+            return Err("Registry có ID/port trùng".into());
+        }
+    }
+    Ok(())
+}
+
+/// The caller supplies the clock and sequence values while holding the registry lock.
+/// Only plan the profile here. AVD creation and registry publication are separate.
+pub fn allocate_profile(
+    request: &CreateRequest,
+    all: &[Profile],
+    stamp: u64,
+    sequence: u64,
+) -> Result<Profile, String> {
+    request.validate()?;
+    if all
+        .iter()
+        .any(|p| p.name.trim().eq_ignore_ascii_case(request.name.trim()))
+    {
+        return Err("Tên máy đã có trong danh sách. Chọn tên khác trước khi tạo.".into());
+    }
+    // 5580 and 5582 are valid in existing registries but reserved for legacy devices.
+    let mut port = 5584;
+    while port <= 5680 && all.iter().any(|p| p.port == port) {
+        port += 2;
+    }
+    if port > 5680 {
+        return Err("Đã hết port dành cho Hub".into());
+    }
+    let profile = request.profile(format!("hub-{stamp}-{sequence}"), port)?;
+    if all.iter().any(|p| p.id == profile.id) {
+        return Err("ID máy đã tồn tại; không ghi đè".into());
+    }
+    Ok(profile)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn existing(port: u16) -> Profile {
+        Profile::standard(format!("hub-{port}"), format!("Device {port}"), port)
+    }
+
+    #[test]
+    fn creation_requires_tools_space_and_a_known_image_state() {
+        let mut env = CreationEnvironment {
+            components: Ok(()),
+            image: Ok(Some([1, 0, 0])),
+            available_bytes: Ok(12),
+            minimum_bytes: 12,
+        };
+        assert!(env.ready());
+        assert!(!env.downloadable());
+        env.available_bytes = Ok(11);
+        assert!(!env.ready());
+        env.image = Ok(None);
+        assert!(!env.downloadable());
+        env.available_bytes = Ok(12);
+        assert!(env.downloadable());
+        assert!(!env.ready());
+        env.image = Err("invalid image".into());
+        assert!(!env.ready());
+        assert!(!env.downloadable());
+        env.image = Ok(None);
+        env.components = Err("missing SDK".into());
+        assert!(!env.downloadable());
+        env.components = Ok(());
+        env.available_bytes = Err("unknown space".into());
+        assert!(!env.downloadable());
+    }
+
+    #[test]
+    fn registry_validates_each_profile_before_checking_conflicts() {
+        assert!(validate_registry(&[]).is_ok());
+        let mut profiles = [existing(5580), existing(5582), existing(5584)];
+        assert!(validate_registry(&profiles).is_ok());
+        profiles[2].port = 5580;
+        assert_eq!(
+            validate_registry(&profiles),
+            Err("Registry có ID/port trùng".into())
+        );
+        profiles[2].port = 5584;
+        profiles[2].id = "hub-5582".into();
+        assert!(validate_registry(&profiles).is_err());
+        profiles[2].ram_mb = 0;
+        assert_eq!(validate_registry(&profiles), profiles[2].validate());
+    }
+
+    #[test]
+    fn first_free_port_and_exhaustion() {
+        let mut profiles = Vec::new();
+        let request = CreateRequest::suggested(&[]);
+        for index in 0..49 {
+            let profile = allocate_profile(&request, &profiles, 123, index).unwrap();
+            assert_eq!(profile.port, 5584 + (index as u16) * 2);
+            profiles.push(existing(profile.port));
+        }
+        assert!(validate_registry(&profiles).is_ok());
+        assert_eq!(
+            allocate_profile(&request, &profiles, 123, 49),
+            Err("Đã hết port dành cho Hub".into())
+        );
+        profiles.remove(1);
+        assert_eq!(
+            allocate_profile(&request, &profiles, 123, 50).unwrap().port,
+            5586
+        );
+    }
+
+    #[test]
+    fn allocation_preserves_choices_and_refuses_collisions() {
+        let mut request = CreateRequest::suggested(&[]);
+        request.name = "  My game  ".into();
+        request.ram_mb = 4096;
+        let profile = allocate_profile(&request, &[], 123, 7).unwrap();
+        assert_eq!(profile.id, "hub-123-7");
+        assert_eq!(profile.name, "My game");
+        assert_eq!(profile.ram_mb, 4096);
+        let profiles = [profile];
+        request.name = " my GAME ".into();
+        assert_eq!(
+            allocate_profile(&request, &profiles, 123, 8),
+            Err("Tên máy đã có trong danh sách. Chọn tên khác trước khi tạo.".into())
+        );
+        request.name = "Different".into();
+        assert_eq!(
+            allocate_profile(&request, &profiles, 123, 7),
+            Err("ID máy đã tồn tại; không ghi đè".into())
+        );
+        request.name = "Different\n".into();
+        assert_eq!(
+            allocate_profile(&request, &profiles, 123, 8).err(),
+            request.validate().err()
+        );
+    }
+}
