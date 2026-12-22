@@ -5,13 +5,14 @@ on:
     paths: ['rattle/**', '.github/workflows/rattle.yml']
 permissions:
   contents: read
-concurrency:
-  group: rattle-linux
-  cancel-in-progress: false
 env:
   RATTLE_REV: 3237c1496bb7566637d2bacf51c67d8c984d4e56
 jobs:
   compiler:
+    # Serialize expensive bootstrap/cache writes, not independent consumers.
+    concurrency:
+      group: rattle-compiler
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 355
     steps:
@@ -177,6 +178,9 @@ jobs:
           retention-days: 14
 
   macos:
+    concurrency:
+      group: rattle-macos-${{ github.ref }}
+      cancel-in-progress: true
     needs: arm64
     runs-on: macos-15
     timeout-minutes: 15
