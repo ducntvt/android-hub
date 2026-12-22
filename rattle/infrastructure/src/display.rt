@@ -1,5 +1,5 @@
 //! Frame admission, pacing and visibility policy. The host owns pixels and streams.
-use hub_domain::{DEFAULT_FPS, FPS_OPTIONS, Profile};
+use hub_domain::{DEFAULT_FPS, FPS_OPTIONS, Profile, frame};
 
 pub struct FrameBounds {
     edge: u32,
@@ -11,20 +11,16 @@ impl FrameBounds {
         profile.validate()?;
         Ok(Self {
             edge: profile.width.max(profile.height),
-            pixels: profile.width as u64 * profile.height as u64,
+            pixels: frame::frame_pixels(profile.width, profile.height),
         })
     }
 
     /// The square stream request allows rotation but does not increase the pixel budget.
     pub fn accepts(&self, format: i32, width: u32, height: u32, bytes: u64) -> bool {
-        let pixels = width as u64 * height as u64;
         format == 1
-            && width > 0
-            && height > 0
             && width <= self.edge
             && height <= self.edge
-            && pixels <= self.pixels
-            && pixels * 4 == bytes
+            && frame::frame_fits(width, height, self.pixels, bytes)
     }
 }
 

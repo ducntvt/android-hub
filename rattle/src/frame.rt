@@ -1,0 +1,12 @@
+#![dialect(Rattle)]
+
+pub fn frame_pixels(width: u32, height: u32) -> u64 {
+    (width as u64) * (height as u64)
+}
+
+// RGBA requires four bytes per pixel. Guard the multiplication even when
+// the caller supplies an unrestricted pixel budget.
+pub fn frame_fits(width: u32, height: u32, budget: u64, bytes: u64) -> bool {
+    let pixels = frame_pixels(width, height);
+    pixels > 0 && pixels <= budget && pixels <= 4611686018427387903 && pixels * 4 == bytes
+}

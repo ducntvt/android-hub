@@ -22,6 +22,7 @@ pub struct Profile {
     pub image: Option<ImageIdentity>,
 }
 
+pub mod frame;
 mod screen;
 mod port;
 pub use port::valid_port;

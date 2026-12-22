@@ -8,8 +8,8 @@ if [[ $(uname -sm) != "Linux x86_64" ]]; then
 fi
 module=${1:-port}
 case "$module" in
-    port|screen) ;;
-    *) echo 'Expected port or screen' >&2; exit 1 ;;
+    port|screen|frame) ;;
+    *) echo 'Expected port, screen or frame' >&2; exit 1 ;;
 esac
 compiler="$PWD/toolchain/rattle/build/rattle"
 core="$PWD/toolchain/rattle/library/core/src/lib.rt"

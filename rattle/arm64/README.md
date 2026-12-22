@@ -50,19 +50,21 @@ Paths below are relative to that repository's `rattle/` directory.
 ## From Rattle MIR to LLVM
 
 The Linux workflow runs [export-mir.sh](export-mir.sh) with the cached compiler
-after the demo passes. It uploads `hub-port-mir` before lowering, so the input
+in parallel with the demo job. It uploads `hub-port-mir` before lowering, so the input
 remains available if the decoder rejects a new layout. It cross-compiles
-`port.ll` and `screen.ll` into Apple Silicon objects, then runs the same LLVM IR on
+`port.ll`, `screen.ll` and `frame.ll` into Apple Silicon objects, then runs the same LLVM IR on
 x86-64 Linux against the C harness. The `hub-port-llvm` artifact contains the
 IR and the Mach-O objects. The Linux check cannot verify the Apple calling
 convention. To do that, extract `hub-port-mir` and run from the repository root
 on Apple Silicon.
 
 ```sh
-./rattle/check-host.sh --arm64-mir /path/to/port.rtm /path/to/screen.rtm
+./rattle/check-host.sh --arm64-mir /path/to/port.rtm /path/to/screen.rtm /path/to/frame.rtm
 ```
 
-Omit the second file to test only the port validator. With both files, the
+Omit trailing files to test a subset. The frame harness checks 361 dimension
+pairs, each with four pixel budgets and five RGBA byte counts, including
+values that would wrap on multiplication. With the screen file the
 C harness checks 3,280,644 normalized dimension pairs, including values above
 65535. The Rust host checks the Profile methods in both orientations.
 The MIR mode never falls back to the source parser. It uses the same native
@@ -86,7 +88,9 @@ in Python. The layout follows `compiler/cli/src/disk.rt`, `encoding/src/file.rt`
 the header shape, checksums, empty versions, default type depth and the known
 non-generic signatures with no foreign items. The port module contains
 `valid_port(u16) -> bool`. The screen module contains `is_tablet(u32, u32) -> bool`
-and `display_density(u32, u32) -> u32`. Both take the shorter side first. The workflow pins the compiler.
+and `display_density(u32, u32) -> u32`. Both take the shorter side first.
+The frame module exposes `frame_pixels(u32, u32) -> u64` and
+`frame_fits(u32, u32, u64, u64) -> bool`. The workflow pins the compiler.
 The local reader checks the format of the compiler ID only, so use artifacts
 from the pinned build.
 
@@ -94,8 +98,14 @@ The reader supports typed constants, local copies, bitwise operations, unsigned
 comparisons, nested conditions, blocks, exits and a final return. Each exit
 branches to the end of its enclosing block. LLVM phi nodes merge locals
 defined on all incoming paths. Unused non-scalar slots are tolerated, but
-assignments to them, calls, memory operations and unsupported tags fail
+assignments to them, indirect calls, memory operations and unsupported tags fail
 before Clang runs.
+
+Frame dimensions widen to unsigned 64-bit integers before multiplication.
+Strict multiplication uses the LLVM unsigned overflow intrinsic and traps on
+overflow. Wrapping multiplication uses plain LLVM mul. The reader resolves
+the direct call from frame_fits to frame_pixels by item ID, even if the caller
+appears first. It rejects unknown targets, recursion and duplicate IDs.
 
 The first [Linux export](https://github.com/ducntvt/android-hub/actions/runs/51018385156)
 produced a 290-byte MIR file. Its reserved local types and early exits were

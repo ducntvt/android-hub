@@ -1,4 +1,4 @@
-"""Lower the scalar port and screen subset of Rattle 3237c149 .rtm files to LLVM."""
+"""Lower the scalar port, screen and frame subset of Rattle 3237c149 .rtm files to LLVM."""
 import re
 import struct
 import sys
@@ -72,12 +72,16 @@ class Reader:
             return 'i1'
         require(tag == 6, f'unsupported MIR type {tag}')
         width = self.num()
-        require(width in (1, 2), 'expected u16 or u32')
-        return 'i16' if width == 1 else 'i32'
+        require(width in (1, 2, 3), 'expected u16, u32 or u64')
+        return {1: 'i16', 2: 'i32', 3: 'i64'}[width]
 
 
 # Only emit known C entry points with exact signatures.
+PIXELS = b'hub_frame::frame_pixels'
+FITS = b'hub_frame::frame_fits'
 SIGNATURES = {
+    PIXELS: ('hub_frame_pixels', ['i32', 'i32'], 'i64'),
+    FITS: ('hub_frame_fits', ['i32', 'i32', 'i64', 'i64'], 'i1'),
     b'hub_port::valid_port': ('hub_valid_port', ['i16'], 'i1'),
     b'hub_screen::is_tablet': ('hub_is_tablet', ['i32', 'i32'], 'i1'),
     b'hub_screen::display_density': ('hub_display_density', ['i32', 'i32'], 'i32'),
@@ -94,17 +98,22 @@ def unpack(data):
     count = unit.num()
     require(count in (1, 2), 'unexpected function count')
     functions = {}
+    ids = {}
     for _ in range(count):
-        unit.take(8)  # ItemId
+        item = unit.num(8)
+        require(item not in ids, "duplicate MIR item ID")
         name = unit.take(unit.num())
         if name == b'valid_port':
             name = b'hub_port::valid_port'
         require(name in SIGNATURES and name not in functions, f'unexpected name {name!r}')
+        ids[item] = name
         functions[name] = Reader(unit.take(unit.num(4)))
-    require((b'hub_port::valid_port' in functions) == (count == 1), 'mixed modules')
+    require(set(functions) in ({b'hub_port::valid_port'}, {PIXELS, FITS},
+                               {b'hub_screen::display_density', b'hub_screen::is_tablet'}),
+            'mixed or incomplete modules')
     require(unit.take(2) == bytes(2), 'unexpected declarations or foreign functions')
     unit.done()
-    return functions
+    return functions, ids
 
 
 # Tags follow the order in compiler/mir/src/operator.rt.
@@ -113,7 +122,9 @@ OPS = {10: 'and', 11: 'or', 12: 'xor', 21: 'icmp eq', 22: 'icmp ne',
 
 
 class Lower:
-    def __init__(self, fn, params, result):
+    def __init__(self, fn, params, result, name, ids):
+        self.name = name
+        self.ids = ids
         require(fn.take(2) == bytes(2), 'generic functions unsupported')
         require([r.ty() for r in fn.items()] == params and fn.ty() == result,
                 'MIR signature does not match the C entry point')
@@ -154,8 +165,30 @@ class Lower:
         if kind == 0:
             env[dest] = self.operand(r, env, ty)
             return
+        if kind == 4:  # Cast
+            source, target = r.ty(), r.ty()
+            require((source, target, ty) == ('i32', 'i64', 'i64'), 'unsupported cast')
+            value = self.operand(r, env, source)
+            env[dest] = self.emit(f'zext i32 {value} to i64')
+            return
         require(kind == 2, f'unsupported rvalue {kind}')
         op = r.num()
+        if op == 2:  # BinaryOp::Mul(Mode)
+            mode = r.num()
+            require(self.name in (PIXELS, FITS) and mode in (0, 1) and r.ty() == ty == 'i64', 'unsupported multiplication')
+            a = self.operand(r, env, ty)
+            b = self.operand(r, env, ty)
+            if mode == 1:
+                env[dest] = self.emit(f'mul i64 {a}, {b}')
+            else:
+                pair = self.emit(f'call {{ i64, i1 }} @llvm.umul.with.overflow.i64(i64 {a}, i64 {b})')
+                overflow = self.emit(f'extractvalue {{ i64, i1 }} {pair}, 1')
+                trap, ok = self.target()[0], self.target()[0]
+                self.lines.extend([f'  br i1 {overflow}, label %{trap}, label %{ok}',
+                                   trap + ':', '  call void @llvm.trap()', '  unreachable', ok + ':'])
+                self.label = ok
+                env[dest] = self.emit(f'extractvalue {{ i64, i1 }} {pair}, 0')
+            return
         require(op in OPS, f'unsupported binary operation {op}')
         source = r.ty()
         require(ty == ('i1' if op >= 21 else source), 'wrong result type')
@@ -196,6 +229,16 @@ class Lower:
             tag = r.num()
             if tag == 0:
                 self.assign(r, env)
+            elif tag == 4:  # Call, direct and non-generic
+                dest = r.num()
+                require(dest < len(self.types) and self.types[dest] == 'i64', 'bad call result')
+                require(r.num() == 0, 'indirect call unsupported')
+                callee = self.ids.get(r.num(8))
+                require(self.name == FITS and callee == PIXELS and r.num() == 0,
+                        'unsupported call target or type arguments')
+                args = [self.operand(arg, env, 'i32') for arg in r.items()]
+                require(len(args) == 2, 'bad call arity')
+                env[dest] = self.emit(f'call i64 @hub_frame_pixels(i32 {args[0]}, i32 {args[1]})')
             elif tag == 8:  # Cond
                 test = self.operand(r, env, 'i1')
                 yes, no, end = self.target(), self.target(), self.target()
@@ -232,9 +275,13 @@ def argument(i):
 
 def lower(data):
     lines = ['target triple = "arm64-apple-macosx15.0.0"']
-    for name, fn in unpack(data).items():
+    functions, ids = unpack(data)
+    if PIXELS in functions:
+        lines.extend(['declare { i64, i1 } @llvm.umul.with.overflow.i64(i64, i64)',
+                      'declare void @llvm.trap()'])
+    for name, fn in functions.items():
         symbol, params, result = SIGNATURES[name]
-        code = Lower(fn, params, result)
+        code = Lower(fn, params, result, name, ids)
         ret = 'zeroext i1' if result == 'i1' else result
         args = ', '.join(f"{ty}{' zeroext' if ty == 'i16' else ''} {argument(i)}"
                          for i, ty in enumerate(params))

@@ -105,7 +105,7 @@ ln -s /absolute/path/to/anthropics-rattle toolchain
 ```
 
 The Linux script builds all three libraries and runs their test targets. The libraries
-use Rattle's Rust dialect except for the port predicate. There are no functional
+use Rattle's Rust dialect except for the port, screen and frame modules. There are no functional
 correctness proofs yet.
 
 The macOS release requires an ARM64 backend, Mach-O output, macOS runtime and

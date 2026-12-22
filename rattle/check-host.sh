@@ -3,14 +3,20 @@
 set -euo pipefail
 mir_file=""
 screen_file=""
+frame_file=""
 if [[ ${1:-} == --arm64-mir ]]; then
-    [[ ( $# == 2 || $# == 3 ) && -f $2 ]] || { echo 'Expected a .rtm file' >&2; exit 1; }
+    [[ ( $# -ge 2 && $# -le 4 ) && -f $2 ]] || { echo 'Expected a .rtm file' >&2; exit 1; }
     mir_file=$2
     if [[ $mir_file != /* ]]; then mir_file="$PWD/$mir_file"; fi
-    if [[ $# == 3 ]]; then
+    if [[ $# -ge 3 ]]; then
         [[ -f $3 ]] || { echo 'Expected screen.rtm' >&2; exit 1; }
         screen_file=$3
         if [[ $screen_file != /* ]]; then screen_file="$PWD/$screen_file"; fi
+    fi
+    if [[ $# == 4 ]]; then
+        [[ -f $4 ]] || { echo 'Expected frame.rtm' >&2; exit 1; }
+        frame_file=$4
+        if [[ $frame_file != /* ]]; then frame_file="$PWD/$frame_file"; fi
     fi
     set -- --arm64-probe
 fi
@@ -24,7 +30,7 @@ case "${1:-}" in
         python3 -B arm64/test_predicate.py
         python3 -B arm64/test_mir.py
         ;;
-    *) echo "Usage: ./check-host.sh [--arm64-probe | --arm64-mir PORT [SCREEN]]" >&2; exit 1 ;;
+    *) echo "Usage: ./check-host.sh [--arm64-probe | --arm64-mir PORT [SCREEN [FRAME]]]" >&2; exit 1 ;;
 esac
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -122,6 +128,27 @@ pub fn is_tablet(short: u32, long: u32) -> bool {
 pub fn display_density(short: u32, long: u32) -> u32 {
     // SAFETY: the checked scalar ABI accepts all pairs of u32 values.
     unsafe { hub_display_density(short, long) }
+}
+RS
+    fi
+    if [[ -n $frame_file ]]; then
+        python3 -B arm64/mir.py "$frame_file" > "$tmp/frame.ll"
+        xcrun clang -target arm64-apple-macos15 -O2 -c "$tmp/frame.ll" -o "$tmp/frame.o"
+        xcrun clang -target arm64-apple-macos15 -Wall -Wextra -Werror arm64/check_frame.c "$tmp/frame.o" -o "$tmp/check_frame"
+        "$tmp/check_frame"
+        objects+=("$tmp/frame.o")
+        cat > "$tmp/src/frame.rs" <<'RS'
+unsafe extern "C" {
+    fn hub_frame_pixels(width: u32, height: u32) -> u64;
+    fn hub_frame_fits(width: u32, height: u32, budget: u64, bytes: u64) -> bool;
+}
+pub fn frame_pixels(width: u32, height: u32) -> u64 {
+    // SAFETY: multiplication of two u32 values fits in u64.
+    unsafe { hub_frame_pixels(width, height) }
+}
+pub fn frame_fits(width: u32, height: u32, budget: u64, bytes: u64) -> bool {
+    // SAFETY: the checked ABI accepts integer values and guards byte overflow.
+    unsafe { hub_frame_fits(width, height, budget, bytes) }
 }
 RS
     fi

@@ -73,7 +73,53 @@ def screen_fixture(duplicate=False, wrong_type=False):
                       U32, [BOOL] * 3 + [U32], density) + bytes(2))
 
 
+def frame_fixture(target=9, mode=0, duplicate=False):
+    u64 = bytes([6, 3])
+
+    def entry(index, name, params, result, locals_, body):
+        fn = bytes(2) + items(*params) + result + items(*locals_) + bytes(1) + body
+        return struct.pack('<Q', index) + bytes([len(name)]) + name + counted(fn)
+
+    def copy(i):
+        return bytes([0, i])
+
+    def cast(dest, src):
+        return bytes([0, dest, 4]) + U32 + u64 + copy(src)
+
+    def mul(dest, src, rhs):
+        return bytes([0, dest, 2, 2, mode]) + u64 + copy(src) + rhs
+
+    def compare(op, src, rhs):
+        return bytes([0, 5, 2, op]) + u64 + copy(src) + rhs
+
+    pixels = items(cast(2, 0), cast(3, 1), mul(4, 2, copy(3)), bytes([13, 0, 4]))
+    call = bytes([4, 4, 0]) + struct.pack('<Q', target) + bytes(1) + items(copy(0), copy(1))
+    tail = [mul(6, 4, const(u64, 4)), compare(21, 6, copy(3))]
+    for check in (compare(24, 4, const(u64, (1 << 62) - 1)),
+                  compare(24, 4, copy(2)), compare(25, 4, const(u64, 0))):
+        tail = [check, bytes([8, 0, 5]) + items(*tail) + items()]
+    fits = items(call, *tail, bytes([13, 0, 5]))
+    # Put the caller first so that resolving the callee requires both headers.
+    return wrap(bytes([2]) +
+                entry(8, b'hub_frame::frame_fits', [U32, U32, u64, u64], BOOL,
+                      [u64, BOOL, u64], fits) +
+                entry(8 if duplicate else 9, b'hub_frame::frame_pixels', [U32, U32],
+                      u64, [u64] * 3, pixels) + bytes(2))
+
+
 class MirTests(unittest.TestCase):
+    def test_frame_calls(self):
+        ir = lower(frame_fixture())
+        self.assertIn('call i64 @hub_frame_pixels(i32 %arg, i32 %arg1)', ir)
+        self.assertIn('zext i32 %arg to i64', ir)
+        self.assertIn('call void @llvm.trap()', ir)
+        self.assertIn('mul i64', lower(frame_fixture(mode=1)))
+
+    def test_bad_frame_references(self):
+        for options in (dict(target=8), dict(target=7), dict(duplicate=True), dict(mode=2)):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                lower(frame_fixture(**options))
+
     def test_screen_functions(self):
         ir = lower(screen_fixture())
         self.assertIn('define zeroext i1 @hub_is_tablet(i32 %arg, i32 %arg1)', ir)
