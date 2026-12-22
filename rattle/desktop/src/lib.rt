@@ -1,0 +1,451 @@
+#![dialect(Rust)]
+
+//! Toolkit-independent desktop state. The host applies effects to real windows.
+pub mod shortcuts;
+pub mod workspace;
+
+use hub_domain::Profile;
+use workspace::Slots;
+
+/// A display that has a current image, no stream error and an open input gate.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Target {
+    pub id: String,
+    pub pid: u32,
+    pub generation: u64,
+}
+
+#[derive(Default)]
+pub struct Desktop {
+    slots: Slots,
+    split: bool,
+    epoch: u64,
+    focus: Option<Target>,
+    modal: Option<Modal>,
+}
+
+struct Modal {
+    return_focus: Option<Target>,
+    action: usize,
+    count: usize,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Selection {
+    Ignored,
+    ConfirmDiscard,
+    Selected,
+}
+
+impl Desktop {
+    /// In single mode the selected device occupies the only visible column.
+    pub fn column(&self, index: usize) -> Option<&str> {
+        if self.split {
+            self.slots.ids.get(index)?.as_deref()
+        } else if index == 0 {
+            self.selected()
+        } else {
+            None
+        }
+    }
+
+    pub fn selected(&self) -> Option<&str> {
+        self.slots.ids[self.slots.active].as_deref()
+    }
+
+    pub fn visible(&self, id: &str) -> bool {
+        self.selected() == Some(id)
+            || (self.split && self.slots.ids[1 - self.slots.active].as_deref() == Some(id))
+    }
+
+    /// Only already-running guests can have display sessions. Keep registry
+    /// order and include the PID so the host replaces a restarted session.
+    pub fn desired_displays(
+        &self,
+        profiles: &[Profile],
+        running: &[(String, u32)],
+        quitting: bool,
+    ) -> Vec<(String, u32)> {
+        let mut desired = Vec::new();
+        if !quitting {
+            for profile in profiles {
+                if self.visible(&profile.id) {
+                    if let Some(session) = running.iter().find(|s| s.0 == profile.id) {
+                        desired.push((profile.id.clone(), session.1));
+                    }
+                }
+            }
+        }
+        desired
+    }
+
+    pub fn input_epoch(&self) -> u64 {
+        self.epoch
+    }
+
+    pub fn focus(&self) -> Option<&Target> {
+        self.focus.as_ref()
+    }
+
+    /// Check the epoch captured when the event was produced, not when delivered.
+    pub fn accepts_key(&self, target: &Target, epoch: u64, ready: &[Target]) -> bool {
+        self.modal.is_none()
+            && epoch == self.epoch
+            && self.focus.as_ref() == Some(target)
+            && ready.contains(target)
+    }
+
+    /// The host releases any held mouse button when the input epoch advances.
+    pub fn release_inputs(&mut self) {
+        self.focus = None;
+        self.epoch = self.epoch.wrapping_add(1);
+    }
+
+    /// Polls retain stopped devices in their slots. A lost display or a new
+    /// input generation must never inherit the previous keyboard target.
+    pub fn refresh(&mut self, profiles: &[Profile], ready: &[Target]) {
+        let selected = self.selected().is_some();
+        self.slots.retain(profiles);
+        if self.selected().is_none() {
+            if selected {
+                self.release_inputs();
+            }
+            if let Some(first) = profiles.first() {
+                self.slots.assign(self.slots.active, first.id.clone());
+            }
+        }
+        if let Some(target) = &self.focus {
+            if !self.visible(&target.id) || !ready.contains(target) {
+                self.release_inputs();
+            }
+        }
+    }
+
+    pub fn pick(
+        &mut self,
+        profiles: &[Profile],
+        slot: usize,
+        id: &str,
+        busy: bool,
+        dirty: bool,
+    ) -> Selection {
+        if self.modal.is_some() || busy || slot > 1 || !profiles.iter().any(|p| p.id == id) {
+            return Selection::Ignored;
+        }
+        if dirty && self.selected() != Some(id) {
+            return Selection::ConfirmDiscard;
+        }
+        self.release_inputs();
+        self.slots.assign(slot, id.into());
+        Selection::Selected
+    }
+
+    pub fn set_split(&mut self, split: bool, profiles: &[Profile], running: &[(String, u32)]) {
+        if self.modal.is_some() || split == self.split {
+            return;
+        }
+        self.release_inputs();
+        self.split = split;
+        let other = 1 - self.slots.active;
+        if split && self.slots.ids[other].is_none() {
+            // Match max_by_key in the desktop app: the last equally ranked profile wins.
+            let mut candidate = None;
+            let mut found_running = false;
+            for p in profiles {
+                if self.selected() != Some(p.id.as_str()) {
+                    let active = running.iter().any(|session| session.0 == p.id);
+                    if active || !found_running {
+                        candidate = Some(p.id.clone());
+                        found_running = active;
+                    }
+                }
+            }
+            self.slots.ids[other] = candidate;
+        }
+    }
+
+    /// Check before sending a press. After delivery, call pressed only on success.
+    pub fn check_press(
+        &self,
+        target: &Target,
+        epoch: u64,
+        ready: &[Target],
+        busy: bool,
+        dirty: bool,
+    ) -> Selection {
+        if self.modal.is_some()
+            || epoch != self.epoch
+            || !self.visible(&target.id)
+            || !ready.contains(target)
+        {
+            return Selection::Ignored;
+        }
+        if self.selected() != Some(target.id.as_str()) {
+            if busy {
+                return Selection::Ignored;
+            }
+            if dirty {
+                return Selection::ConfirmDiscard;
+            }
+        }
+        Selection::Selected
+    }
+
+    /// Selecting from the canvas keeps the epoch of the live drag.
+    pub fn pressed(
+        &mut self,
+        target: Target,
+        epoch: u64,
+        ready: &[Target],
+        busy: bool,
+        dirty: bool,
+    ) -> Selection {
+        let result = self.check_press(&target, epoch, ready, busy, dirty);
+        if result == Selection::Selected {
+            if self.selected() != Some(target.id.as_str()) {
+                self.slots.active = 1 - self.slots.active;
+            }
+            self.focus = Some(target);
+        }
+        result
+    }
+
+    /// Index zero always means Cancel. The host supplies the other actions.
+    pub fn open_modal(&mut self, count: usize) {
+        if count == 0 || self.modal.is_some() {
+            return;
+        }
+        let return_focus = self.focus.take();
+        self.release_inputs();
+        self.modal = Some(Modal {
+            return_focus,
+            action: 0,
+            count,
+        });
+    }
+
+    pub fn modal_key(&mut self, key: shortcuts::Key) -> Option<usize> {
+        let modal = self.modal.as_mut()?;
+        match key {
+            shortcuts::Key::Tab => {
+                modal.action = (modal.action + 1) % modal.count;
+                None
+            }
+            shortcuts::Key::Escape => Some(0),
+            shortcuts::Key::Enter | shortcuts::Key::Space => Some(modal.action),
+            _ => None,
+        }
+    }
+
+    pub fn close_modal(&mut self, ready: &[Target], busy: bool, stale: bool) {
+        if let Some(modal) = self.modal.take() {
+            self.release_inputs();
+            if let Some(target) = modal.return_focus {
+                if !busy && !stale && self.visible(&target.id) && ready.contains(&target) {
+                    self.focus = Some(target);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shortcuts::{Command, Key, Modifiers};
+    use super::*;
+
+    fn profiles() -> [Profile; 3] {
+        [
+            Profile::standard("hub-a".into(), "A".into(), 5584),
+            Profile::standard("hub-b".into(), "B".into(), 5586),
+            Profile::standard("hub-c".into(), "C".into(), 5588),
+        ]
+    }
+
+    fn target() -> Target {
+        Target {
+            id: "hub-b".into(),
+            pid: 42,
+            generation: 3,
+        }
+    }
+
+    fn split() -> Desktop {
+        let mut d = Desktop::default();
+        d.refresh(&profiles(), &[]);
+        d.set_split(true, &profiles(), &[("hub-b".into(), 42)]);
+        d
+    }
+
+    fn focused() -> Desktop {
+        let mut d = split();
+        let epoch = d.input_epoch();
+        assert_eq!(
+            d.pressed(target(), epoch, &[target()], false, false),
+            Selection::Selected
+        );
+        assert_eq!(d.input_epoch(), epoch);
+        assert_eq!(d.selected(), Some("hub-b"));
+        d
+    }
+
+    #[test]
+    fn split_prefers_running_guests_and_preserves_explicit_stopped_pair() {
+        let mut d = split();
+        assert!(d.visible("hub-b"));
+        assert!(!d.visible("hub-c"));
+        assert_eq!(
+            d.pick(&profiles(), 0, "hub-c", false, false),
+            Selection::Selected
+        );
+        d.set_split(false, &profiles(), &[]);
+        assert!(!d.visible("hub-b"));
+        d.refresh(&profiles(), &[]);
+        d.set_split(true, &profiles(), &[("hub-a".into(), 41)]);
+        assert!(d.visible("hub-b"));
+        assert!(d.visible("hub-c"));
+        d.refresh(&profiles()[..2], &[]);
+        assert_eq!(d.selected(), Some("hub-a"));
+        assert!(d.visible("hub-b"));
+        d.refresh(&[], &[]);
+        assert_eq!(d.selected(), None);
+    }
+
+    #[test]
+    fn stopped_slots_and_hidden_devices_do_not_open_sessions() {
+        let mut d = split();
+        let running = [("hub-c".into(), 43), ("hub-b".into(), 42)];
+        let desired = d.desired_displays(&profiles(), &running, false);
+        assert_eq!(desired.len(), 1);
+        assert_eq!(desired[0].0, "hub-b");
+        assert_eq!(desired[0].1, 42);
+        assert!(d.desired_displays(&profiles(), &running, true).is_empty());
+        d.set_split(false, &profiles(), &running);
+        assert!(d.desired_displays(&profiles(), &running, false).is_empty());
+        assert_eq!(d.selected(), Some("hub-a"));
+    }
+
+    #[test]
+    fn dirty_or_busy_selection_cannot_redirect_a_gesture() {
+        let mut d = split();
+        let epoch = d.input_epoch();
+        assert_eq!(
+            d.check_press(&target(), epoch, &[target()], false, true),
+            Selection::ConfirmDiscard
+        );
+        assert_eq!(
+            d.pick(&profiles(), 1, "hub-b", false, true),
+            Selection::ConfirmDiscard
+        );
+        assert_eq!(
+            d.pick(&profiles(), 0, "hub-c", true, false),
+            Selection::Ignored
+        );
+        assert_eq!(
+            d.pick(&profiles(), 2, "hub-b", false, false),
+            Selection::Ignored
+        );
+        assert_eq!(
+            d.pick(&profiles(), 1, "removed", false, false),
+            Selection::Ignored
+        );
+        assert_eq!(d.selected(), Some("hub-a"));
+        assert_eq!(d.input_epoch(), epoch);
+        d.release_inputs();
+        assert_eq!(
+            d.pressed(target(), epoch, &[target()], false, false),
+            Selection::Ignored
+        );
+        assert!(d.focus().is_none());
+    }
+
+    #[test]
+    fn modal_defaults_to_cancel_and_blocks_background_events() {
+        let mut d = focused();
+        let old = d.input_epoch();
+        d.open_modal(3);
+        assert!(d.focus().is_none());
+        assert_ne!(d.input_epoch(), old);
+        assert_eq!(d.modal_key(Key::Enter), Some(0));
+        assert_eq!(d.modal_key(Key::Tab), None);
+        assert_eq!(d.modal_key(Key::Space), Some(1));
+        assert_eq!(d.modal_key(Key::Escape), Some(0));
+        assert_eq!(
+            d.pick(&profiles(), 0, "hub-a", false, false),
+            Selection::Ignored
+        );
+        assert_eq!(d.shortcut(Key::Tab, &Modifiers::default(), false), None);
+        d.close_modal(&[target()], false, false);
+        assert_eq!(d.focus(), Some(&target()));
+    }
+
+    #[test]
+    fn restore_focus_only_to_the_same_healthy_session() {
+        for (pid, generation, busy, stale) in [
+            (43, 3, false, false),
+            (42, 4, false, false),
+            (42, 3, true, false),
+            (42, 3, false, true),
+        ] {
+            let mut d = focused();
+            d.open_modal(2);
+            let current = Target {
+                id: "hub-b".into(),
+                pid,
+                generation,
+            };
+            d.close_modal(&[current], busy, stale);
+            assert!(d.focus().is_none());
+        }
+        let mut d = focused();
+        d.refresh(&profiles(), &[]);
+        assert!(d.focus().is_none());
+    }
+
+    #[test]
+    fn tab_expires_queued_keys_even_if_the_same_display_regains_focus() {
+        let mut d = focused();
+        let epoch = d.input_epoch();
+        assert!(d.accepts_key(&target(), epoch, &[target()]));
+        assert_eq!(
+            d.shortcut(Key::Tab, &Modifiers::default(), false),
+            Some(Command::Traverse(false))
+        );
+        assert!(d.focus().is_none());
+        let next = d.input_epoch();
+        assert_eq!(
+            d.pressed(target(), next, &[target()], false, false),
+            Selection::Selected
+        );
+        assert!(!d.accepts_key(&target(), epoch, &[target()]));
+        assert!(d.accepts_key(&target(), next, &[target()]));
+        assert!(!d.accepts_key(&target(), next, &[]));
+        d.set_split(false, &profiles(), &[]);
+        assert_eq!(d.column(0), Some("hub-b"));
+        assert_eq!(d.column(1), None);
+    }
+
+    #[test]
+    fn unhandled_shortcuts_respect_capture_and_plain_typing() {
+        let mut d = Desktop::default();
+        let mut m = Modifiers::default();
+        assert_eq!(d.shortcut(Key::Character('n'), &m, false), None);
+        m.shift = true;
+        assert_eq!(
+            d.shortcut(Key::Tab, &m, false),
+            Some(Command::Traverse(true))
+        );
+        m.command = true;
+        assert_eq!(d.shortcut(Key::Character('n'), &m, false), None);
+        m.shift = false;
+        assert_eq!(d.shortcut(Key::Character('n'), &m, true), None);
+        assert_eq!(
+            d.shortcut(Key::Character('n'), &m, false),
+            Some(Command::Create)
+        );
+        assert_eq!(
+            d.shortcut(Key::Character('2'), &m, false),
+            Some(Command::Split(true))
+        );
+    }
+}

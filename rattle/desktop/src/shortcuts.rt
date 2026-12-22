@@ -1,0 +1,51 @@
+//! The window adapter normalizes named keys and the platform command modifier.
+#[derive(Clone, Copy)]
+pub enum Key {
+    Tab,
+    Escape,
+    Enter,
+    Space,
+    Character(char),
+}
+
+#[derive(Default)]
+pub struct Modifiers {
+    pub command: bool,
+    pub control: bool,
+    pub alt: bool,
+    pub shift: bool,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Command {
+    Traverse(bool),
+    Preferences,
+    Search,
+    Create,
+    Split(bool),
+    ToggleSidebar,
+}
+
+impl super::Desktop {
+    pub fn shortcut(&mut self, key: Key, modifiers: &Modifiers, captured: bool) -> Option<Command> {
+        if captured || self.modal.is_some() || modifiers.alt {
+            return None;
+        }
+        if matches!(key, Key::Tab) && !modifiers.command && !modifiers.control {
+            self.release_inputs();
+            return Some(Command::Traverse(modifiers.shift));
+        }
+        if !modifiers.command || modifiers.shift {
+            return None;
+        }
+        match key {
+            Key::Character(',') => Some(Command::Preferences),
+            Key::Character('f' | 'F') => Some(Command::Search),
+            Key::Character('n' | 'N') => Some(Command::Create),
+            Key::Character('1') => Some(Command::Split(false)),
+            Key::Character('2') => Some(Command::Split(true)),
+            Key::Character('b' | 'B') => Some(Command::ToggleSidebar),
+            _ => None,
+        }
+    }
+}

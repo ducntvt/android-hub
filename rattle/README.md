@@ -41,7 +41,15 @@ the physical panel in all four rotations. Reset the pointer on device, input
 generation, focus epoch or rotation changes. The host still handles gRPC, pixel
 buffers, GPU rendering, window events and delivery of input to Android.
 
-Neither library needs Cargo. The Rust workspace is the behavioral reference.
+The desktop library computes window and viewport sizes, tracks the selected
+device in single and split view, and routes pointer presses, keyboard shortcuts
+and modal focus. The host supplies registered profiles, running ID/PID pairs and ready
+display sessions. Check presses before delivery and apply them only on success.
+An input epoch change tells the host to release held input. A discard request
+must be confirmed before retrying navigation. The host owns the settings draft,
+dialog actions, native windows and event loop.
+
+The Rattle libraries do not need Cargo. The Rust workspace is the behavioral reference.
 Persistence (including serde field names and defaults), emulator integration
 and the desktop UI remain in the original application. Do not open live
 registries with the experimental code.
@@ -68,7 +76,7 @@ ln -s /absolute/path/to/anthropics-rattle toolchain
 ./check-linux.sh              # subsequent runs with the existing compiler
 ```
 
-The Linux script builds both libraries and runs both test targets. The libraries
+The Linux script builds all three libraries and runs their test targets. The libraries
 use Rattle's Rust dialect except for the port predicate. There are no functional
 correctness proofs yet.
 

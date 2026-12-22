@@ -2,7 +2,10 @@ load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
 
 rattle_library(
     name = "hub_domain",
-    visibility = ["//infrastructure:__pkg__"],
+    visibility = [
+        "//desktop:__pkg__",
+        "//infrastructure:__pkg__",
+    ],
     deps = ["@rattle//library/std"],
 )
 

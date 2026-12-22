@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/src" "$tmp/tests/infrastructure"
+mkdir -p "$tmp/src" "$tmp/tests"
 stage_sources() {
     for file in "$1"/*.rt; do
         name=$(basename "$file" .rt)
@@ -12,8 +12,11 @@ stage_sources() {
     done
 }
 stage_sources src "$tmp/src"
-stage_sources infrastructure/src "$tmp/tests/infrastructure"
-mv "$tmp/tests/infrastructure/lib.rs" "$tmp/tests/infrastructure/main.rs"
+for package in infrastructure desktop; do
+    mkdir "$tmp/tests/$package"
+    stage_sources "$package/src" "$tmp/tests/$package"
+    mv "$tmp/tests/$package/lib.rs" "$tmp/tests/$package/main.rs"
+done
 cp sdk_fixtures.rs ../crates/infrastructure/resources/{sdk-install-plan,android-images}.json "$tmp/tests/infrastructure/"
 echo 'mod sdk_fixtures;' >> "$tmp/tests/infrastructure/main.rs"
 cp parity.rs "$tmp/src/parity.rs"
