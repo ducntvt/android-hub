@@ -13,6 +13,13 @@ into one directory. The macOS job also publishes an ad-hoc signed app in the
 `Android-Hub-Rattle-macOS` artifact. This is a development build without
 notarization or automatic updates.
 
+The Linux arm64 job also publishes `Android-Hub-Rattle-build-kit`, including
+the five MIR inputs and source files needed to package the app. Extract the
+tarball on a Mac, then run `bash rattle/macos/build.sh mir out` inside
+`Rattle-Kit`. The kit can be built even when GitHub has no Mac runner.
+On Intel the C checks use the host architecture and Xcode cross-compiles
+the app for Apple Silicon.
+
 From the repository root with Xcode and Python 3 installed, choose a new
 output directory. The build verifies all five MIR modules through C first.
 

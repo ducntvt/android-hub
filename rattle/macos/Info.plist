@@ -3,6 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleIdentifier</key><string>local.androidhub.rattle</string>
+  <key>CFBundleIconFile</key><string>Hub.icns</string>
   <key>CFBundleName</key><string>Android Hub Rattle</string>
   <key>CFBundleExecutable</key><string>HubRattle</string>
   <key>CFBundlePackageType</key><string>APPL</string>

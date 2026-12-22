@@ -186,12 +186,31 @@ jobs:
             "$RUNNER_TEMP/$test"
           done
 
+      - name: Assemble a self-contained Mac build kit
+        run: |
+          kit="$RUNNER_TEMP/Rattle-Kit"
+          mkdir -p "$kit"/{mir,rattle,crates/desktop/assets}
+          cp "$RUNNER_TEMP"/{port,screen,frame,device}.rtm "$RUNNER_TEMP/records/hub_records.rtm" "$kit/mir/"
+          cp -R rattle/macos rattle/arm64 "$kit/rattle/"
+          cp crates/desktop/assets/android-hub.png "$kit/crates/desktop/assets/"
+          cp THIRD_PARTY_NOTICES.md "$kit/"
+          echo 'On Apple Silicon, open Terminal here and run bash rattle/macos/build.sh mir out' > "$kit/BUILD.txt"
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/Rattle-Kit.tar.gz" Rattle-Kit
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Android-Hub-Rattle-build-kit
+          path: ${{ runner.temp }}/Rattle-Kit.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
   macos:
     concurrency:
       group: rattle-macos-${{ github.ref }}
       cancel-in-progress: true
     needs: arm64
-    runs-on: macos-26
+    # Xcode targets Apple Silicon explicitly. The Intel pool avoids the
+    # hosted ARM queue that left the packaging job without a runner.
+    runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
