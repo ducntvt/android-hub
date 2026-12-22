@@ -62,11 +62,19 @@ class Reader:
             yield sub
         sub.done()
 
-    def ty(self):
+    def ty(self, local=False):
         tag = self.num()
+        # The compiler reserves unused Unit, usize, raw and non-null slots.
+        # Do not allow those types in signatures, operands or assignments.
+        if local and tag in (0, 2, 4, 5):
+            return None
         if tag == 1:
             return 'i1'
-        require(tag == 6 and self.num() == 1, f'unsupported MIR type {tag}')
+        require(tag == 6, f'unsupported MIR type {tag}')
+        width = self.num()
+        if local and width == 2:  # Unused u32 slot
+            return None
+        require(width == 1, 'expected u16')
         return 'i16'
 
 
@@ -97,9 +105,12 @@ class Lower:
         require(fn.take(2) == bytes(2), 'generic functions unsupported')
         params = [r.ty() for r in fn.items()]
         require(params == ['i16'] and fn.ty() == 'i1', 'expected (u16) -> bool')
-        self.types = params + [r.ty() for r in fn.items()]
+        self.types = params + [r.ty(local=True) for r in fn.items()]
         require(fn.num() == 0, 'expected Start entry')
-        self.lines = []
+        self.lines = ['entry:']
+        self.label = 'entry'
+        self.counter = 0
+        self.blocks = []
         self.result = None
         self.body(fn, {0: '%arg'}, 0)
         fn.done()
@@ -125,6 +136,7 @@ class Lower:
         dest = r.num()
         require(dest < len(self.types), f'unknown destination {dest}')
         ty = self.types[dest]
+        require(ty is not None, 'non-scalar assignment')
         kind = r.num()
         if kind == 0:
             env[dest] = self.operand(r, env, ty)
@@ -138,23 +150,63 @@ class Lower:
         b = self.operand(r, env, source)
         env[dest] = self.emit(f'{OPS[op]} {source} {a}, {b}')
 
+    def target(self):
+        self.counter += 1
+        return f'bb{self.counter}', []
+
+    def jump(self, target, env):
+        label, incoming = target
+        incoming.append((self.label, env.copy()))
+        self.lines.append(f'  br label %{label}')
+        self.label = None
+
+    def join(self, target, env):
+        label, incoming = target
+        if not incoming:
+            return
+        self.label = label
+        self.lines.append(label + ':')
+        # A local must have a value on every incoming path.
+        env.clear()
+        for i in sorted(set.intersection(*(set(e) for _, e in incoming))):
+            first = incoming[0][1][i]
+            if all(e[i] == first for _, e in incoming):
+                env[i] = first
+            else:
+                args = ', '.join(f'[ {e[i]}, %{src} ]' for src, e in incoming)
+                env[i] = self.emit(f'phi {self.types[i]} {args}')
+
     def body(self, reader, env, depth):
         require(depth <= 32, 'nested too deeply')
         for r in reader.items():
-            require(self.result is None, 'statement after return')
+            require(self.result is None and self.label is not None, 'statement after terminator')
             tag = r.num()
             if tag == 0:
                 self.assign(r, env)
-            elif tag == 8:
+            elif tag == 8:  # Cond
                 test = self.operand(r, env, 'i1')
-                # Both arms are pure, total expressions. Only values defined
-                # on both paths may be read after the join.
-                yes, no = env.copy(), env.copy()
-                self.body(r, yes, depth + 1)
-                self.body(r, no, depth + 1)
-                for i in sorted(yes.keys() & no.keys()):
-                    a, b, ty = yes[i], no[i], self.types[i]
-                    env[i] = a if a == b else self.emit(f'select i1 {test}, {ty} {a}, {ty} {b}')
+                yes, no, end = self.target(), self.target(), self.target()
+                self.lines.append(f'  br i1 {test}, label %{yes[0]}, label %{no[0]}')
+                for label in (yes[0], no[0]):
+                    self.label = label
+                    self.lines.append(label + ':')
+                    arm = env.copy()
+                    self.body(r, arm, depth + 1)
+                    if self.label is not None:
+                        self.jump(end, arm)
+                self.join(end, env)
+            elif tag == 10:  # Block
+                end = self.target()
+                self.blocks.append(end)
+                self.body(r, env, depth + 1)
+                self.blocks.pop()
+                if self.label is not None:
+                    self.jump(end, env)
+                self.join(end, env)
+            elif tag == 12:  # Exit counts enclosing blocks, excluding Cond.
+                level = r.num()
+                require(level < len(self.blocks), 'invalid exit depth')
+                self.jump(self.blocks[-1 - level], env)
             elif tag == 13 and depth == 0:
                 self.result = self.operand(r, env, 'i1')
             else:

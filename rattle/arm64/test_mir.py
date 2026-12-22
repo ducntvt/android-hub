@@ -1,4 +1,4 @@
-"""Synthetic packed MIR for testing the reader without a Linux toolchain."""
+"""Real and synthetic packed MIR for testing without a Linux toolchain."""
 import struct
 import sys
 import unittest
@@ -45,9 +45,28 @@ def fixture(minimum=5580, op=26, ret=3, tail=b''):
 
 
 class MirTests(unittest.TestCase):
+    def test_compiler_output(self):
+        # port.rtm from Rattle Linux run 51018385156, compiler 178810e5606b0129.
+        data = bytes.fromhex("""
+            726174746c652031373838313065353630366230313239206d69720a0a00000000000000
+            000054b1246ffbbd6d1a80000000def405dec1872bc50178f366fc288f05c9146875625f
+            706f72743a3a76616c69645f706f7274bc000000000002020000000601010e0f00000001
+            01010106010505020602000405050003980000000a038f0000000a0a7c0000000002021a
+            06010000010601cc150000000000000800020002020000000c0000030218060100000106
+            0130160000000000000800030002020000000c000005020a060100000106010100000000
+            000000000402150601000501060100000000000000000800040002020000000c00000100
+            010101000000000000000c01000100010100000000000000000d00010000e1b1ea1809a8
+            9805
+        """)
+        ir = lower(data)
+        self.assertEqual(ir.count('br i1'), 3)
+        self.assertIn('phi i1', ir)
+        self.assertIn('icmp uge i16 %arg, 5580', ir)
+        self.assertIn('icmp ule i16 %arg, 5680', ir)
+
     def test_conditional(self):
         ir = lower(fixture())
-        self.assertIn('select i1 %v0, i1 %v4, i1 0', ir)
+        self.assertIn('phi i1', ir)
         self.assertIn('and i16 %arg, 1', ir)
         self.assertIn('icmp ule i16 %arg, 5680', ir)
 

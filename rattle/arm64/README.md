@@ -86,7 +86,15 @@ The local reader checks the format of the compiler ID only, so use artifacts
 from the pinned build.
 
 The reader supports typed constants, local copies, bitwise operations, unsigned
-comparisons, nested conditions and a final return. It merges both arms with
-LLVM `select` because the supported operations are pure and total. Calls,
-trapping arithmetic, memory operations and unsupported tags fail before Clang
-runs. Only local synthetic input has been exercised so far.
+comparisons, nested conditions, blocks, exits and a final return. Each exit
+branches to the end of its enclosing block. LLVM phi nodes merge locals
+defined on all incoming paths. Unused non-scalar slots are tolerated, but
+assignments to them, calls, memory operations and unsupported tags fail
+before Clang runs.
+
+The first [Linux export](https://github.com/ducntvt/android-hub/actions/runs/51018385156)
+produced a 290-byte MIR file. Its reserved local types and early exits were
+missing from the original synthetic test. The corrected reader was tested
+on Apple Silicon with that exact file. All 65,536 inputs matched the C
+reference, including 51 accepted ports. The Rust host tests and simulated
+demo also passed. The exported bytes are part of the regression test.
