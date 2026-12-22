@@ -1,5 +1,8 @@
 #![dialect(Rust)]
 
+pub mod lifecycle;
+pub mod shutdown;
+
 use hub_domain::{CreateRequest, Profile};
 
 /// Component presence, not a guarantee that SDK processes will execute successfully.

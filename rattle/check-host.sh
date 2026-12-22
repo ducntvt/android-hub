@@ -4,11 +4,16 @@ set -euo pipefail
 cd "$(dirname "$0")"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-mkdir "$tmp/src" "$tmp/tests"
-for file in src/*.rt; do
-    sed -E '1{/^#!\[dialect\((Rust|Rattle)\)\]$/d;}' "$file" > "$tmp/${file%.rt}.rs"
-done
-sed '1{/^#!\[dialect(Rust)\]$/d;}' infrastructure/src/lib.rt > "$tmp/tests/infrastructure.rs"
+mkdir -p "$tmp/src" "$tmp/tests/infrastructure"
+stage_sources() {
+    for file in "$1"/*.rt; do
+        name=$(basename "$file" .rt)
+        sed -E '1{/^#!\[dialect\((Rust|Rattle)\)\]$/d;}' "$file" > "$2/$name.rs"
+    done
+}
+stage_sources src "$tmp/src"
+stage_sources infrastructure/src "$tmp/tests/infrastructure"
+mv "$tmp/tests/infrastructure/lib.rs" "$tmp/tests/infrastructure/main.rs"
 cp parity.rs "$tmp/src/parity.rs"
 echo '#[cfg(test)] mod parity;' >> "$tmp/src/lib.rs"
 # Use the workspace lockfile for the reference crate, including serde.

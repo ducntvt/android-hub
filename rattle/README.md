@@ -4,6 +4,10 @@ The goal is a standalone Rattle application for Apple Silicon. The domain librar
 covers profiles, Android image metadata and creation requests. The infrastructure
 library checks creation prerequisites, validates registries and allocates profiles
 in memory. The caller supplies a timestamp in milliseconds and a sequence number.
+The lifecycle module checks ADB transport and boot identities, ignores stale
+PID or retry results, and stops polling at completion or the two-minute limit.
+The caller resets elapsed time on retry. Shutdown takes callbacks for process
+control and reports progress for every registered running device.
 Neither library needs Cargo. The Rust workspace is the behavioral reference.
 Persistence (including serde field names and defaults), emulator integration
 and the desktop UI remain in the original application. Do not open live

@@ -1,0 +1,76 @@
+//! Shutdown policy over a fixed snapshot. Process control stays with the caller.
+use hub_domain::Profile;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ShutdownStatus {
+    Waiting,
+    Stopping,
+    Stopped,
+    Failed(String),
+}
+
+/// Snapshot the running subset before invoking stop. Report all waiting
+/// devices first and continue through failures in registry order.
+pub fn stop_registered_progress(
+    profiles: &[Profile],
+    mut running: impl FnMut(&str) -> bool,
+    mut stop: impl FnMut(&str) -> Result<(), String>,
+    mut progress: impl FnMut(&Profile, ShutdownStatus),
+) -> Vec<String> {
+    let mut pending = Vec::new();
+    for profile in profiles {
+        if running(&profile.id) {
+            pending.push(profile);
+            progress(profile, ShutdownStatus::Waiting);
+        }
+    }
+    let mut errors = Vec::new();
+    for profile in pending {
+        progress(profile, ShutdownStatus::Stopping);
+        match stop(&profile.id) {
+            Ok(()) => progress(profile, ShutdownStatus::Stopped),
+            Err(error) => {
+                errors.push(format!("{}: {error}", profile.name));
+                progress(profile, ShutdownStatus::Failed(error));
+            }
+        }
+    }
+    errors
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ShutdownStatus::*;
+    use super::*;
+
+    #[test]
+    fn a_failed_stop_does_not_skip_the_next_device() {
+        let profiles = [
+            Profile::standard("hub-a".into(), "First".into(), 5584),
+            Profile::standard("hub-b".into(), "Idle".into(), 5586),
+            Profile::standard("hub-c".into(), "Last".into(), 5588),
+        ];
+        let mut events = Vec::new();
+        let errors = stop_registered_progress(
+            &profiles,
+            |id| id != "hub-b",
+            |id| {
+                if id == "hub-a" {
+                    Err("busy".into())
+                } else {
+                    Ok(())
+                }
+            },
+            |p, state| events.push((p.port, state)),
+        );
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0], "First: busy");
+        assert_eq!(events.len(), 6);
+        assert_eq!(events[0], (5584, Waiting));
+        assert_eq!(events[1], (5588, Waiting));
+        assert_eq!(events[2], (5584, Stopping));
+        assert_eq!(events[3], (5584, Failed("busy".into())));
+        assert_eq!(events[4], (5588, Stopping));
+        assert_eq!(events[5], (5588, Stopped));
+    }
+}
