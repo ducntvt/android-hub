@@ -1,0 +1,149 @@
+//! Compare decoded manifests with independently measured inventories.
+//! File traversal, symlink rejection and digest calculation belong to the caller.
+use hub_domain::Profile;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub path: String,
+    pub bytes: u64,
+    pub sha256: String,
+}
+
+pub struct Manifest {
+    pub schema: u32,
+    pub complete: bool,
+    pub profile: Profile,
+    pub files: Vec<Entry>,
+}
+
+impl Manifest {
+    /// Both input lists must be in path order, as in the Rust BTreeMap.
+    pub fn verify(&self, actual: &[Entry], has_extra_siblings: bool) -> Result<(), String> {
+        if !self.complete || (self.schema != 1 && self.schema != 2) {
+            return Err("Backup chưa hoàn tất hoặc khác phiên bản".into());
+        }
+        self.profile.validate()?;
+        for (i, entry) in self.files.iter().enumerate() {
+            if entry
+                .path
+                .split('/')
+                .any(|part| part.is_empty() || part == "." || part == "..")
+                || entry.path.bytes().any(|b| b == 0)
+                || (i > 0 && self.files[i - 1].path >= entry.path)
+            {
+                return Err("Đường dẫn manifest không hợp lệ".into());
+            }
+        }
+        if actual.is_empty() || actual != self.files.as_slice() {
+            return Err("Backup thiếu file hoặc checksum không khớp".into());
+        }
+        if has_extra_siblings {
+            return Err("Backup có file ngoài manifest".into());
+        }
+        Ok(())
+    }
+
+    /// Use only after checking canonical SDK/AVD paths, image
+    /// directory, installed fingerprint and the current device's image.
+    pub fn restore_profile(
+        &self,
+        current: &Profile,
+        actual: &[Entry],
+        has_extra_siblings: bool,
+    ) -> Result<Profile, String> {
+        self.verify(actual, has_extra_siblings)?;
+        if self.schema != 2 {
+            return Err("Khôi phục yêu cầu backup hoàn tất phiên bản 2".into());
+        }
+        current.validate()?;
+        let mut saved = self.profile.clone();
+        if saved.id != current.id || saved.port != current.port {
+            return Err("Backup không thuộc máy được chọn".into());
+        }
+        if saved.image.is_some() && saved.image != current.image {
+            return Err("Image identity backup không khớp máy hiện tại".into());
+        }
+        saved.image = current.image.clone();
+        Ok(saved)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hub_domain::{AndroidVersion, ImageIdentity};
+
+    fn backup() -> Manifest {
+        let mut files = Vec::new();
+        files.push(Entry {
+            path: "data/user.img".into(),
+            bytes: 42,
+            sha256: "a".repeat(64),
+        });
+        Manifest {
+            schema: 2,
+            complete: true,
+            profile: Profile::standard("hub-a".into(), "A".into(), 5584),
+            files,
+        }
+    }
+
+    #[test]
+    fn reject_ambiguous_paths_and_duplicates() {
+        let mut m = backup();
+        for path in ["", "/tmp/data", "../data", "a/../b", "a//b", "./file", "a/"] {
+            m.files[0].path = path.into();
+            assert!(m.verify(&m.files, false).is_err());
+        }
+        m.files[0].path = "data/file".into();
+        let duplicate = m.files[0].clone();
+        m.files.push(duplicate);
+        assert!(m.verify(&m.files, false).is_err());
+    }
+
+    #[test]
+    fn payload_must_match_exactly() {
+        let mut m = backup();
+        assert!(m.verify(&m.files, false).is_ok());
+        assert!(m.verify(&[], false).is_err());
+        assert!(m.verify(&m.files, true).is_err());
+        let mut actual = m.files.clone();
+        actual[0].bytes += 1;
+        assert!(m.verify(&actual, false).is_err());
+        actual[0].bytes = 42;
+        actual[0].sha256 = "b".repeat(64);
+        assert!(m.verify(&actual, false).is_err());
+        m.complete = false;
+        assert!(m.verify(&m.files, false).is_err());
+    }
+
+    #[test]
+    fn restore_requires_same_device_and_compatible_image() {
+        let mut m = backup();
+        let mut current = m.profile.clone();
+        m.schema = 1;
+        assert!(m.verify(&m.files, false).is_ok());
+        assert!(m.restore_profile(&current, &m.files, false).is_err());
+        m.schema = 2;
+        assert!(m.restore_profile(&current, &[], false).is_err());
+        assert!(m.restore_profile(&current, &m.files, true).is_err());
+        current.port = 5586;
+        assert!(m.restore_profile(&current, &m.files, false).is_err());
+        current.port = 5584;
+        current.image = Some(ImageIdentity {
+            version: AndroidVersion::Android16,
+            revision: [1, 0, 0],
+            fingerprint: "a".repeat(64),
+        });
+        assert_eq!(
+            m.restore_profile(&current, &m.files, false).unwrap().image,
+            current.image
+        );
+        m.profile.image = current.image.clone();
+        current.image = None;
+        assert!(m.restore_profile(&current, &m.files, false).is_err());
+        current.image = m.profile.image.clone();
+        current.image.as_mut().unwrap().revision = [2, 0, 0];
+        assert!(m.restore_profile(&current, &m.files, false).is_err());
+    }
+}

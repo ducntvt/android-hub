@@ -1,6 +1,8 @@
 #![dialect(Rust)]
 
+pub mod backup;
 pub mod lifecycle;
+pub mod recovery;
 pub mod shutdown;
 
 use hub_domain::{CreateRequest, Profile};

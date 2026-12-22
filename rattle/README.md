@@ -8,6 +8,15 @@ The lifecycle module checks ADB transport and boot identities, ignores stale
 PID or retry results, and stops polling at completion or the two-minute limit.
 The caller resets elapsed time on retry. Shutdown takes callbacks for process
 control and reports progress for every registered running device.
+
+The backup module compares sorted file inventories and checks device and image
+bindings. It requires canonical relative file names, rejecting repeated separators
+and dot components even where a filesystem would normalize them. The recovery
+module plans rollback or commit acknowledgement for restore, removal and undo.
+It never executes a plan. The caller must validate journal paths and archive
+identity, hold the device lock, confirm the engine is stopped, reject symlinks,
+hash actual files and verify SDK, AVD and image locations independently.
+
 Neither library needs Cargo. The Rust workspace is the behavioral reference.
 Persistence (including serde field names and defaults), emulator integration
 and the desktop UI remain in the original application. Do not open live

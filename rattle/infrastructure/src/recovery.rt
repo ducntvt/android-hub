@@ -1,0 +1,325 @@
+//! Offline recovery decisions only. The caller owns the lock, verifies the
+//! journal location, and compares filesystem identities without following links.
+use super::validate_registry;
+use hub_domain::Profile;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum State {
+    Pending,
+    Committed,
+}
+
+pub fn journal_state(schema: u32, token: &str, state: &str) -> Result<State, String> {
+    if schema != 1
+        || token.is_empty()
+        || token.len() > 40
+        || !token.bytes().all(|b| b.is_ascii_digit())
+    {
+        return Err("Journal không hợp lệ".into());
+    }
+    match state {
+        "pending" => Ok(State::Pending),
+        "committed" => Ok(State::Committed),
+        _ => Err("Trạng thái journal không hợp lệ".into()),
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Directory {
+    Missing,
+    Original,
+    Staged,
+    Foreign,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum RestorePlan {
+    ArchiveCommit,
+    // Rollback always restores the original registry profile.
+    Rollback {
+        move_live_to_stage: bool,
+        recover_previous: bool,
+        discard_stage: bool,
+    },
+}
+
+pub fn plan_restore(
+    state: State,
+    before: &Profile,
+    after: &Profile,
+    current: &Profile,
+    live: Directory,
+    previous: Directory,
+    stage: Directory,
+) -> Result<RestorePlan, String> {
+    use self::Directory::*;
+    before.validate()?;
+    after.validate()?;
+    if before.id != after.id || before.port != after.port {
+        return Err("Journal restore sai máy hoặc port".into());
+    }
+    if current != before && current != after {
+        return Err("Registry đã sửa bên ngoài; không tự ghi đè khi recovery".into());
+    }
+    if state == State::Committed {
+        if current != after || live != Staged || previous != Original {
+            return Err("Restore đã commit nhưng dữ liệu không khớp journal; cần kiểm tra".into());
+        }
+        return Ok(RestorePlan::ArchiveCommit);
+    }
+    match (live, previous, stage) {
+        (Original, Missing, Missing | Staged)
+        | (Missing, Original, Missing | Staged)
+        | (Staged, Original, Missing) => Ok(RestorePlan::Rollback {
+            move_live_to_stage: live == Staged,
+            recover_previous: previous == Original,
+            discard_stage: stage == Staged || live == Staged,
+        }),
+        _ => Err("AVD đã thay đổi; không ghi đè khi rollback".into()),
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Operation {
+    Remove,
+    Undo,
+}
+
+/// Live and Archived each imply exactly one copy with a matching identity.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Location {
+    Live,
+    Archived,
+    Conflict,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum RemovalPlan {
+    ArchiveCommit,
+    // Move only misplaced entries to destination, then restore the before registry.
+    Rollback {
+        destination: Location,
+        move_data: bool,
+        move_ini: bool,
+    },
+}
+
+pub struct RemovalJournal {
+    pub state: State,
+    pub operation: Operation,
+    pub profile: Profile,
+    pub before: Vec<Profile>,
+    pub after: Vec<Profile>,
+}
+
+impl RemovalJournal {
+    pub fn plan(
+        &self,
+        current: &[Profile],
+        data: Location,
+        ini: Location,
+    ) -> Result<RemovalPlan, String> {
+        self.profile.validate()?;
+        validate_registry(&self.before)?;
+        validate_registry(&self.after)?;
+        let mut expected = self.before.clone();
+        let destination = match self.operation {
+            Operation::Undo => {
+                expected.push(self.profile.clone());
+                Location::Archived
+            }
+            Operation::Remove => {
+                let index = expected
+                    .iter()
+                    .position(|p| p == &self.profile)
+                    .ok_or("Journal thiếu máy đích")?;
+                expected.remove(index);
+                Location::Live
+            }
+        };
+        if self.after != expected {
+            return Err("Registry journal không hợp lệ".into());
+        }
+        if current != self.before.as_slice() && current != self.after.as_slice() {
+            return Err("Registry thay đổi ngoài Hub; không recovery gỡ máy".into());
+        }
+        if data == Location::Conflict || ini == Location::Conflict {
+            return Err("Dữ liệu gỡ máy không khớp journal; không ghi đè".into());
+        }
+        if self.state == State::Committed {
+            if current != self.after.as_slice() || data == destination || ini == destination {
+                return Err("Trạng thái gỡ máy đã commit không khớp".into());
+            }
+            return Ok(RemovalPlan::ArchiveCommit);
+        }
+        Ok(RemovalPlan::Rollback {
+            destination,
+            move_data: data != destination,
+            move_ini: ini != destination,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn profile() -> Profile {
+        Profile::standard("hub-a".into(), "A".into(), 5584)
+    }
+
+    #[test]
+    fn journal_tokens_and_states_are_bounded() {
+        assert_eq!(
+            journal_state(1, &"1".repeat(40), "pending"),
+            Ok(State::Pending)
+        );
+        assert_eq!(journal_state(1, "0", "committed"), Ok(State::Committed));
+        for token in ["", "../1", &"1".repeat(41)] {
+            assert!(journal_state(1, token, "pending").is_err());
+        }
+        assert!(journal_state(2, "1", "pending").is_err());
+        assert!(journal_state(1, "1", "unknown").is_err());
+    }
+
+    #[test]
+    fn restore_handles_interrupted_moves_and_rejects_foreign_data() {
+        use super::Directory::*;
+        let before = profile();
+        let mut after = profile();
+        after.name = "Restored".into();
+        for (live, previous, stage, move_live, recover, discard) in [
+            (Original, Missing, Staged, false, false, true),
+            (Missing, Original, Staged, false, true, true),
+            (Staged, Original, Missing, true, true, true),
+            (Original, Missing, Missing, false, false, false),
+        ] {
+            assert_eq!(
+                plan_restore(
+                    State::Pending,
+                    &before,
+                    &after,
+                    &after,
+                    live,
+                    previous,
+                    stage
+                ),
+                Ok(RestorePlan::Rollback {
+                    move_live_to_stage: move_live,
+                    recover_previous: recover,
+                    discard_stage: discard
+                })
+            );
+        }
+        for (live, previous, stage) in [
+            (Foreign, Original, Missing),
+            (Missing, Foreign, Staged),
+            (Original, Missing, Foreign),
+            (Staged, Original, Staged),
+            (Missing, Missing, Missing),
+        ] {
+            assert!(
+                plan_restore(
+                    State::Pending,
+                    &before,
+                    &after,
+                    &before,
+                    live,
+                    previous,
+                    stage
+                )
+                .is_err()
+            );
+        }
+        assert_eq!(
+            plan_restore(
+                State::Committed,
+                &before,
+                &after,
+                &after,
+                Staged,
+                Original,
+                Missing
+            ),
+            Ok(RestorePlan::ArchiveCommit)
+        );
+        assert!(
+            plan_restore(
+                State::Committed,
+                &before,
+                &after,
+                &before,
+                Staged,
+                Original,
+                Missing
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn removal_and_undo_recover_each_partial_move() {
+        use super::Location::*;
+        for operation in [Operation::Remove, Operation::Undo] {
+            let mut j = RemovalJournal {
+                state: State::Pending,
+                operation,
+                profile: profile(),
+                before: Vec::new(),
+                after: Vec::new(),
+            };
+            let (source, target) = if operation == Operation::Remove {
+                j.before.push(profile());
+                (Live, Archived)
+            } else {
+                j.after.push(profile());
+                (Archived, Live)
+            };
+            for data in [source, target] {
+                for ini in [source, target] {
+                    assert_eq!(
+                        j.plan(&j.after, data, ini),
+                        Ok(RemovalPlan::Rollback {
+                            destination: source,
+                            move_data: data == target,
+                            move_ini: ini == target,
+                        })
+                    );
+                }
+            }
+            assert!(j.plan(&j.before, Conflict, source).is_err());
+            assert!(j.plan(&j.before, target, Conflict).is_err());
+            j.state = State::Committed;
+            assert_eq!(
+                j.plan(&j.after, target, target),
+                Ok(RemovalPlan::ArchiveCommit)
+            );
+            assert!(j.plan(&j.before, target, target).is_err());
+            assert!(j.plan(&j.after, source, target).is_err());
+        }
+    }
+
+    #[test]
+    fn undo_refuses_port_reuse_or_registry_edits() {
+        let mut j = RemovalJournal {
+            state: State::Pending,
+            operation: Operation::Undo,
+            profile: profile(),
+            before: Vec::new(),
+            after: Vec::new(),
+        };
+        j.after.push(profile());
+        let other = Profile::standard("hub-b".into(), "B".into(), 5584);
+        assert!(
+            j.plan(&[other.clone()], Location::Archived, Location::Archived)
+                .is_err()
+        );
+        j.before.push(other.clone());
+        j.after = j.before.clone();
+        j.after.push(profile());
+        assert!(
+            j.plan(&j.before, Location::Archived, Location::Archived)
+                .is_err()
+        );
+    }
+}
