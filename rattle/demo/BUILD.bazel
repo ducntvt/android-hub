@@ -1,0 +1,11 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "hub_demo",
+    deps = [
+        "//:hub_domain",
+        "//desktop:hub_desktop",
+        "//infrastructure:hub_infrastructure",
+        "@rattle//library/std",
+    ],
+)

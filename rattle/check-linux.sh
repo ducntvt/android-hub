@@ -29,5 +29,9 @@ if [[ ! -x $compiler && ${1:-} == --bootstrap ]]; then
     (cd -P toolchain/rattle && ./bootstrap.sh)
 fi
 [[ -x $compiler ]] || fail "Compiler missing. Run ./check-linux.sh --bootstrap first."
-bazel build //:hub_domain //infrastructure:hub_infrastructure //desktop:hub_desktop
+bazel build //:hub_domain //infrastructure:hub_infrastructure //desktop:hub_desktop //demo:hub_demo
 bazel test //:domain_test //infrastructure:infrastructure_test //desktop:desktop_test --test_output=errors
+output=$(mktemp)
+trap 'rm -f "$output"' EXIT
+./bazel-bin/demo/hub_demo | tee "$output"
+diff -u demo/expected.txt "$output"

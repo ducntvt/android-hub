@@ -1,0 +1,99 @@
+#![dialect(Rust)]
+
+//! Deterministic desktop session with no ADB, filesystem or window access.
+use hub_desktop::{Desktop, Selection, Target};
+use hub_domain::{CreateRequest, Profile};
+use hub_infrastructure::{
+    allocate_profile,
+    display::FrameBounds,
+    lifecycle::observe_boot,
+    touch::{Bounds, Panel, Pointer},
+    validate_registry,
+};
+
+fn main() {
+    let mut profiles: Vec<Profile> = Vec::new();
+    for sequence in 1..=2 {
+        let request = CreateRequest::suggested(&profiles);
+        let profile = allocate_profile(&request, &profiles, 1000, sequence).unwrap();
+        profiles.push(profile);
+    }
+    validate_registry(&profiles).unwrap();
+
+    let mut running = Vec::new();
+    let mut ready = Vec::new();
+    for (index, profile) in profiles.iter().enumerate() {
+        let pid = 100 + index as u32;
+        let boot = format!("12345678-1234-1234-1234-123456789ab{index}");
+        let observation = observe_boot(&format!("{boot}\n1\n"), &boot).unwrap();
+        assert!(observation.completed);
+        let bounds = FrameBounds::for_profile(profile).unwrap();
+        assert!(bounds.accepts(1, profile.width, profile.height, 720 * 1280 * 4));
+        running.push((profile.id.clone(), pid));
+        ready.push(Target {
+            id: profile.id.clone(),
+            pid,
+            generation: 1,
+        });
+    }
+
+    let mut desktop = Desktop::default();
+    desktop.refresh(&profiles, &ready);
+    desktop.set_split(true, &profiles, &running);
+    let displays = desktop.desired_displays(&profiles, &running, false);
+    assert_eq!(displays.len(), 2);
+    println!("Android Hub | simulated split view");
+    for (index, profile) in profiles.iter().enumerate() {
+        assert_eq!(desktop.column(index), Some(profile.id.as_str()));
+        assert_eq!(displays[index].0, profile.id);
+        println!(
+            "{} | emulator-{} | {}x{}",
+            profile.name, profile.port, profile.width, profile.height
+        );
+    }
+
+    let selected = &profiles[1];
+    let target = &ready[1];
+    let epoch = desktop.input_epoch();
+    assert_eq!(
+        desktop.check_press(target, epoch, &ready, false, false),
+        Selection::Selected
+    );
+    let panel = Panel::new(selected.width, selected.height, 0).unwrap();
+    let mut pointer = Pointer::new(panel, Some(target.generation));
+    let viewport = Bounds {
+        x: 400.,
+        y: 40.,
+        width: 360.,
+        height: 640.,
+    };
+    let point = pointer
+        .press(target.generation, 580., 360., viewport)
+        .unwrap();
+    assert_eq!(
+        desktop.pressed(target.clone(), epoch, &ready, false, false),
+        Selection::Selected
+    );
+    assert_eq!(desktop.selected(), Some(selected.id.as_str()));
+    assert_eq!(pointer.release(target.generation), Some(point));
+    assert!(desktop.accepts_key(target, epoch, &ready));
+    println!("{} | touch ({}, {})", selected.name, point.0, point.1);
+
+    // The same device and PID now have a different input stream.
+    let old = target.clone();
+    ready[1].generation += 1;
+    desktop.refresh(&profiles, &ready);
+    assert!(desktop.focus().is_none());
+    assert!(!desktop.accepts_key(&old, epoch, &ready));
+    assert_eq!(
+        desktop.check_press(&old, desktop.input_epoch(), &ready, false, false),
+        Selection::Ignored
+    );
+    println!("Reconnect | stale input blocked");
+    assert!(
+        desktop
+            .desired_displays(&profiles, &running, true)
+            .is_empty()
+    );
+    println!("Shutdown | no active displays");
+}

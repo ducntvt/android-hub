@@ -54,6 +54,28 @@ Persistence (including serde field names and defaults), emulator integration
 and the desktop UI remain in the original application. Do not open live
 registries with the experimental code.
 
+## Run the demo
+
+`//demo:hub_demo` uses all three libraries in one command-line program. It
+allocates two simulated profiles, opens a split view in memory and maps a
+press to the second panel. It then replaces the input generation and checks
+that stale input is rejected. It needs no SDK, guest, window server or ADB.
+
+After a successful Linux run, download the `hub-demo-linux-x86_64` artifact
+from GitHub Actions. Unzip it and run these commands in an empty directory
+containing the archive on x86-64 Linux with AVX2.
+
+```sh
+tar -xzf hub-demo-linux-x86_64.tar.gz
+sha256sum -c SHA256SUMS
+./hub_demo
+```
+
+Both check scripts run the demo and compare its stdout with
+[`demo/expected.txt`](demo/expected.txt). The Linux script runs the Rattle
+binary at `bazel-bin/demo/hub_demo`. The host script runs a temporary Rust
+build of the same sources.
+
 ## Local comparison on macOS
 
 Run `./check-host.sh` from here with the Rust workspace dependencies cached.
@@ -87,8 +109,8 @@ before replacing the Rust renderer or changing packaging.
 ## GitHub Actions
 
 Pushes affecting this directory or the Rattle workflow on branch `rattle`
-trigger [Rattle Linux](../.github/workflows/rattle.yml). Only the experimental
-libraries are built. The workflow does not package a macOS app.
+trigger [Rattle Linux](../.github/workflows/rattle.yml). The workflow tests the three
+libraries and saves the tested Linux demo for 14 days. It does not package a macOS app.
 
 The compiler job uses the upstream bootstrap functions at `RATTLE_REV`.
 Review `ci-bootstrap.sh` against upstream `rattle/bootstrap.sh` whenever

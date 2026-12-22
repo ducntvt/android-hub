@@ -1,0 +1,6 @@
+Android Hub | simulated split view
+Android 1 | emulator-5584 | 720x1280
+Android 2 | emulator-5586 | 720x1280
+Android 2 | touch (360, 640)
+Reconnect | stale input blocked
+Shutdown | no active displays

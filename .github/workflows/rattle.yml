@@ -86,3 +86,17 @@ jobs:
           key: rattle-bin-v1-${{ env.RATTLE_REV }}
           fail-on-cache-miss: true
       - run: ./rattle/check-linux.sh
+      - name: Package the tested Linux demo
+        run: |
+          mkdir -p "$RUNNER_TEMP/hub-demo"
+          install -m 755 rattle/bazel-bin/demo/hub_demo "$RUNNER_TEMP/hub-demo/"
+          cp rattle/demo/expected.txt "$RUNNER_TEMP/hub-demo/"
+          cd "$RUNNER_TEMP/hub-demo"
+          sha256sum hub_demo > SHA256SUMS
+          tar -czf "$GITHUB_WORKSPACE/hub-demo-linux-x86_64.tar.gz" hub_demo SHA256SUMS expected.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hub-demo-linux-x86_64
+          path: hub-demo-linux-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 14
