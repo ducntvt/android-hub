@@ -1,0 +1,178 @@
+//! Decode the bounded guest protocol without exposing raw guest output.
+use super::lifecycle::{BootObservation, boot_identity};
+
+pub const CONNECTIVITY_ENDPOINT: &str = "https://www.google.com/generate_204";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProbeResult {
+    Passed,
+    NoAddress,
+    DnsFailed,
+    TlsFailed,
+    TimedOut,
+    IoFailed,
+    HttpStatus(u16),
+    Unavailable,
+}
+impl ProbeResult {
+    pub fn code(&self) -> String {
+        match self {
+            Self::Passed => "OK".into(),
+            Self::NoAddress => "NO_ADDRESS".into(),
+            Self::DnsFailed => "DNS".into(),
+            Self::TlsFailed => "TLS".into(),
+            Self::TimedOut => "TIMEOUT".into(),
+            Self::IoFailed => "IO".into(),
+            Self::Unavailable => "UNAVAILABLE".into(),
+            Self::HttpStatus(status) => format!("HTTP_{status}"),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConnectivityReport {
+    pub measured_seconds: u64,
+    pub boot_id: String,
+    pub interface: ProbeResult,
+    pub dns: ProbeResult,
+    pub https: ProbeResult,
+}
+impl ConnectivityReport {
+    /// Copyable technical details contain only fixed labels, endpoint and codes.
+    /// Do not include guest addresses, adb output, cookies, headers or identifiers.
+    pub fn details(&self) -> String {
+        format!(
+            "Android Hub connectivity v1\nUTC epoch: {}\nGuest shell UID; endpoint: {}\nINTERFACE {}\nDNS {}\nHTTPS {}\nA passed endpoint check does not verify other apps or services.",
+            self.measured_seconds,
+            CONNECTIVITY_ENDPOINT,
+            self.interface.code(),
+            self.dns.code(),
+            self.https.code()
+        )
+    }
+}
+
+fn parse_result(value: &str, step: &str) -> Result<ProbeResult, String> {
+    let result = match value {
+        "OK" => ProbeResult::Passed,
+        "TIMEOUT" => ProbeResult::TimedOut,
+        "IO" => ProbeResult::IoFailed,
+        "UNAVAILABLE" => ProbeResult::Unavailable,
+        "NO_ADDRESS" if step == "INTERFACE" => ProbeResult::NoAddress,
+        "DNS" if step != "INTERFACE" => ProbeResult::DnsFailed,
+        "TLS" if step == "HTTPS" => ProbeResult::TlsFailed,
+        value if step == "HTTPS" && value.starts_with("HTTP_") => {
+            let status = value[5..]
+                .parse::<u16>()
+                .ok()
+                .filter(|s| (100..=599).contains(s));
+            match status {
+                Some(status) if value == format!("HTTP_{status}") && status != 204 => {
+                    ProbeResult::HttpStatus(status)
+                }
+                _ => return Err("Invalid connectivity response".into()),
+            }
+        }
+        _ => return Err("Invalid connectivity response".into()),
+    };
+    Ok(result)
+}
+
+pub fn checked_report(
+    value: &str,
+    expected_boot: &str,
+    before: &BootObservation,
+    after: &BootObservation,
+    measured_seconds: u64,
+) -> Result<ConnectivityReport, String> {
+    let boot = boot_identity(expected_boot)?;
+    if !before.completed || !after.completed || before.boot_id != boot || after.boot_id != boot {
+        return Err("Android session changed or is not ready".into());
+    }
+    if value.len() > 2048 {
+        return Err("Connectivity response exceeded limit".into());
+    }
+    parse_report(value, boot, measured_seconds)
+}
+
+fn parse_report(
+    value: &str,
+    expected_boot: &str,
+    measured_seconds: u64,
+) -> Result<ConnectivityReport, String> {
+    let lines: Vec<_> = value.lines().collect();
+    if lines.len() != 5 || lines[0] != format!("HUBNET1 {expected_boot}") || lines[4] != "DONE" {
+        return Err("Invalid connectivity response or changed Android session".into());
+    }
+    let step = |index: usize, name: &str| {
+        let value = lines[index]
+            .strip_prefix(format!("{name} ").as_str())
+            .ok_or("Invalid connectivity response")?;
+        parse_result(value, name)
+    };
+    Ok(ConnectivityReport {
+        measured_seconds,
+        boot_id: expected_boot.to_owned(),
+        interface: step(1, "INTERFACE")?,
+        dns: step(2, "DNS")?,
+        https: step(3, "HTTPS")?,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const BOOT: &str = "12345678-1234-1234-1234-123456789abc";
+    fn report(interface: &str, dns: &str, https: &str) -> String {
+        format!("HUBNET1 {BOOT}\nINTERFACE {interface}\nDNS {dns}\nHTTPS {https}\nDONE\n")
+    }
+    #[test]
+    fn report_requires_a_stable_ready_session() {
+        let ready = BootObservation {
+            boot_id: BOOT.into(),
+            completed: true,
+        };
+        let value = report("OK", "OK", "OK");
+        let result = checked_report(&value, BOOT, &ready, &ready, 123).unwrap();
+        assert_eq!(result.measured_seconds, 123);
+        let mut changed = ready.clone();
+        changed.completed = false;
+        assert!(checked_report(&value, BOOT, &changed, &ready, 123).is_err());
+        changed.completed = true;
+        changed.boot_id = "12345678-1234-1234-1234-123456789abd".into();
+        assert!(checked_report(&value, BOOT, &ready, &changed, 123).is_err());
+        assert!(checked_report(&"x".repeat(2049), BOOT, &ready, &ready, 123).is_err());
+    }
+
+    #[test]
+    fn protocol_distinguishes_failure_from_unavailable_and_rejects_private_output() {
+        let parsed = parse_report(&report("NO_ADDRESS", "TIMEOUT", "TLS"), BOOT, 123).unwrap();
+        assert_eq!(parsed.interface, ProbeResult::NoAddress);
+        assert_eq!(parsed.dns, ProbeResult::TimedOut);
+        assert_eq!(parsed.https, ProbeResult::TlsFailed);
+        assert_eq!(
+            parse_report(&report("UNAVAILABLE", "DNS", "HTTP_400"), BOOT, 123)
+                .unwrap()
+                .https,
+            ProbeResult::HttpStatus(400)
+        );
+        for bad in [
+            "HTTP_204",
+            "HTTP_999",
+            "HTTP_0200",
+            "TLS private-host",
+            "secret-token",
+        ] {
+            assert!(parse_report(&report("OK", "OK", bad), BOOT, 123).is_err());
+        }
+        assert!(parse_report(&report("TLS", "OK", "OK"), BOOT, 123).is_err());
+        assert!(parse_report(&report("OK", "OK", "OK"), "different-session", 123).is_err());
+        assert!(parse_report(&(report("OK", "OK", "OK") + "private data"), BOOT, 123).is_err());
+        assert!(
+            !parse_report(&report("OK", "OK", "OK"), BOOT, 123)
+                .unwrap()
+                .details()
+                .contains(BOOT)
+        );
+    }
+}

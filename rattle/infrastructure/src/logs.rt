@@ -1,0 +1,67 @@
+//! In-memory tail and rotation policy. The host validates all log paths first.
+const ROTATE_AT: u64 = 8 * 1024 * 1024;
+const MAX_BYTES: usize = 64 * 1024;
+const MAX_LINES: usize = 200;
+
+pub fn tail(bytes: &[u8]) -> String {
+    let bytes = &bytes[bytes.len().saturating_sub(MAX_BYTES)..];
+    let value = String::from_utf8_lossy(bytes);
+    let lines: Vec<_> = value.lines().collect();
+    lines[lines.len().saturating_sub(MAX_LINES)..].join("\n")
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Rotation {
+    DropOldest,
+    MoveSecondToThird,
+    MoveFirstToSecond,
+    ArchiveCurrent,
+}
+
+pub fn rotation_plan(current_bytes: u64, present: [bool; 3]) -> Vec<Rotation> {
+    let mut steps = Vec::new();
+    if current_bytes >= ROTATE_AT {
+        if present[2] {
+            steps.push(Rotation::DropOldest);
+        }
+        if present[1] {
+            steps.push(Rotation::MoveSecondToThird);
+        }
+        if present[0] {
+            steps.push(Rotation::MoveFirstToSecond);
+        }
+        steps.push(Rotation::ArchiveCurrent);
+    }
+    steps
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tail_limits_raw_bytes_and_recent_lines() {
+        let value = format!("old\n{}last\r\n", "line\n".repeat(199));
+        let recent = tail(value.as_bytes());
+        assert_eq!(recent.lines().count(), 200);
+        assert!(!recent.contains("old"));
+        assert!(recent.ends_with("last"));
+        assert_eq!(tail("x".repeat(MAX_BYTES + 1).as_bytes()).len(), MAX_BYTES);
+        assert_eq!(tail(&[0xff, 65]), "\u{fffd}A");
+    }
+
+    #[test]
+    fn rotation_never_overwrites_a_newer_archive() {
+        assert!(rotation_plan(ROTATE_AT - 1, [true; 3]).is_empty());
+        let plan = rotation_plan(ROTATE_AT, [true; 3]);
+        assert_eq!(plan.len(), 4);
+        assert_eq!(plan[0], Rotation::DropOldest);
+        assert_eq!(plan[1], Rotation::MoveSecondToThird);
+        assert_eq!(plan[2], Rotation::MoveFirstToSecond);
+        assert_eq!(plan[3], Rotation::ArchiveCurrent);
+        let sparse = rotation_plan(ROTATE_AT, [false, true, false]);
+        assert_eq!(sparse.len(), 2);
+        assert_eq!(sparse[0], Rotation::MoveSecondToThird);
+        assert_eq!(sparse[1], Rotation::ArchiveCurrent);
+    }
+}

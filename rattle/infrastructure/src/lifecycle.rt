@@ -46,7 +46,7 @@ pub fn boot_transport(
     Ok(transport)
 }
 
-fn boot_identity(value: &str) -> Result<&str, String> {
+pub(crate) fn boot_identity(value: &str) -> Result<&str, String> {
     let value = value.trim();
     if value.len() != 36 || !value.bytes().all(|c| c.is_ascii_hexdigit() || c == b'-') {
         return Err("Không xác định được phiên boot Android".into());

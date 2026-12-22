@@ -1,0 +1,114 @@
+//! One read-only Android sample, with both CPU readings in the same shell.
+use super::lifecycle::boot_identity;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct AndroidUsage {
+    pub cpu_percent: Option<f64>,
+    pub memory_mib: Option<(u64, u64)>,
+}
+
+pub fn parse(output: &str, boot: &str) -> Option<AndroidUsage> {
+    if output.len() > 8192 {
+        return None;
+    }
+    let lines: Vec<_> = output.lines().collect();
+    if lines.len() < 2
+        || boot_identity(lines[0]).ok()? != boot
+        || boot_identity(lines[lines.len() - 1]).ok()? != boot
+    {
+        return None;
+    }
+    let lines = &lines[1..lines.len() - 1];
+    let mut samples = lines
+        .iter()
+        .copied()
+        .filter(|line| line.starts_with("cpu "));
+    let cpu_percent = samples
+        .next()
+        .zip(samples.next())
+        .and_then(|(a, b)| cpu_delta(a, b));
+    let kib = |key: &str| {
+        let mut fields = lines
+            .iter()
+            .copied()
+            .find_map(|line| line.strip_prefix(key))?
+            .split_whitespace();
+        let value = fields.next()?.parse::<u64>().ok()?;
+        (fields.next()? == "kB").then_some(value)
+    };
+    let memory_mib = kib("MemTotal:")
+        .zip(kib("MemAvailable:"))
+        .and_then(|(total, available)| {
+            let used = total.checked_sub(available)?;
+            (total >= 1024).then_some((used / 1024, total / 1024))
+        });
+    Some(AndroidUsage {
+        cpu_percent,
+        memory_mib,
+    })
+}
+
+fn cpu_delta(before: &str, after: &str) -> Option<f64> {
+    // Aggregate across vCPUs. Guest ticks are already counted in user/nice.
+    let mut a = before.split_whitespace().skip(1);
+    let mut b = after.split_whitespace().skip(1);
+    let mut total = 0u64;
+    let mut busy = 0u64;
+    for index in 0..8 {
+        let delta = b
+            .next()?
+            .parse::<u64>()
+            .ok()?
+            .checked_sub(a.next()?.parse().ok()?)?;
+        total = total.checked_add(delta)?;
+        if !matches!(index, 3 | 4) {
+            // idle, iowait
+            busy += delta;
+        }
+    }
+    (total > 0).then(|| 100. * busy as f64 / total as f64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const BOOT: &str = "12345678-1234-1234-1234-123456789abc";
+
+    #[test]
+    fn measures_guest_capacity_and_available_memory() {
+        let output = format!(
+            "{BOOT}\ncpu  7008 1406 15751 1104536 638 18668 991 0 0 0\ncpu  7009 1406 15755 1104741 638 18671 991 0 0 0\nMemTotal: 3046940 kB\nMemFree: 409004 kB\nMemAvailable: 1640336 kB\n{BOOT}\n"
+        );
+        let usage = parse(&output, BOOT).unwrap();
+        assert_eq!(usage.memory_mib, Some((1373, 2975)));
+        assert_eq!(usage.cpu_percent, Some(800. / 213.));
+        assert!(parse(&output, "other").is_none());
+        assert!(
+            parse(&output.replace("MemAvailable:", "Missing:"), BOOT)
+                .unwrap()
+                .memory_mib
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn reject_foreign_session_and_impossible_memory_usage() {
+        let output = format!("{BOOT}\nMemTotal: 1024 kB\nMemAvailable: 2048 kB\n{BOOT}");
+        let usage = parse(&output, BOOT).unwrap();
+        assert_eq!(usage.memory_mib, None);
+        assert_eq!(usage.cpu_percent, None);
+        let changed = format!("{BOOT}\n12345678-1234-1234-1234-123456789abd");
+        assert!(parse(&changed, BOOT).is_none());
+        assert!(parse(&"a".repeat(8193), BOOT).is_none());
+    }
+
+    #[test]
+    fn rejects_reset_or_stalled_counters_and_ignores_guest_ticks() {
+        let a = "cpu 1 0 0 0 0 0 0 0 0 0";
+        let b = "cpu 2 0 0 2 1 0 0 0 1 0";
+        assert_eq!(cpu_delta(a, b), Some(25.));
+        assert_eq!(cpu_delta(b, a), None);
+        assert_eq!(cpu_delta(a, a), None);
+        assert_eq!(cpu_delta(a, "cpu 1"), None);
+    }
+}

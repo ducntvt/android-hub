@@ -25,6 +25,13 @@ the installed emulator. Storage estimates include block rounding for copies,
 cached download bytes and separate or shared SDK and data filesystems.
 These checks never download packages, accept licenses or reserve disk space.
 
+The APK module builds arguments for one verified guest and checks ADB's
+success response. The caller resolves the file and supplies fresh PID and
+device observations. Connectivity and CPU/RAM parsers reject samples spanning
+different boots. The log module keeps the last 200 lines within a 64 KiB input
+window and plans three generations of archives at the 8 MiB threshold. These
+modules do not invoke ADB, read devices or rotate files.
+
 Neither library needs Cargo. The Rust workspace is the behavioral reference.
 Persistence (including serde field names and defaults), emulator integration
 and the desktop UI remain in the original application. Do not open live

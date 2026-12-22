@@ -1,7 +1,11 @@
 #![dialect(Rust)]
 
+pub mod apk;
 pub mod backup;
+pub mod connectivity;
 pub mod lifecycle;
+pub mod logs;
+pub mod metrics;
 pub mod recovery;
 pub mod sdk;
 pub mod shutdown;
