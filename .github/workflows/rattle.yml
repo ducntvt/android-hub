@@ -85,6 +85,19 @@ jobs:
           path: rattle/toolchain/rattle/build/rattle
           key: rattle-bin-v1-${{ env.RATTLE_REV }}
           fail-on-cache-miss: true
+      - name: Export string and vector MIR
+        working-directory: rattle
+        run: |
+          bazel build //records:export
+          mkdir "$RUNNER_TEMP/records"
+          cp -L bazel-bin/records/inputs/hub_records.rtm "$RUNNER_TEMP/records/"
+          python3 -B arm64/index_std.py bazel-bin/records/inputs/std.rtm > "$RUNNER_TEMP/records/std.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hub-records-mir
+          path: ${{ runner.temp }}/records
+          if-no-files-found: error
+          retention-days: 14
       - run: ./rattle/check-linux.sh
       - name: Package the tested Linux demo
         run: |

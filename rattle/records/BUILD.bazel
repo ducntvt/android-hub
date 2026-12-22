@@ -1,0 +1,18 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+load(":export.bzl", "records_mir")
+
+rattle_library(
+    name = "hub_records",
+    deps = ["@rattle//library/std"],
+)
+
+rattle_test(
+    name = "records_test",
+    size = "small",
+    crate = ":hub_records",
+)
+
+records_mir(
+    name = "export",
+    crate = ":hub_records",
+)

@@ -1,0 +1,12 @@
+#![dialect(Rust)]
+
+use super::*;
+
+#[test]
+fn serials_are_owned_and_ordered() {
+    let mut names = Vec::new();
+    assert_eq!(remember(&mut names, "emulator-5580"), 1);
+    assert_eq!(remember(&mut names, "điện thoại"), 2);
+    assert_eq!(names[0], "emulator-5580");
+    assert_eq!(names[1], "điện thoại");
+}

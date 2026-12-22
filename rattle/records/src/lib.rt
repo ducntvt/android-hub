@@ -1,0 +1,12 @@
+#![dialect(Rattle)]
+
+// Copy an ADB serial before the response buffer is released.
+pub fn remember(names: &mut Vec<String>, serial: &str) -> usize {
+    let mut text = String::new();
+    text.push_str(serial);
+    names.push(text);
+    names.len()
+}
+
+#[cfg(test)]
+mod tests;
