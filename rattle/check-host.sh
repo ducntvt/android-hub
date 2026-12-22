@@ -14,6 +14,8 @@ stage_sources() {
 stage_sources src "$tmp/src"
 stage_sources infrastructure/src "$tmp/tests/infrastructure"
 mv "$tmp/tests/infrastructure/lib.rs" "$tmp/tests/infrastructure/main.rs"
+cp sdk_fixtures.rs ../crates/infrastructure/resources/{sdk-install-plan,android-images}.json "$tmp/tests/infrastructure/"
+echo 'mod sdk_fixtures;' >> "$tmp/tests/infrastructure/main.rs"
 cp parity.rs "$tmp/src/parity.rs"
 echo '#[cfg(test)] mod parity;' >> "$tmp/src/lib.rs"
 # Use the workspace lockfile for the reference crate, including serde.
@@ -40,6 +42,7 @@ publish = false
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
+serde_json = "1"
 android-hub-domain = { path = "domain" }
 TOML
 cargo test --manifest-path "$tmp/Cargo.toml" --offline --workspace

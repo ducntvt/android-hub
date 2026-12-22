@@ -1,0 +1,89 @@
+//! Admission estimates only. The caller measures space again before writing.
+const GIB: u64 = 1024 * 1024 * 1024;
+const RESERVE: u64 = 256 * 1024 * 1024;
+const EXTRACTION: u64 = 6 * GIB;
+pub const CREATE_MINIMUM: u64 = 12 * GIB;
+
+pub fn copy_bytes(sizes: &[u64], block: u64) -> Result<u64, String> {
+    if block == 0 {
+        return Err("Filesystem báo kích thước block không hợp lệ".into());
+    }
+    let mut total = RESERVE;
+    for &bytes in sizes {
+        let padding = (block - bytes % block) % block;
+        let rounded = bytes
+            .checked_add(padding)
+            .ok_or("Kích thước bản sao vượt giới hạn")?;
+        total = total
+            .checked_add(rounded)
+            .ok_or("Kích thước bản sao vượt giới hạn")?;
+    }
+    Ok(total)
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct ImageBudget {
+    pub data_bytes: u64,
+    pub sdk_bytes: u64,
+}
+
+impl ImageBudget {
+    pub fn estimate(archive: u64, cached: u64, same_device: bool) -> Result<Self, String> {
+        let remaining = archive
+            .checked_sub(cached)
+            .ok_or("Cache image vượt kích thước dự kiến")?;
+        let mut data_bytes = remaining
+            .checked_add(CREATE_MINIMUM + RESERVE)
+            .ok_or("Dung lượng image vượt giới hạn")?;
+        let mut sdk_bytes = EXTRACTION + RESERVE;
+        if same_device {
+            data_bytes = data_bytes
+                .checked_add(EXTRACTION)
+                .ok_or("Dung lượng image vượt giới hạn")?;
+            sdk_bytes = data_bytes;
+        }
+        Ok(Self {
+            data_bytes,
+            sdk_bytes,
+        })
+    }
+
+    pub fn ready(&self, data_free: u64, sdk_free: u64) -> bool {
+        data_free >= self.data_bytes && sdk_free >= self.sdk_bytes
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copy_rounds_each_file_and_rejects_overflow() {
+        assert_eq!(copy_bytes(&[0, 1, 4096, 4097], 4096), Ok(RESERVE + 16384));
+        assert_eq!(copy_bytes(&[], 4096), Ok(RESERVE));
+        assert!(copy_bytes(&[1], 0).is_err());
+        assert!(copy_bytes(&[u64::MAX], 4096).is_err());
+        assert!(copy_bytes(&[u64::MAX - RESERVE, 1], 1).is_err());
+    }
+
+    #[test]
+    fn separate_disks_must_both_have_space() {
+        let budget = ImageBudget::estimate(2 * GIB, GIB, false).unwrap();
+        let data = 13 * GIB + RESERVE;
+        let sdk = 6 * GIB + RESERVE;
+        assert!(budget.ready(data, sdk));
+        assert!(!budget.ready(data - 1, sdk));
+        assert!(!budget.ready(data, sdk - 1));
+    }
+
+    #[test]
+    fn shared_disk_counts_reserve_once_and_rejects_invalid_cache() {
+        let budget = ImageBudget::estimate(GIB, GIB, true).unwrap();
+        let required = 18 * GIB + RESERVE;
+        assert_eq!(budget.data_bytes, required);
+        assert_eq!(budget.sdk_bytes, required);
+        assert!(ImageBudget::estimate(2, 3, true).is_err());
+        assert!(ImageBudget::estimate(u64::MAX, 0, false).is_err());
+        assert!(ImageBudget::estimate(u64::MAX - CREATE_MINIMUM - RESERVE, 0, true).is_err());
+    }
+}

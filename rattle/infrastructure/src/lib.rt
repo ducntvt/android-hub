@@ -3,7 +3,9 @@
 pub mod backup;
 pub mod lifecycle;
 pub mod recovery;
+pub mod sdk;
 pub mod shutdown;
+pub mod storage;
 
 use hub_domain::{CreateRequest, Profile};
 

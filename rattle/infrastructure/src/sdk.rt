@@ -1,0 +1,236 @@
+//! Package and dependency checks on decoded metadata. No installation or consent.
+use hub_domain::AndroidVersion;
+
+pub fn revision(value: &str) -> Result<[u32; 3], String> {
+    let mut result = [0; 3];
+    for (i, part) in value.split('.').enumerate() {
+        if i >= 3 || part.is_empty() || !part.bytes().all(|b| b.is_ascii_digit()) {
+            return Err("Revision SDK phải là stable dạng số".into());
+        }
+        result[i] = part
+            .parse::<u32>()
+            .map_err(|_| "Revision SDK không hợp lệ")?;
+    }
+    Ok(result)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    CommandLineTools,
+    PlatformTools,
+    Emulator,
+    Image(AndroidVersion),
+}
+
+impl Kind {
+    pub fn parse(id: &str) -> Result<Self, String> {
+        match id {
+            "cmdline-tools;23.0" => Ok(Self::CommandLineTools),
+            "platform-tools" => Ok(Self::PlatformTools),
+            "emulator" => Ok(Self::Emulator),
+            _ => match AndroidVersion::from_package(id) {
+                Some(version) => Ok(Self::Image(version)),
+                None => Err("Package chưa được hỗ trợ trong installer".into()),
+            },
+        }
+    }
+
+    pub fn destination(self) -> &'static str {
+        match self {
+            Self::CommandLineTools => "cmdline-tools/latest",
+            Self::PlatformTools => "platform-tools",
+            Self::Emulator => "emulator",
+            Self::Image(version) => version.directory(),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Package {
+    pub kind: Kind,
+    pub destination: String,
+    pub revision: [u32; 3],
+    // The decoder must reject dependencies other than a single emulator.
+    pub minimum_emulator: Option<[u32; 3]>,
+    pub bytes: u64,
+    pub url: String,
+}
+
+impl Package {
+    fn validate(&self) -> Result<(), String> {
+        if self.destination != self.kind.destination() {
+            return Err("Package sai destination".into());
+        }
+        if self.kind == Kind::CommandLineTools && self.revision != [23, 0, 0] {
+            return Err("Command-line tools không khớp package id".into());
+        }
+        if self.bytes == 0 || self.bytes > 16 * 1024 * 1024 * 1024 {
+            return Err("Kích thước archive không hợp lệ".into());
+        }
+        let path = self
+            .url
+            .strip_prefix("https://dl.google.com/android/repository/")
+            .ok_or("SDK archive phải đến từ repository HTTPS chính thức")?;
+        if !path.ends_with(".zip")
+            || path
+                .split('/')
+                .any(|part| part.is_empty() || part == "." || part == "..")
+            || !path
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"/_-.".contains(&b))
+        {
+            return Err("URL archive không hợp lệ".into());
+        }
+        if matches!(self.kind, Kind::Image(_)) {
+            if !path.starts_with("sys-img/google_apis_playstore/")
+                || self.minimum_emulator.is_none()
+            {
+                return Err("Nguồn hoặc dependency image không hợp lệ".into());
+            }
+        } else if self.minimum_emulator.is_some() {
+            return Err("Package dependency chưa được hỗ trợ".into());
+        }
+        Ok(())
+    }
+}
+
+fn validate_packages(packages: &[Package]) -> Result<u64, String> {
+    if packages.is_empty() || packages.len() > 8 {
+        return Err("Install plan cần 1–8 package".into());
+    }
+    let mut total = 0u64;
+    for (i, package) in packages.iter().enumerate() {
+        package.validate()?;
+        if packages[..i].iter().any(|p| p.kind == package.kind) {
+            return Err("Package trùng".into());
+        }
+        total = total
+            .checked_add(package.bytes)
+            .ok_or("Download size overflow")?;
+    }
+    Ok(total)
+}
+
+pub fn validate_image_catalog(packages: &[Package]) -> Result<(), String> {
+    validate_packages(packages)?;
+    if packages.len() != AndroidVersion::ALL.len()
+        || !packages.iter().all(|p| matches!(p.kind, Kind::Image(_)))
+    {
+        return Err("Image catalog chưa đủ Android 12–16".into());
+    }
+    Ok(())
+}
+
+/// A standalone image defers the installed emulator check to the caller.
+pub fn validate_plan(packages: &[Package], download_bytes: u64) -> Result<(), String> {
+    if validate_packages(packages)? != download_bytes {
+        return Err("Tổng dung lượng install plan không khớp".into());
+    }
+    if packages.len() == 1 && matches!(packages[0].kind, Kind::Image(_)) {
+        return Ok(());
+    }
+    for kind in [Kind::CommandLineTools, Kind::PlatformTools] {
+        if !packages.iter().any(|p| p.kind == kind) {
+            return Err("Install plan thiếu công cụ chung".into());
+        }
+    }
+    let engine = packages
+        .iter()
+        .find(|p| p.kind == Kind::Emulator)
+        .ok_or("Thiếu emulator")?;
+    for package in packages {
+        if let Some(minimum) = package.minimum_emulator {
+            if engine.revision < minimum {
+                return Err("Emulator không đáp ứng dependency image".into());
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn package(kind: Kind) -> Package {
+        let mut package = Package {
+            kind,
+            destination: kind.destination().into(),
+            revision: [23, 0, 0],
+            minimum_emulator: None,
+            bytes: 100,
+            url: "https://dl.google.com/android/repository/tools.zip".into(),
+        };
+        if matches!(kind, Kind::Image(_)) {
+            package.minimum_emulator = Some([35, 4, 9]);
+            package.url =
+                "https://dl.google.com/android/repository/sys-img/google_apis_playstore/image.zip"
+                    .into();
+        }
+        package
+    }
+
+    #[test]
+    fn stable_revisions_and_supported_package_ids_only() {
+        assert_eq!(revision("23"), Ok([23, 0, 0]));
+        assert_eq!(revision("37.2.13"), Ok([37, 2, 13]));
+        for invalid in ["", ".1", "1.", "1.2.3.4", "35-rc1", "4294967296"] {
+            assert!(revision(invalid).is_err());
+        }
+        assert!(Kind::parse("cmdline-tools;latest").is_err());
+        for version in AndroidVersion::ALL {
+            assert_eq!(Kind::parse(&version.package()), Ok(Kind::Image(version)));
+        }
+    }
+
+    #[test]
+    fn catalog_requires_every_image_once() {
+        let mut packages = Vec::new();
+        for version in AndroidVersion::ALL {
+            packages.push(package(Kind::Image(version)));
+        }
+        assert!(validate_image_catalog(&packages).is_ok());
+        assert!(validate_image_catalog(&packages[..4]).is_err());
+        packages[0] = package(Kind::Image(AndroidVersion::Android16));
+        assert!(validate_image_catalog(&packages).is_err());
+    }
+
+    #[test]
+    fn plan_checks_emulator_version_and_total_independent_of_order() {
+        let mut plan = [
+            package(Kind::Image(AndroidVersion::Android16)),
+            package(Kind::PlatformTools),
+            package(Kind::CommandLineTools),
+            package(Kind::Emulator),
+        ];
+        assert!(validate_plan(&plan[..1], 100).is_ok());
+        assert!(validate_plan(&plan[..3], 300).is_err());
+        plan[3].revision = [35, 4, 8];
+        assert!(validate_plan(&plan, 400).is_err());
+        plan[3].revision = [35, 4, 9];
+        assert!(validate_plan(&plan, 400).is_ok());
+        assert!(validate_plan(&plan[1..], 300).is_ok());
+        assert!(validate_plan(&plan, 399).is_err());
+        plan[2].revision = [22, 0, 0];
+        assert!(validate_plan(&plan, 400).is_err());
+    }
+
+    #[test]
+    fn reject_wrong_image_source_destination_and_dependency() {
+        let mut image = package(Kind::Image(AndroidVersion::Android12));
+        for url in [
+            "https://example.org/image.zip",
+            "https://dl.google.com/android/repository/tools.zip",
+            "https://dl.google.com/android/repository/sys-img/google_apis_playstore/../image.zip",
+        ] {
+            let mut bad = image.clone();
+            bad.url = url.into();
+            assert!(bad.validate().is_err());
+        }
+        let mut bad = image.clone();
+        bad.destination = "emulator".into();
+        assert!(bad.validate().is_err());
+        image.minimum_emulator = None;
+        assert!(image.validate().is_err());
+    }
+}

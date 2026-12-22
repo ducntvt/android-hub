@@ -17,6 +17,14 @@ It never executes a plan. The caller must validate journal paths and archive
 identity, hold the device lock, confirm the engine is stopped, reject symlinks,
 hash actual files and verify SDK, AVD and image locations independently.
 
+The SDK module checks decoded package IDs, stable revisions, destinations,
+archive URLs and sizes, the emulator dependency and the Android 12–16 image
+catalog. The caller must still validate the document schema, dependency structure,
+licenses and checksums. A standalone image requires a separate check against
+the installed emulator. Storage estimates include block rounding for copies,
+cached download bytes and separate or shared SDK and data filesystems.
+These checks never download packages, accept licenses or reserve disk space.
+
 Neither library needs Cargo. The Rust workspace is the behavioral reference.
 Persistence (including serde field names and defaults), emulator integration
 and the desktop UI remain in the original application. Do not open live
@@ -27,7 +35,8 @@ registries with the experimental code.
 Run `./check-host.sh` from here with the Rust workspace dependencies cached.
 It stages temporary copies of the .rt sources, removes the dialect directives
 and runs the tests with rustc against the original domain crate. This checks
-the common subset of both languages. It cannot check Rattle syntax, library
+the common subset of both languages. A host-only test also decodes the bundled
+SDK install plan and image catalog and runs them through the package checks. It cannot check Rattle syntax, library
 availability, proof obligations or the generated Linux executable.
 
 ## Native Rattle tests on Linux
