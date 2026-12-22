@@ -10,6 +10,7 @@ struct HubError: LocalizedError {
 struct Device: Identifiable, Equatable {
     let id: String
     let online: Bool
+    let transport: String?
 }
 
 struct Screen {
@@ -80,23 +81,37 @@ struct Android {
     }
 
     static func devices() throws -> [Device] {
-        let data = try run(adb, ["devices"])
+        let raw = String(decoding: try run(adb, ["devices", "-l"]), as: UTF8.self)
+        var transports = [String: String]()
+        var data = Data()
+        for line in raw.split(whereSeparator: { $0.isNewline }) {
+            let fields = line.split(whereSeparator: { $0.isWhitespace })
+            guard fields.count >= 2, !line.hasPrefix("List of devices attached") else { continue }
+            let serial = String(fields[0])
+            if let last = fields.last, last.hasPrefix("transport_id:"),
+               let number = UInt64(last.dropFirst("transport_id:".count)), number > 0 {
+                transports[serial] = String(number)
+            }
+            data.append(contentsOf: "\(serial)\t\(fields[1])\n".utf8)
+        }
         let list = data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
             hub_devices_parse(raw.bindMemory(to: CChar.self).baseAddress, raw.count)
         }
         guard let list else { throw HubError("Invalid device list") }
         defer { hub_devices_free(list) }
         return (0..<hub_devices_count(list)).map {
-            Device(id: String(cString: hub_devices_serial(list, $0)), online: hub_devices_online(list, $0))
+            let serial = String(cString: hub_devices_serial(list, $0))
+            return Device(id: serial, online: hub_devices_online(list, $0) && transports[serial] != nil,
+                          transport: transports[serial])
         }
     }
 
-    static func shell(_ serial: String, _ args: [String]) throws -> String {
-        String(decoding: try run(adb, ["-s", serial, "shell"] + args), as: UTF8.self)
+    static func shell(_ transport: String, _ args: [String]) throws -> String {
+        String(decoding: try run(adb, ["-t", transport, "shell"] + args), as: UTF8.self)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    static func capture(_ id: String) throws -> Screen {
-        try Screen(run(adb, ["-s", id, "exec-out", "screencap", "-p"]))
+    static func capture(_ transport: String) throws -> Screen {
+        try Screen(run(adb, ["-t", transport, "exec-out", "screencap", "-p"]))
     }
 }

@@ -21,15 +21,15 @@ import Foundation
         for _ in 0..<100 {
             Thread.sleep(forTimeInterval: 2)
             guard fleet.owns(id) else { throw HubError("Emulator exited during startup") }
-            guard let devices = try? Android.devices(), devices.contains(where: { $0.id == id && $0.online }),
-                  (try? Android.shell(id, ["getprop", "sys.boot_completed"])) == "1",
-                  let frame = try? Android.capture(id) else { continue }
+            guard let devices = try? Android.devices(), let transport = devices.first(where: { $0.id == id && $0.online })?.transport,
+                  (try? Android.shell(transport, ["getprop", "sys.boot_completed"])) == "1",
+                  let frame = try? Android.capture(transport) else { continue }
             let identity = try Android.run(Android.adb, ["-s", id, "emu", "avd", "name"])
             guard String(decoding: identity, as: UTF8.self).split(whereSeparator: { $0.isNewline }).first == Substring(name)
                 else { throw HubError("Unexpected AVD") }
-            _ = try Android.shell(id, ["input", "keyevent", "KEYCODE_HOME"])
-            _ = try Android.shell(id, ["input", "tap", "1", "1"])
-            let next = try Android.capture(id)
+            _ = try Android.shell(transport, ["input", "keyevent", "KEYCODE_HOME"])
+            _ = try Android.shell(transport, ["input", "tap", "1", "1"])
+            let next = try Android.capture(transport)
             print("Android AVD booted, captured two frames and sent Home + tap:", frame.description, next.width)
             return
         }

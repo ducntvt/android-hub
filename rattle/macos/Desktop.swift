@@ -130,14 +130,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func install(_ id: String) {
+    func install(_ id: String, transport: String) {
         let panel = NSOpenPanel()
         panel.title = "Install APK on \(id)"
         panel.prompt = "Install"
         panel.canChooseDirectories = false
         guard panel.runModal() == .OK, let url = panel.url, url.pathExtension.lowercased() == "apk" else { return }
         perform {
-            let data = try Android.run(Android.adb, ["-s", id, "install", url.path], timeout: 120)
+            let data = try Android.run(Android.adb, ["-t", transport, "install", url.path], timeout: 120)
             let reply = String(decoding: data, as: UTF8.self)
             guard reply.split(whereSeparator: { $0.isNewline }).last == "Success" else {
                 throw HubError("Installation failed on \(id)")
@@ -212,7 +212,11 @@ struct Workspace: View {
                 } else {
                     HStack(spacing: 12) {
                         ForEach(hub.selected, id: \.self) { id in
-                            Monitor(id: id, hub: hub)
+                            if let transport = hub.devices.first(where: { $0.id == id && $0.online })?.transport {
+                                Monitor(id: id, transport: transport, hub: hub).id(transport)
+                            } else {
+                                ProgressView("Waiting for " + id).frame(maxWidth: .infinity, maxHeight: .infinity)
+                            }
                         }
                     }.padding()
                 }
@@ -269,6 +273,7 @@ struct Workspace: View {
 
 struct Monitor: View {
     let id: String
+    let transport: String
     @ObservedObject var hub: Hub
     @State private var frame: Screen?
     @State private var status = "Connecting…"
@@ -286,7 +291,7 @@ struct Monitor: View {
                     Image(systemName: paused ? "play.fill" : "pause.fill")
                 }.help(paused ? "Resume" : "Pause")
                 Menu {
-                    Button("Install APK…") { hub.install(id) }
+                    Button("Install APK…") { hub.install(id, transport: transport) }
                     Button("Device log") { loadLog() }
                     if Fleet.shared.owns(id) {
                         Divider()
@@ -345,20 +350,20 @@ struct Monitor: View {
     }
 
     private func send(_ args: [String]) {
-        let serial = id
+        let session = transport
         Task {
             do {
-                _ = try await Task.detached { try Android.shell(serial, ["input"] + args) }.value
+                _ = try await Task.detached { try Android.shell(session, ["input"] + args) }.value
             } catch { hub.message = error.localizedDescription }
         }
     }
 
     private func loadLog() {
-        let serial = id
+        let session = transport
         Task {
             do {
                 let data = try await Task.detached {
-                    try Android.run(Android.adb, ["-s", serial, "logcat", "-d", "-t", "200"])
+                    try Android.run(Android.adb, ["-t", session, "logcat", "-d", "-t", "200"])
                 }.value
                 log = String(decoding: data.suffix(65536), as: UTF8.self)
                 showLog = true
@@ -367,7 +372,7 @@ struct Monitor: View {
     }
 
     private func watch() async {
-        let serial = id
+        let session = transport
         let testing = CommandLine.arguments.contains("--test-pair")
         if testing { print("Watching", id) }
         var ready = false
@@ -380,7 +385,7 @@ struct Monitor: View {
             do {
                 if !ready {
                     ready = try await Task.detached {
-                        try Android.shell(serial, ["getprop", "sys.boot_completed"]) == "1"
+                        try Android.shell(session, ["getprop", "sys.boot_completed"]) == "1"
                     }.value
                 }
                 guard ready else {
@@ -388,15 +393,15 @@ struct Monitor: View {
                     try await Task.sleep(for: .seconds(1))
                     continue
                 }
-                let next = try await Task.detached { try Android.capture(serial) }.value
+                let next = try await Task.detached { try Android.capture(session) }.value
                 if !Task.isCancelled && !paused {
-                    if testing && frame == nil { print("Decoded", serial) }
+                    if testing && frame == nil { print("Decoded", id) }
                     frame = next
                 }
                 try await Task.sleep(for: .milliseconds(100))
             } catch {
                 if Task.isCancelled { return }
-                if CommandLine.arguments.contains("--test-pair") { print(serial, error.localizedDescription) }
+                if CommandLine.arguments.contains("--test-pair") { print(id, error.localizedDescription) }
                 status = error.localizedDescription
                 frame = nil
                 ready = false

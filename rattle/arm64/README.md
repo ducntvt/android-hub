@@ -124,3 +124,19 @@ lowered to an internal tag and an exhaustive switch. No aggregate layout
 crosses the C ABI. The reader validates the two type declarations, skips
 unused generated Drop implementations and rejects calls to them. This subset
 does not support arbitrary arrays, owned pointers or payload enums.
+
+## Owned serials
+
+The [records crate](../records/src/lib.rt) accepts a mutable Vec<String> and a
+borrowed str. Bazel exports the crate MIR and the actions job checks each of
+its four method IDs against the std and alloc MIR from the same compiler.
+[records.py](records.py) reads the instantiated types, scoped storage,
+borrows, moves and library calls. It accepts only this sequence and the pinned
+compiler header. A changed ownership pattern or unsupported method fails
+before any LLVM is emitted to stdout.
+
+[Runtime.c](../macos/Runtime.c) provides the allocator and string/vector
+operations. A successful push moves the buffer to the list. Allocation or
+capacity failure drops the temporary and returns zero to the ADB parser.
+This is a private ABI for this path. It does not claim binary compatibility
+with the Linux standard library or arbitrary generic code.

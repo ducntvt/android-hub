@@ -19,8 +19,14 @@ for module in port screen frame device; do
     objects+=("$work/$module.o")
 done
 xcrun clang "${flags[@]}" -c Runtime.c -o "$work/runtime.o"
-xcrun clang "${flags[@]}" test_runtime.c "$work/runtime.o" -o "$work/check"
-"$work/check"
+python3 -B ../arm64/check_records.py "$mir/hub_records.rtm"
+python3 -B ../arm64/records.py "$mir/hub_records.rtm" > "$work/records.ll"
+xcrun clang "${flags[@]}" -c "$work/records.ll" -o "$work/records.o"
+objects+=("$work/records.o")
+for test in test_runtime.c test_strings.c; do
+    xcrun clang "${flags[@]}" "$test" "$work/runtime.o" "$work/records.o" -o "$work/check"
+    "$work/check"
+done
 compile() {
     xcrun swiftc -swift-version 5 -target arm64-apple-macos15 -O -module-cache-path "$work/cache" \
         -import-objc-header Hub.h Android.swift Fleet.swift "$1" "$work/runtime.o" "${objects[@]}" -o "$2"

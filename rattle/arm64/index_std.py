@@ -29,4 +29,14 @@ def compact(reader):
 
 
 if __name__ == '__main__':
-    print(json.dumps(index(Path(sys.argv[1]).read_bytes()), sort_keys=True))
+    from records import NEW, APPEND, PUSH, LEN
+    names = {}
+    for path in sys.argv[1:]:
+        names.update(index(Path(path).read_bytes()))
+    result = {}
+    for item, prefix, method in ((NEW, 'std::string::', 'new'), (APPEND, 'std::string::', 'push_str'),
+                                 (PUSH, 'alloc::vec::', 'push'), (LEN, 'alloc::vec::', 'len')):
+        name = names.get(int.from_bytes(item, 'little'), '')
+        require(name.startswith(prefix) and name.endswith('::' + method), f'unresolved {method}: {name}')
+        result[item.hex()] = name
+    print(json.dumps(result, sort_keys=True))

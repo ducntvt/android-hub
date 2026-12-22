@@ -1,20 +1,20 @@
 # Android Hub Rattle on macOS
 
 The standalone experimental application runs on Apple Silicon with macOS 15 or
-later. It links the Rattle-generated port, screen, frame and device objects
+later. It links the Rattle-generated port, screen, frame, device and records objects
 with a SwiftUI window and a C runtime for ADB device lists. Its build and
 executable do not require Cargo, rustc, or a running Linux VM. The repository's
 original Rust application remains separate.
 
 ## Build
 
-Use the `hub-port-mir` artifact from the same revision of the Rattle Linux
-workflow. The macOS job also publishes an ad-hoc signed app in the
+Extract `hub-port-mir` and `hub-records-mir` from the same Rattle Linux run
+into one directory. The macOS job also publishes an ad-hoc signed app in the
 `Android-Hub-Rattle-macOS` artifact. This is a development build without
 notarization or automatic updates.
 
 From the repository root with Xcode and Python 3 installed, choose a new
-output directory. The build verifies all four MIR modules through C first.
+output directory. The build verifies all five MIR modules through C first.
 
 ```sh
 rattle/macos/build.sh /path/to/extracted-mir /path/to/new-output
@@ -52,7 +52,10 @@ HUB_RATTLE_ROOT="$(mktemp -d)" /path/to/new-probe/probe
 The native path currently uses ADB PNG snapshots. The frame rate depends on
 the guest and ADB. The original high-rate display stream, full SDK installer,
 backup/restore, updates, existing user data and all settings have not been
-ported. The C runtime owns a resizable array of serial strings. It does not
-implement arbitrary Rattle standard-library String and Vec methods. The MIR
+ported. The compiled `remember` function uses String::new, push_str, Vec::push
+and Vec::len on a native runtime with up to 1024 entries. Its private string
+representation accepts up to 4096 bytes per string. ADB serials have a stricter
+255-byte limit. The program uses the connection's ADB transport ID to address
+commands, so queued input cannot target a later connection on the same port. The MIR
 reader accepts the supported scalar entry points and internal value layouts
-only. This is a test build, not a replacement for the main application.
+only. Use the main application for existing devices and data.
