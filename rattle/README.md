@@ -1,5 +1,10 @@
 # Android Hub in Rattle
 
+The [native Apple Silicon build](macos/README.md) uses Rattle MIR, LLVM, a
+small C runtime and SwiftUI. It can create isolated AVDs from installed images,
+connect to ADB and show two Android screens. It does not use the original
+registry or require the Rust host demo.
+
 The goal is a standalone Rattle application for Apple Silicon. The domain library
 covers profiles, Android image metadata and creation requests. The infrastructure
 library checks creation prerequisites, validates registries and allocates profiles
@@ -50,8 +55,7 @@ must be confirmed before retrying navigation. The host owns the settings draft,
 dialog actions, native windows and event loop.
 
 The Rattle libraries do not need Cargo. The Rust workspace is the behavioral reference.
-Persistence (including serde field names and defaults), emulator integration
-and the desktop UI remain in the original application. Do not open live
+The original application still owns the existing registries, serde field names and defaults. Do not open live
 registries with the experimental code.
 
 ## Run the demo
@@ -105,7 +109,7 @@ ln -s /absolute/path/to/anthropics-rattle toolchain
 ```
 
 The Linux script builds all three libraries and runs their test targets. The libraries
-use Rattle's Rust dialect except for the port, screen and frame modules. There are no functional
+use Rattle's Rust dialect except for the port, screen, frame and device modules. There are no functional
 correctness proofs yet.
 
 The macOS release requires an ARM64 backend, Mach-O output, macOS runtime and

@@ -138,7 +138,8 @@ jobs:
       - name: Lower MIR to LLVM and cross-compile for Apple Silicon
         run: |
           python3 -B rattle/arm64/test_mir.py
-          for module in port screen frame; do
+          python3 -B rattle/arm64/check_device_mir.py "$RUNNER_TEMP/device.rtm"
+          for module in port screen frame device; do
             base="$RUNNER_TEMP/$module"
             python3 -B rattle/arm64/mir.py "$base.rtm" > "$base.ll"
             clang -target arm64-apple-macos15 -O2 -c "$base.ll" -o "$base.o"
@@ -155,7 +156,33 @@ jobs:
             ${{ runner.temp }}/port.o
             ${{ runner.temp }}/screen.ll
             ${{ runner.temp }}/frame.ll
+            ${{ runner.temp }}/device.ll
             ${{ runner.temp }}/screen.o
             ${{ runner.temp }}/frame.o
+            ${{ runner.temp }}/device.o
+          if-no-files-found: error
+          retention-days: 14
+
+  macos:
+    needs: arm64
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: hub-port-mir
+          path: ${{ runner.temp }}/mir
+      - name: Build and verify the standalone Apple Silicon application
+        run: |
+          ./rattle/macos/build.sh "$RUNNER_TEMP/mir" "$RUNNER_TEMP/native"
+          app="$RUNNER_TEMP/native/Android Hub Rattle.app"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Android-Hub-Rattle-arm64.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Android-Hub-Rattle-macOS
+          path: ${{ runner.temp }}/Android-Hub-Rattle-arm64.zip
           if-no-files-found: error
           retention-days: 14

@@ -52,7 +52,7 @@ Paths below are relative to that repository's `rattle/` directory.
 The Linux workflow runs [export-mir.sh](export-mir.sh) with the cached compiler
 in parallel with the demo job. It uploads `hub-port-mir` before lowering, so the input
 remains available if the decoder rejects a new layout. It cross-compiles
-`port.ll`, `screen.ll` and `frame.ll` into Apple Silicon objects, then runs the same LLVM IR on
+`port.ll`, `screen.ll`, `frame.ll` and `device.ll` into Apple Silicon objects, then runs the same LLVM IR on
 x86-64 Linux against the C harness. The `hub-port-llvm` artifact contains the
 IR and the Mach-O objects. The Linux check cannot verify the Apple calling
 convention. To do that, extract `hub-port-mir` and run from the repository root
@@ -113,3 +113,14 @@ missing from the original synthetic test. The corrected reader was tested
 on Apple Silicon with that exact file. All 65,536 inputs matched the C
 reference, including 51 accepted ports. The Rust host tests and simulated
 demo also passed. The exported bytes are part of the regression test.
+
+## Native device state
+
+The standalone [macOS build](../macos/README.md) also consumes `device.rtm`.
+Its two-field Panel struct and two-element u32 array are LLVM values. The
+reader promotes the immutable array slot and accepts only constant in-bounds
+element references in its lexical scope. State is a fieldless three-way enum
+lowered to an internal tag and an exhaustive switch. No aggregate layout
+crosses the C ABI. The reader validates the two type declarations, skips
+unused generated Drop implementations and rejects calls to them. This subset
+does not support arbitrary arrays, owned pointers or payload enums.
