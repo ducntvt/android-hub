@@ -52,16 +52,19 @@ Paths below are relative to that repository's `rattle/` directory.
 The Linux workflow runs [export-mir.sh](export-mir.sh) with the cached compiler
 after the demo passes. It uploads `hub-port-mir` before lowering, so the input
 remains available if the decoder rejects a new layout. It cross-compiles
-`port.ll` into an Apple Silicon object, then runs the same scalar LLVM IR on
+`port.ll` and `screen.ll` into Apple Silicon objects, then runs the same LLVM IR on
 x86-64 Linux against the C harness. The `hub-port-llvm` artifact contains the
-IR and the Mach-O object. The Linux check cannot verify the Apple calling
+IR and the Mach-O objects. The Linux check cannot verify the Apple calling
 convention. To do that, extract `hub-port-mir` and run from the repository root
 on Apple Silicon.
 
 ```sh
-./rattle/check-host.sh --arm64-mir /path/to/port.rtm
+./rattle/check-host.sh --arm64-mir /path/to/port.rtm /path/to/screen.rtm
 ```
 
+Omit the second file to test only the port validator. With both files, the
+C harness checks 3,280,644 normalized dimension pairs, including values above
+65535. The Rust host checks the Profile methods in both orientations.
 The MIR mode never falls back to the source parser. It uses the same native
 C check, Rust host tests, signature check and demo comparison as the source
 experiment. To test the reader locally without downloading an artifact, use
@@ -80,8 +83,10 @@ a synthetic fixture. This checks the lowering independently of the compiler.
 [mir.py](mir.py) implements a subset of the pinned revision’s binary format
 in Python. The layout follows `compiler/cli/src/disk.rt`, `encoding/src/file.rt`,
 `backend/codegen/src/unit.rt` and the packed types in `mir/src`. It checks
-the header shape, checksums, empty versions, default type depth and a single
-non-generic function with no foreign items. The workflow pins the compiler.
+the header shape, checksums, empty versions, default type depth and the known
+non-generic signatures with no foreign items. The port module contains
+`valid_port(u16) -> bool`. The screen module contains `is_tablet(u32, u32) -> bool`
+and `display_density(u32, u32) -> u32`. Both take the shorter side first. The workflow pins the compiler.
 The local reader checks the format of the compiler ID only, so use artifacts
 from the pinned build.
 

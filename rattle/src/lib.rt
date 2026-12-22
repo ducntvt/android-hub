@@ -22,6 +22,7 @@ pub struct Profile {
     pub image: Option<ImageIdentity>,
 }
 
+mod screen;
 mod port;
 pub use port::valid_port;
 
@@ -77,17 +78,10 @@ impl Profile {
     /// Tablet presets have distinct supported sizes, so legacy profiles need
     /// no schema migration or new defaulted fields.
     pub fn is_tablet(&self) -> bool {
-        matches!(
-            (self.width.min(self.height), self.width.max(self.height)),
-            (800, 1280) | (1600, 2560)
-        )
+        screen::is_tablet(self.width.min(self.height), self.width.max(self.height))
     }
     pub fn display_density(&self) -> u32 {
-        if self.is_tablet() && self.width.min(self.height) == 800 {
-            160
-        } else {
-            320
-        }
+        screen::display_density(self.width.min(self.height), self.width.max(self.height))
     }
     pub fn dimensions_for_orientation(&self, landscape: bool) -> (u32, u32) {
         let short = self.width.min(self.height);

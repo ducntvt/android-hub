@@ -8,6 +8,7 @@ from mir import checksum, lower
 
 BOOL = b'\x01'
 U16 = b'\x06\x01'
+U32 = b'\x06\x02'
 
 
 def counted(data):
@@ -39,12 +40,51 @@ def fixture(minimum=5580, op=26, ret=3, tail=b''):
     fn = bytes(2) + items(U16) + BOOL + items(BOOL, U16, BOOL) + bytes(1) + body
     name = b'hub_port::valid_port'
     unit = b'\x01' + bytes(8) + bytes([len(name)]) + name + counted(fn) + bytes(2)
+    return wrap(unit + tail)
+
+
+def wrap(unit):
     versions = encoded(bytes(2))
     return (b'rattle 0123456789abcdef mir\n' + struct.pack('<Q', len(versions)) +
-            versions + encoded(struct.pack('<I', 128)) + encoded(unit + tail))
+            versions + encoded(struct.pack('<I', 128)) + encoded(unit))
+
+
+def screen_fixture(duplicate=False, wrong_type=False):
+    def equal(dest, arg, value):
+        return bytes([0, dest, 2, 21]) + U32 + bytes([0, arg]) + const(U32, value)
+
+    def boolean(dest, op, a, b):
+        return bytes([0, dest, 2, op]) + BOOL + bytes([0, a, 0, b])
+
+    def entry(index, name, result, locals_, body):
+        fn = (bytes(2) + items(U32, U16 if wrong_type else U32) + result +
+              items(*locals_) + bytes(1) + body)
+        return struct.pack('<Q', index) + bytes([len(name)]) + name + counted(fn)
+
+    small = [equal(2, 0, 800), equal(3, 1, 1280), boolean(4, 10, 2, 3)]
+    tablet = items(*small, equal(5, 0, 1600), equal(6, 1, 2560),
+                   boolean(7, 10, 5, 6), boolean(8, 11, 4, 7), bytes([13, 0, 8]))
+    low = items(bytes([0, 5, 0]) + const(U32, 160))
+    high = items(bytes([0, 5, 0]) + const(U32, 320))
+    density = items(*small, bytes([8, 0, 4]) + low + high, bytes([13, 0, 5]))
+    name = b'hub_screen::is_tablet'
+    return wrap(bytes([2]) + entry(0, name, BOOL, [BOOL] * 7, tablet) +
+                entry(1, name if duplicate else b'hub_screen::display_density',
+                      U32, [BOOL] * 3 + [U32], density) + bytes(2))
 
 
 class MirTests(unittest.TestCase):
+    def test_screen_functions(self):
+        ir = lower(screen_fixture())
+        self.assertIn('define zeroext i1 @hub_is_tablet(i32 %arg, i32 %arg1)', ir)
+        self.assertIn('define i32 @hub_display_density(i32 %arg, i32 %arg1)', ir)
+        self.assertIn('phi i32', ir)
+
+    def test_screen_signature(self):
+        for data in (screen_fixture(duplicate=True), screen_fixture(wrong_type=True)):
+            with self.assertRaises(ValueError):
+                lower(data)
+
     def test_compiler_output(self):
         # port.rtm from Rattle Linux run 51018385156, compiler 178810e5606b0129.
         data = bytes.fromhex("""

@@ -2,10 +2,16 @@
 # Exercise the Rust-compatible subset without a Linux Rattle compiler.
 set -euo pipefail
 mir_file=""
+screen_file=""
 if [[ ${1:-} == --arm64-mir ]]; then
-    [[ $# == 2 && -f $2 ]] || { echo 'Expected a .rtm file' >&2; exit 1; }
+    [[ ( $# == 2 || $# == 3 ) && -f $2 ]] || { echo 'Expected a .rtm file' >&2; exit 1; }
     mir_file=$2
     if [[ $mir_file != /* ]]; then mir_file="$PWD/$mir_file"; fi
+    if [[ $# == 3 ]]; then
+        [[ -f $3 ]] || { echo 'Expected screen.rtm' >&2; exit 1; }
+        screen_file=$3
+        if [[ $screen_file != /* ]]; then screen_file="$PWD/$screen_file"; fi
+    fi
     set -- --arm64-probe
 fi
 cd "$(dirname "$0")"
@@ -18,7 +24,7 @@ case "${1:-}" in
         python3 -B arm64/test_predicate.py
         python3 -B arm64/test_mir.py
         ;;
-    *) echo "Usage: ./check-host.sh [--arm64-probe | --arm64-mir FILE]" >&2; exit 1 ;;
+    *) echo "Usage: ./check-host.sh [--arm64-probe | --arm64-mir PORT [SCREEN]]" >&2; exit 1 ;;
 esac
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -97,7 +103,29 @@ if [[ ${1:-} == --arm64-probe ]]; then
     xcrun clang -target arm64-apple-macos15 -O2 -c "$tmp/port.ll" -o "$tmp/port.o"
     xcrun clang -target arm64-apple-macos15 -Wall -Wextra -Werror arm64/check_port.c "$tmp/port.o" -o "$tmp/check_port"
     "$tmp/check_port"
-    xcrun ar rcs "$tmp/libhub_port.a" "$tmp/port.o"
+    objects=("$tmp/port.o")
+    if [[ -n $screen_file ]]; then
+        python3 -B arm64/mir.py "$screen_file" > "$tmp/screen.ll"
+        xcrun clang -target arm64-apple-macos15 -O2 -c "$tmp/screen.ll" -o "$tmp/screen.o"
+        xcrun clang -target arm64-apple-macos15 -Wall -Wextra -Werror arm64/check_screen.c "$tmp/screen.o" -o "$tmp/check_screen"
+        "$tmp/check_screen"
+        objects+=("$tmp/screen.o")
+        cat > "$tmp/src/screen.rs" <<'RS'
+unsafe extern "C" {
+    fn hub_is_tablet(short: u32, long: u32) -> bool;
+    fn hub_display_density(short: u32, long: u32) -> u32;
+}
+pub fn is_tablet(short: u32, long: u32) -> bool {
+    // SAFETY: the checked scalar ABI accepts all pairs of u32 values.
+    unsafe { hub_is_tablet(short, long) }
+}
+pub fn display_density(short: u32, long: u32) -> u32 {
+    // SAFETY: the checked scalar ABI accepts all pairs of u32 values.
+    unsafe { hub_display_density(short, long) }
+}
+RS
+    fi
+    xcrun ar rcs "$tmp/libhub_port.a" "${objects[@]}"
     cat > "$tmp/src/port.rs" <<'RS'
 #[link(name = "hub_port", kind = "static")]
 unsafe extern "C" {

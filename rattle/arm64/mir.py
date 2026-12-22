@@ -1,4 +1,4 @@
-"""Lower the scalar valid_port subset of Rattle 3237c149 .rtm files to LLVM."""
+"""Lower the scalar port and screen subset of Rattle 3237c149 .rtm files to LLVM."""
 import re
 import struct
 import sys
@@ -72,10 +72,16 @@ class Reader:
             return 'i1'
         require(tag == 6, f'unsupported MIR type {tag}')
         width = self.num()
-        if local and width == 2:  # Unused u32 slot
-            return None
-        require(width == 1, 'expected u16')
-        return 'i16'
+        require(width in (1, 2), 'expected u16 or u32')
+        return 'i16' if width == 1 else 'i32'
+
+
+# Only emit known C entry points with exact signatures.
+SIGNATURES = {
+    b'hub_port::valid_port': ('hub_valid_port', ['i16'], 'i1'),
+    b'hub_screen::is_tablet': ('hub_is_tablet', ['i32', 'i32'], 'i1'),
+    b'hub_screen::display_density': ('hub_display_density', ['i32', 'i32'], 'i32'),
+}
 
 
 def unpack(data):
@@ -85,14 +91,20 @@ def unpack(data):
     require(checked(file.take(file.num(8))) == bytes(2), 'unexpected versions')
     require(checked(file.take(12)) == struct.pack('<I', 128), 'unexpected type depth')
     unit = Reader(checked(rest[file.pos:]))
-    require(unit.num() == 1, 'expected one function')
-    unit.take(8)  # ItemId
-    name = unit.take(unit.num())
-    require(name in (b'valid_port', b'hub_port::valid_port'), f'unexpected name {name!r}')
-    fn = Reader(unit.take(unit.num(4)))
+    count = unit.num()
+    require(count in (1, 2), 'unexpected function count')
+    functions = {}
+    for _ in range(count):
+        unit.take(8)  # ItemId
+        name = unit.take(unit.num())
+        if name == b'valid_port':
+            name = b'hub_port::valid_port'
+        require(name in SIGNATURES and name not in functions, f'unexpected name {name!r}')
+        functions[name] = Reader(unit.take(unit.num(4)))
+    require((b'hub_port::valid_port' in functions) == (count == 1), 'mixed modules')
     require(unit.take(2) == bytes(2), 'unexpected declarations or foreign functions')
     unit.done()
-    return fn
+    return functions
 
 
 # Tags follow the order in compiler/mir/src/operator.rt.
@@ -101,10 +113,11 @@ OPS = {10: 'and', 11: 'or', 12: 'xor', 21: 'icmp eq', 22: 'icmp ne',
 
 
 class Lower:
-    def __init__(self, fn):
+    def __init__(self, fn, params, result):
         require(fn.take(2) == bytes(2), 'generic functions unsupported')
-        params = [r.ty() for r in fn.items()]
-        require(params == ['i16'] and fn.ty() == 'i1', 'expected (u16) -> bool')
+        require([r.ty() for r in fn.items()] == params and fn.ty() == result,
+                'MIR signature does not match the C entry point')
+        self.return_type = result
         self.types = params + [r.ty(local=True) for r in fn.items()]
         require(fn.num() == 0, 'expected Start entry')
         self.lines = ['entry:']
@@ -112,7 +125,7 @@ class Lower:
         self.counter = 0
         self.blocks = []
         self.result = None
-        self.body(fn, {0: '%arg'}, 0)
+        self.body(fn, {i: argument(i) for i in range(len(params))}, 0)
         fn.done()
         require(self.result is not None, 'missing return')
 
@@ -129,7 +142,7 @@ class Lower:
             return env[local]
         require(tag == 1 and r.ty() == ty, 'expected typed scalar constant')
         bits = r.num(8)
-        require(bits < (2 if ty == 'i1' else 65536), 'constant overflow')
+        require(bits < (1 << int(ty[1:])), 'constant overflow')
         return str(bits)
 
     def assign(self, r, env):
@@ -208,16 +221,26 @@ class Lower:
                 require(level < len(self.blocks), 'invalid exit depth')
                 self.jump(self.blocks[-1 - level], env)
             elif tag == 13 and depth == 0:
-                self.result = self.operand(r, env, 'i1')
+                self.result = self.operand(r, env, self.return_type)
             else:
                 raise ValueError(f'unsupported statement {tag} at depth {depth}')
 
 
+def argument(i):
+    return '%arg' if i == 0 else f'%arg{i}'
+
+
 def lower(data):
-    code = Lower(unpack(data))
-    return '\n'.join(['target triple = "arm64-apple-macosx15.0.0"',
-                      'define zeroext i1 @hub_valid_port(i16 zeroext %arg) {',
-                      *code.lines, f'  ret i1 {code.result}', '}', ''])
+    lines = ['target triple = "arm64-apple-macosx15.0.0"']
+    for name, fn in unpack(data).items():
+        symbol, params, result = SIGNATURES[name]
+        code = Lower(fn, params, result)
+        ret = 'zeroext i1' if result == 'i1' else result
+        args = ', '.join(f"{ty}{' zeroext' if ty == 'i16' else ''} {argument(i)}"
+                         for i, ty in enumerate(params))
+        lines.extend([f'define {ret} @{symbol}({args}) {{', *code.lines,
+                      f'  ret {result} {code.result}', '}'])
+    return '\n'.join(lines) + '\n'
 
 
 if __name__ == '__main__':

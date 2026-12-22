@@ -1,0 +1,10 @@
+#![dialect(Rattle)]
+
+// Profile supplies the shorter side first, regardless of orientation.
+pub fn is_tablet(short: u32, long: u32) -> bool {
+    (short == 800 && long == 1280) || (short == 1600 && long == 2560)
+}
+
+pub fn display_density(short: u32, long: u32) -> u32 {
+    if short == 800 && long == 1280 { 160 } else { 320 }
+}
