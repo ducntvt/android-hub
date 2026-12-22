@@ -22,6 +22,7 @@ pub struct Profile {
     pub image: Option<ImageIdentity>,
 }
 
+pub mod device;
 pub mod frame;
 mod screen;
 mod port;
@@ -116,6 +117,16 @@ pub struct Runtime {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn device_readiness_requires_boot_and_valid_dimensions() {
+        for (w, h) in [(0, 1), (1, 0), (1, 1), (8192, 8192), (8193, 1), (1, 8193)] {
+            assert_eq!(device::device_state(false, true, w, h), 0);
+            assert_eq!(device::device_state(true, false, w, h), 1);
+            let ready = (1..=8192).contains(&w) && (1..=8192).contains(&h);
+            assert_eq!(device::device_state(true, true, w, h), if ready { 2 } else { 1 });
+        }
+    }
 
     #[test]
     fn every_port_matches_the_device_range() {

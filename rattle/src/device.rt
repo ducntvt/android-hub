@@ -1,0 +1,33 @@
+#![dialect(Rattle)]
+
+// Keep the public ABI scalar. Aggregate layouts stay inside this module.
+struct Panel {
+    width: u32,
+    height: u32,
+}
+
+enum State {
+    Offline,
+    Booting,
+    Ready,
+}
+
+// 0 = offline, 1 = waiting for a usable screen, 2 = interactive.
+pub fn device_state(online: bool, booted: bool, width: u32, height: u32) -> u32 {
+    let panel = Panel { width, height };
+    let [w, h] = [panel.width, panel.height];
+    let state = if online {
+        if booted && w > 0 && h > 0 && w <= 8192 && h <= 8192 {
+            State::Ready
+        } else {
+            State::Booting
+        }
+    } else {
+        State::Offline
+    };
+    match state {
+        State::Offline => 0,
+        State::Booting => 1,
+        State::Ready => 2,
+    }
+}
