@@ -47,22 +47,46 @@ Paths below are relative to that repository's `rattle/` directory.
 | Runtime | `compiler/backend/runtime/src/{linux,launch,thread,pages}.rt` uses Linux syscall numbers, stack layout and x86 registers. | Add Darwin memory, thread, TLS and I/O support before porting the allocating and printing demo. |
 | Proof scope | `compiler/backend/refinement/README.md` defines correctness against an x86-64 Linux process model. | Treat the LLVM experiment as unverified. A Darwin guarantee would need separate target semantics and refinement work. |
 
-## Next experiment with actual compiler output
+## From Rattle MIR to LLVM
 
-[export-mir.sh](export-mir.sh) follows the interface and MIR commands in
-`tests/config/effort.sh`. It needs the pinned, bootstrapped x86-64 Linux
-compiler under `rattle/toolchain`. Only its shell syntax has been checked on Mac.
-From that Linux checkout, use a fresh output location.
+The Linux workflow runs [export-mir.sh](export-mir.sh) with the cached compiler
+after the demo passes. It uploads `hub-port-mir` before lowering, so the input
+remains available if the decoder rejects a new layout. It cross-compiles
+`port.ll` into an Apple Silicon object, then runs the same scalar LLVM IR on
+x86-64 Linux against the C harness. The `hub-port-llvm` artifact contains the
+IR and the Mach-O object. The Linux check cannot verify the Apple calling
+convention. To do that, extract `hub-port-mir` and run from the repository root
+on Apple Silicon.
 
 ```sh
-./rattle/arm64/export-mir.sh > /tmp/hub-port.rtm
+./rattle/check-host.sh --arm64-mir /path/to/port.rtm
 ```
 
-The per-crate `mir` output is a versioned binary, distinct from whole-program
-`verdict --mir` and LLVM IR. Use the matching compiler's
-`cli::disk::read_with_limits` with `Kind::Mir` and `(Unit, Foreign)`, as in
-`compiler/cli/rattle/src/interpret.rt`. Export only the typed function, locals,
-operands and control flow required by this predicate. Reject mismatched headers,
-foreign items and unknown statements. Replace the experimental source parser
-with that input and repeat the exhaustive test before adding more functions.
-Keep the compiler on Linux until the generated code and runtime work on Darwin.
+The MIR mode never falls back to the source parser. It uses the same native
+C check, Rust host tests, signature check and demo comparison as the source
+experiment. To test the reader locally without downloading an artifact, use
+a synthetic fixture. This checks the lowering independently of the compiler.
+
+```sh
+(
+  set -eu
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  python3 -B rattle/arm64/test_mir.py --fixture "$work/test.rtm"
+  ./rattle/check-host.sh --arm64-mir "$work/test.rtm"
+)
+```
+
+[mir.py](mir.py) implements a subset of the pinned revision’s binary format
+in Python. The layout follows `compiler/cli/src/disk.rt`, `encoding/src/file.rt`,
+`backend/codegen/src/unit.rt` and the packed types in `mir/src`. It checks
+the header shape, checksums, empty versions, default type depth and a single
+non-generic function with no foreign items. The workflow pins the compiler.
+The local reader checks the format of the compiler ID only, so use artifacts
+from the pinned build.
+
+The reader supports typed constants, local copies, bitwise operations, unsigned
+comparisons, nested conditions and a final return. It merges both arms with
+LLVM `select` because the supported operations are pure and total. Calls,
+trapping arithmetic, memory operations and unsupported tags fail before Clang
+runs. Only local synthetic input has been exercised so far.

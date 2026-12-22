@@ -100,3 +100,29 @@ jobs:
           path: hub-demo-linux-x86_64.tar.gz
           if-no-files-found: error
           retention-days: 14
+      - name: Export valid_port MIR with the pinned Rattle compiler
+        run: ./rattle/arm64/export-mir.sh > "$RUNNER_TEMP/port.rtm"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hub-port-mir
+          path: ${{ runner.temp }}/port.rtm
+          if-no-files-found: error
+          retention-days: 14
+      - name: Lower MIR to LLVM and cross-compile for Apple Silicon
+        run: |
+          python3 -B rattle/arm64/test_mir.py
+          python3 -B rattle/arm64/mir.py "$RUNNER_TEMP/port.rtm" > "$RUNNER_TEMP/port.ll"
+          clang -target arm64-apple-macos15 -O2 -c "$RUNNER_TEMP/port.ll" -o "$RUNNER_TEMP/port.o"
+          file "$RUNNER_TEMP/port.o" | grep -E 'Mach-O 64-bit.*arm64'
+          # Exercise the same scalar IR on the runner before publishing it.
+          clang -target x86_64-linux-gnu -Wno-override-module -O2 "$RUNNER_TEMP/port.ll" \
+            rattle/arm64/check_port.c -o "$RUNNER_TEMP/check_port"
+          "$RUNNER_TEMP/check_port"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hub-port-llvm
+          path: |
+            ${{ runner.temp }}/port.ll
+            ${{ runner.temp }}/port.o
+          if-no-files-found: error
+          retention-days: 14

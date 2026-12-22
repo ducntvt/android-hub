@@ -1,4 +1,4 @@
-// Exercise the Apple C ABI independently of the Rust host and Android SDK.
+// Exercise the native C ABI independently of the Rust host and Android SDK.
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -16,6 +16,6 @@ int main(void) {
         }
         accepted += actual;
     }
-    printf("ARM64 C ABI passed for 65536 inputs (%u accepted)\n", accepted);
+    printf("Native C ABI passed for 65536 inputs (%u accepted)\n", accepted);
     return 0;
 }

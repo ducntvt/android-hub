@@ -1,6 +1,13 @@
 #!/bin/bash
 # Exercise the Rust-compatible subset without a Linux Rattle compiler.
 set -euo pipefail
+mir_file=""
+if [[ ${1:-} == --arm64-mir ]]; then
+    [[ $# == 2 && -f $2 ]] || { echo 'Expected a .rtm file' >&2; exit 1; }
+    mir_file=$2
+    if [[ $mir_file != /* ]]; then mir_file="$PWD/$mir_file"; fi
+    set -- --arm64-probe
+fi
 cd "$(dirname "$0")"
 case "${1:-}" in
     "") ;;
@@ -9,8 +16,9 @@ case "${1:-}" in
         export MACOSX_DEPLOYMENT_TARGET=15.0
         export CARGO_BUILD_TARGET=aarch64-apple-darwin
         python3 -B arm64/test_predicate.py
+        python3 -B arm64/test_mir.py
         ;;
-    *) echo "Usage: ./check-host.sh [--arm64-probe]" >&2; exit 1 ;;
+    *) echo "Usage: ./check-host.sh [--arm64-probe | --arm64-mir FILE]" >&2; exit 1 ;;
 esac
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -81,7 +89,11 @@ TOML
 if [[ ${1:-} == --arm64-probe ]]; then
     # Replace the Rust copy in the temporary workspace only. A missing native
     # symbol must fail the link instead of silently using the host implementation.
-    python3 arm64/predicate.py src/port.rt > "$tmp/port.ll"
+    if [[ -n $mir_file ]]; then
+        python3 -B arm64/mir.py "$mir_file" > "$tmp/port.ll"
+    else
+        python3 arm64/predicate.py src/port.rt > "$tmp/port.ll"
+    fi
     xcrun clang -target arm64-apple-macos15 -O2 -c "$tmp/port.ll" -o "$tmp/port.o"
     xcrun clang -target arm64-apple-macos15 -Wall -Wextra -Werror arm64/check_port.c "$tmp/port.o" -o "$tmp/check_port"
     "$tmp/check_port"
