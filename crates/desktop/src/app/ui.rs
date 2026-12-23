@@ -13,6 +13,8 @@ mod icons;
 mod logs;
 mod modal;
 mod panels;
+#[cfg(target_os = "macos")]
+mod phones;
 mod preferences;
 mod scroll;
 mod sdk;
@@ -203,6 +205,10 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
     }
     let available = !hub.busy && !hub.stale;
     let mut devices = column![].spacing(3);
+    #[cfg(target_os = "macos")]
+    {
+        devices = devices.push(phones::section(hub)).push(horizontal_rule(1));
+    }
     let mut found = false;
     let query = hub.search.trim().to_lowercase();
     if let Some(state) = &hub.state {
@@ -305,7 +311,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
     if !found {
         devices = devices.push(muted(lang.tr(
             if hub.state.as_ref().is_some_and(|s| s.profiles.is_empty()) {
-                "Chưa có máy Android"
+                "Chưa có máy ảo"
             } else {
                 "Không tìm thấy thiết bị"
             },

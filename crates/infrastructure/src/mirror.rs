@@ -1,0 +1,326 @@
+//! Read-only USB display. No host forwards, no TCP listener or default-device selection.
+use crate::{Backend, adb};
+use futures_util::StreamExt;
+use radb::{
+    AdbDevice,
+    beans::{DeviceLong, DeviceState},
+    protocols::tokio_async::AdbProtocol,
+};
+use std::{hash::BuildHasher, time::Duration};
+use tokio::sync::mpsc;
+use tokio::{
+    io::AsyncReadExt,
+    net::TcpStream,
+    time::{sleep, timeout},
+};
+
+const SERVER: &[u8] = include_bytes!("../assets/scrcpy/scrcpy-server-v5.2");
+const MAX_PACKET: usize = 4 * 1024 * 1024;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Status {
+    Ready,
+    Unauthorized,
+    Offline,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct Phone {
+    pub serial: String,
+    pub id: u64,
+    pub label: String,
+    pub status: Status,
+}
+impl std::fmt::Debug for Phone {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Phone")
+            .field("id", &self.id)
+            .field("status", &self.status)
+            .finish()
+    }
+}
+fn phones(devices: Vec<DeviceLong>) -> Vec<Phone> {
+    devices
+        .into_iter()
+        .filter_map(|d| {
+            // libusb may omit usb: on macOS. Exclude TCP, mDNS wireless debugging and AVDs.
+            if d.serial.is_empty()
+                || d.serial.contains(':')
+                || d.serial.contains("._adb")
+                || d.serial.starts_with("emulator-")
+                || d.serial.starts_with("localfilesystem")
+            {
+                return None;
+            }
+            let id = d.transport_id.filter(|id| *id != 0)?;
+            let status = match d.state {
+                DeviceState::Device => Status::Ready,
+                DeviceState::Unauthorized => Status::Unauthorized,
+                _ => Status::Offline,
+            };
+            let label = d
+                .model
+                .filter(|m| !m.is_empty())
+                .map(|m| m.replace('_', " ").chars().take(32).collect())
+                .unwrap_or_else(|| "Android".to_owned());
+            Some(Phone {
+                serial: d.serial,
+                id,
+                label,
+                status,
+            })
+        })
+        .collect()
+}
+
+impl Backend {
+    /// Reconnect only when the track socket goes away. Idle devices need no polling.
+    pub async fn monitor_phones(&self, out: mpsc::Sender<Option<Vec<Phone>>>) {
+        let Some(client) = adb::client() else {
+            let _ = out.send(None).await;
+            return;
+        };
+        loop {
+            if let Ok(Ok(stream)) =
+                timeout(Duration::from_secs(4), client.track_devices_long()).await
+            {
+                tokio::pin!(stream);
+                while let Some(Ok(snapshot)) = stream.next().await {
+                    if out.send(Some(phones(snapshot))).await.is_err() {
+                        return;
+                    }
+                }
+            }
+            if out.send(None).await.is_err() {
+                return;
+            }
+            if self.sdk.join("platform-tools/adb").is_file() {
+                let _ = self.boot_adb(&["start-server"]).await;
+            }
+            sleep(Duration::from_secs(3)).await;
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Failure {
+    Device,
+    Server,
+    Video,
+    Timeout,
+    Decoder,
+}
+
+pub struct Stream {
+    video: TcpStream,
+    // Closing the shell and video socket ends our server. scrcpy unlinks its own jar.
+    _shell: TcpStream,
+    packet: Vec<u8>,
+}
+impl Phone {
+    pub async fn connect(&self) -> Result<Stream, Failure> {
+        timeout(Duration::from_secs(12), async {
+            let client = adb::client().ok_or(Failure::Device)?;
+            let current = phones(client.devices_long().await.map_err(|_| Failure::Device)?);
+            if self.status != Status::Ready || !current.contains(self) {
+                return Err(Failure::Device);
+            }
+            let device = client.device_by_transport_id(self.id);
+            start(&device).await
+        })
+        .await
+        .map_err(|_| Failure::Timeout)?
+    }
+}
+async fn start(device: &AdbDevice) -> Result<Stream, Failure> {
+    let random = std::collections::hash_map::RandomState::new();
+    let id = random.hash_one(std::process::id()) & 0x7fff_ffff;
+    let path = format!("/data/local/tmp/hub-{id:08x}.jar");
+    let count = device
+        .push_reader(SERVER, &path, 0o400)
+        .await
+        .map_err(|_| Failure::Server)?;
+    if count != SERVER.len() {
+        return Err(Failure::Server);
+    }
+    let script = format!(
+        "CLASSPATH={path} exec app_process / com.genymobile.scrcpy.Server 5.2 scid={id:08x} tunnel_forward=true audio=false control=false send_device_meta=false video_codec=h264 max_size=1920 max_fps=60 video_bit_rate=12000000 video_codec_options=i-frame-interval=1 log_level=error"
+    );
+    let mut shell = device
+        .shell_stream(script)
+        .await
+        .map_err(|_| Failure::Server)?;
+    let service = format!("localabstract:scrcpy_{id:08x}");
+    let mut video = loop {
+        let mut socket = device
+            .open_transport(None)
+            .await
+            .map_err(|_| Failure::Device)?;
+        if socket.send_cmd_then_check_okay(&service).await.is_ok() {
+            break socket;
+        }
+        let mut buf = [0; 512];
+        tokio::select! {
+            _ = sleep(Duration::from_millis(50)) => (),
+            result = shell.read(&mut buf) => {
+                if !matches!(result, Ok(1..)) { return Err(Failure::Server) }
+            }
+        }
+    };
+    let mut magic = [0; 5];
+    video
+        .read_exact(&mut magic)
+        .await
+        .map_err(|_| Failure::Server)?;
+    if &magic != b"\0h264" {
+        return Err(Failure::Video);
+    }
+    Ok(Stream {
+        video,
+        _shell: shell,
+        packet: Vec::new(),
+    })
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Packet<'a> {
+    Size(u32, u32),
+    Config(&'a [u8]),
+    Frame { key: bool, bytes: &'a [u8] },
+}
+impl Stream {
+    pub async fn next_packet(&mut self) -> Result<Packet<'_>, Failure> {
+        read_packet(&mut self.video, &mut self.packet).await
+    }
+}
+// scrcpy 5.2 uses a session record on every rotation, then config and coded frames.
+async fn read_packet<'a>(
+    reader: &mut (impl tokio::io::AsyncRead + Unpin),
+    data: &'a mut Vec<u8>,
+) -> Result<Packet<'a>, Failure> {
+    let flags = reader.read_u32().await.map_err(|_| Failure::Device)?;
+    let middle = reader.read_u32().await.map_err(|_| Failure::Video)?;
+    let last = reader.read_u32().await.map_err(|_| Failure::Video)?;
+    if flags & 0x80000000 != 0 {
+        if !(1..=4096).contains(&middle) || !(1..=4096).contains(&last) {
+            return Err(Failure::Video);
+        }
+        return Ok(Packet::Size(middle, last));
+    }
+    if !(1..=MAX_PACKET).contains(&(last as usize)) {
+        return Err(Failure::Video);
+    }
+    data.resize(last as usize, 0);
+    reader.read_exact(data).await.map_err(|_| Failure::Video)?;
+    if flags & 0x40000000 != 0 {
+        Ok(Packet::Config(data))
+    } else {
+        Ok(Packet::Frame {
+            key: flags & 0x20000000 != 0,
+            bytes: data,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn device(serial: &str, state: DeviceState, id: u64) -> DeviceLong {
+        DeviceLong {
+            serial: serial.into(),
+            state,
+            usb: None,
+            product: None,
+            model: Some("SM_S928B".into()),
+            device: None,
+            transport_id: Some(id),
+        }
+    }
+
+    #[test]
+    fn isolates_usb_phones_and_hides_serials() {
+        let list = phones(vec![
+            device("emulator-5584", DeviceState::Device, 1),
+            device("192.168.1.8:5555", DeviceState::Device, 2),
+            device("adb-name._adb-tls-connect._tcp", DeviceState::Device, 3),
+            device("R0001", DeviceState::Device, 0),
+            device("R0002", DeviceState::Unauthorized, 4),
+            device("R0003", DeviceState::Device, 5),
+            device("R0004", DeviceState::Offline, 6),
+        ]);
+        assert_eq!(list.len(), 3);
+        assert_eq!(list[0].status, Status::Unauthorized);
+        assert_eq!(list[1].label, "SM S928B");
+        assert_eq!(list[1].status, Status::Ready);
+        assert_eq!(list[2].status, Status::Offline);
+        assert!(!format!("{list:?}").contains("R000"));
+        assert!(!list.contains(&phones(vec![device("R0003", DeviceState::Device, 7)])[0]));
+    }
+
+    #[test]
+    fn server_matches_upstream_release() {
+        assert_eq!(
+            crate::images::digest(SERVER),
+            "24c077cb675b72adfa759e9d46a561585201a999fba172e196de85c71aae7e56"
+        );
+    }
+
+    fn header(flags: u32, middle: u32, last: u32) -> Vec<u8> {
+        [flags, middle, last]
+            .into_iter()
+            .flat_map(u32::to_be_bytes)
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn v52_rotation_config_key_and_delta() {
+        let mut data = vec![];
+        let bytes = [
+            header(0x80000000, 720, 1280),
+            header(0x40000000, 0, 1),
+            vec![7],
+            header(0x20000000, 99, 2),
+            vec![1, 2],
+            header(0, 110, 1),
+            vec![3],
+            header(0x80000001, 1280, 720),
+        ]
+        .concat();
+        let mut src = &bytes[..];
+        for expected in [
+            Packet::Size(720, 1280),
+            Packet::Config(&[7]),
+            Packet::Frame {
+                key: true,
+                bytes: &[1, 2],
+            },
+            Packet::Frame {
+                key: false,
+                bytes: &[3],
+            },
+            Packet::Size(1280, 720),
+        ] {
+            assert_eq!(read_packet(&mut src, &mut data).await.unwrap(), expected);
+        }
+        assert_eq!(read_packet(&mut src, &mut data).await, Err(Failure::Device));
+    }
+
+    #[tokio::test]
+    async fn reject_bad_lengths_and_truncation() {
+        for bytes in [
+            header(0x80000000, 0, 1280),
+            header(0x80000000, 8192, 720),
+            header(0, 0, u32::MAX),
+            header(0, 0, 0),
+            header(0, 0, 1),
+        ] {
+            let mut out = vec![];
+            assert_eq!(
+                read_packet(&mut &bytes[..], &mut out).await,
+                Err(Failure::Video)
+            );
+            assert!(out.len() <= 1);
+        }
+    }
+}

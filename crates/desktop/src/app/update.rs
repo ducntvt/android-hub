@@ -42,6 +42,15 @@ impl Hub {
             return Task::none();
         }
         match message {
+            #[cfg(target_os = "macos")]
+            Message::Mirror(event) => {
+                if !self.quit_requested
+                    && (!matches!(event, mirror::Event::Start(_)) || !self.modal_open())
+                {
+                    self.mirror.apply(event);
+                }
+                return Task::none();
+            }
             // A dialog or a canceled quit must not swallow a background result.
             Message::ReleaseFinished(state) => {
                 self.release = state;
@@ -58,6 +67,8 @@ impl Hub {
                     return Task::none();
                 }
                 self.quit_requested = true;
+                #[cfg(target_os = "macos")]
+                self.mirror.apply(mirror::Event::Stop);
                 self.connectivity = None;
                 self.cancel_modal();
                 self.modal_return_focus = None;

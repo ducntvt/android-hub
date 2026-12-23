@@ -29,6 +29,24 @@ The `.app.zip` contains the same app. Each release includes `INSTALL.txt` and `S
 Builds are ad-hoc signed and have no Apple notarization, so Gatekeeper may prevent the app from opening.
 You can also build from source.
 
+## Mirror a Samsung phone over USB
+
+Use Android SDK Platform-Tools and a USB data cable. No AVD or separate scrcpy
+installation is required.
+
+1. On the phone, open **Settings → About phone → Software information**. Tap
+   **Build number** seven times and confirm on the phone.
+2. Enable **Developer options → USB debugging**. Connect the unlocked phone
+   and approve debugging only for a Mac you trust.
+3. Choose **Mirror** beside the device under **USB phones**. Stop with **Stop**,
+   close the video window or unplug the phone. Disable debugging when finished.
+
+Hub runs a temporary scrcpy-server 5.2 over ADB. Video is H.264 with a 1920 px
+long-edge cap, up to 60 fps and a 12 Mbps target. Actual rates vary by phone
+and content. Mirroring is view-only for one phone at a time, without audio.
+Protected content may be black. If detection fails, check the cable, debugging
+authorization, Samsung USB policy and the default local ADB server.
+
 ## Create your first Android device
 
 Starting with v0.7.0, Hub checks for Android tools and Java before you create your first

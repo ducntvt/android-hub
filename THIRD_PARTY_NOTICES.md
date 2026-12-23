@@ -51,3 +51,12 @@ The snapshot is for the current private binary release; it is not a blanket audi
 for future dependencies, modified assets or additional platforms. Packages without
 a standalone license file are identified in the snapshot and retain their declared
 license text or source notice.
+
+## USB mirroring
+
+The unmodified [scrcpy-server 5.2](https://github.com/Genymobile/scrcpy/releases/tag/v5.2)
+by Genymobile and contributors is bundled in `crates/infrastructure/assets/scrcpy/`
+under Apache-2.0, with the upstream LICENSE. Android Hub uses the corresponding
+5.2 video protocol. Verify the release asset SHA-256 before replacing it.
+
+`24c077cb675b72adfa759e9d46a561585201a999fba172e196de85c71aae7e56`

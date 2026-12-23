@@ -9,6 +9,8 @@ use std::path::PathBuf;
 
 #[derive(Clone, Debug)]
 pub(super) enum Message {
+    #[cfg(target_os = "macos")]
+    Mirror(super::mirror::Event),
     ReleaseAction,
     DismissRelease,
     ReleaseFinished(super::releases::State),

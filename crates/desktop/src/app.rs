@@ -10,6 +10,8 @@ mod logs;
 mod message;
 #[cfg(target_os = "macos")]
 mod minimization;
+#[cfg(target_os = "macos")]
+mod mirror;
 mod releases;
 mod resources;
 mod runtime;
@@ -142,6 +144,8 @@ struct DisplayState {
     input_generation: Option<u64>,
 }
 struct Hub {
+    #[cfg(target_os = "macos")]
+    mirror: mirror::State,
     release: releases::State,
     release_hidden: bool,
     logs: logs::Panel,
@@ -287,6 +291,8 @@ impl Hub {
         };
         (
             Self {
+                #[cfg(target_os = "macos")]
+                mirror: mirror::State::default(),
                 release,
                 release_hidden: false,
                 uninstall: None,

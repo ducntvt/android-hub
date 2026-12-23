@@ -30,6 +30,33 @@ impl Language {
             return value;
         }
         match value {
+            "Chưa có máy ảo" => "No virtual devices",
+            "Điện thoại USB" => "USB phones",
+            "Hướng dẫn" => "Help",
+            "Samsung · Cài đặt → Thông tin điện thoại → Thông tin phần mềm. Chạm 7 lần vào Số hiệu bản tạo. Bật Gỡ lỗi USB trong Tùy chọn nhà phát triển. Cắm cáp dữ liệu và cho phép Mac này." => {
+                "Samsung · Settings → About phone → Software information. Tap Build number 7 times. Enable USB debugging in Developer options. Connect a data cable and allow this Mac."
+            }
+            "Đang chờ ADB · Kiểm tra SDK" => "Waiting for ADB · Check SDK",
+            "Cắm cáp và bật Gỡ lỗi USB" => "Connect a cable and enable USB debugging",
+            "Cho phép gỡ lỗi trên điện thoại" => "Allow debugging on the phone",
+            "Ngoại tuyến · Cắm lại cáp" => "Offline · Reconnect cable",
+            "Đang chiếu · Chỉ xem" => "Mirroring · View only",
+            "Dừng" => "Stop",
+            "Chiếu" => "Mirror",
+            "Mất kết nối USB. Hãy cắm lại cáp." => {
+                "USB disconnected. Reconnect the cable."
+            }
+            "Quá thời gian. Mở khóa rồi thử lại." => "Timed out. Unlock and retry.",
+            "Không mở được scrcpy. Kiểm tra quyền gỡ lỗi USB." => {
+                "Cannot start scrcpy. Check USB debugging permission."
+            }
+            "Luồng H.264 bị gián đoạn. Hãy thử lại." => {
+                "H.264 stream interrupted. Try again."
+            }
+            "Không giải mã được video. Hãy thử lại." => {
+                "Video decoding failed. Try again."
+            }
+
             "Thoát Android Hub" => "Quit Android Hub",
             "Kiểm tra bản cập nhật" => "Check for updates",
             "Đang mở DMG…" => "Opening DMG…",
