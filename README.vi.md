@@ -29,6 +29,35 @@ Tệp `.app.zip` chứa cùng ứng dụng. Mỗi bản phát hành có hướng
 Ứng dụng được ký ad hoc và chưa qua quy trình xác thực của Apple (notarization), nên Gatekeeper có thể chặn bản tải về.
 Bạn cũng có thể tự biên dịch từ mã nguồn.
 
+## Chiếu điện thoại Samsung qua USB
+
+Chỉ cần Android SDK Platform-Tools và cáp USB truyền dữ liệu. Không cần tạo máy ảo
+hoặc cài scrcpy riêng.
+
+1. Trên Samsung, mở **Cài đặt → Thông tin điện thoại → Thông tin phần mềm**,
+   chạm **Số hiệu bản tạo** 7 lần và xác nhận trên điện thoại.
+2. Mở **Tùy chọn nhà phát triển → Gỡ lỗi USB**. Cắm cáp, mở khóa và chỉ cho phép
+   gỡ lỗi với máy Mac bạn tin cậy.
+3. Chọn điện thoại ở thanh bên rồi bấm **Bắt đầu chiếu**. Bấm vào hình để
+   chạm và nhập phím (ASCII cơ bản), kéo để vuốt, lăn chuột để cuộn và bấm
+   chuột phải để quay lại. Nút dừng chỉ kết thúc phiên chiếu.
+4. Chọn **Chia đôi** để xem điện thoại bên trái và máy ảo bên phải. Bấm vào
+   màn hình muốn điều khiển. Chọn máy ảo khác ở thanh bên để đổi ô phải.
+   Dùng menu **⋯ → Trở về máy ảo** để rời chế độ USB.
+
+Trong **Cấu hình thiết bị**, **Gốc** dùng độ phân giải hiện tại, **Mượt**
+giới hạn cạnh dài ở 1920 px. **Tự động** thử Gốc trước và có thể thử lại với
+giới hạn 1920 px khi khởi tạo video thất bại. Đổi FPS, bitrate hoặc chế độ giữ
+máy thức khi sạc sẽ kết nối lại. Các tùy chọn áp dụng trong lần chạy Hub này.
+
+Hub chạy tạm scrcpy-server 5.2 qua ADB cho một điện thoại mỗi lần (H.264, tối đa
+60 hình/giây, mặc định 12 Mbps, không truyền âm thanh). Dùng thanh dưới màn hình
+để chép văn bản từ Mac theo yêu cầu, chụp PNG, xoay, điều chỉnh âm lượng hoặc
+chọn một APK. Xác nhận tên file và điện thoại trước khi cài. Hub không tự đồng
+bộ clipboard. Tắt gỡ lỗi USB khi không còn cần.
+Ứng dụng bảo vệ nội dung có thể hiện màu đen. Nếu không thấy thiết bị, kiểm tra
+cáp dữ liệu, quyền gỡ lỗi, chính sách USB của Samsung và ADB cục bộ mặc định.
+
 ## Tạo máy Android đầu tiên
 
 Từ v0.7.0, Hub tự tìm SDK và Java khi bạn chưa có máy Android. Nếu thiếu,

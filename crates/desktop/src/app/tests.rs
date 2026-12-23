@@ -2,6 +2,72 @@ use super::*;
 use android_hub_domain::{DEFAULT_FPS, FPS_OPTIONS};
 use iced::futures::StreamExt;
 
+#[cfg(target_os = "macos")]
+#[test]
+fn usb_workspace_keeps_hub_navigation_and_restores_virtual_devices() {
+    use android_hub_infrastructure::mirror::{Phone, Status};
+    use mirror::Event;
+
+    let (mut hub, _) = Hub::new();
+    let _ = hub.update(Message::Loaded(Ok(stopped_snapshot("A")), Work::Initialize));
+    let phone = Phone {
+        id: 1,
+        serial: "fixture".into(),
+        label: "Samsung".into(),
+        status: Status::Ready,
+    };
+    let _ = hub.update(Message::Mirror(Event::Devices(Some(vec![phone]))));
+    let _ = hub.update(Message::Mirror(Event::Start(1)));
+    assert!(!hub.sidebar_collapsed && !hub.workspace_focus);
+    let _ = hub.update(Message::ToggleSidebar);
+    assert!(hub.sidebar_collapsed);
+    let _ = hub.update(Message::FocusSearch);
+    assert!(hub.search_open && !hub.sidebar_collapsed);
+    let _ = hub.update(Message::OpenHistory);
+    assert!(hub.history_open && hub.mirror.active.is_some());
+    let _ = hub.update(Message::CloseHistory);
+    let _ = hub.update(Message::OpenPreferences);
+    assert!(hub.preferences_open && hub.mirror.active.is_some());
+    let _ = hub.update(Message::ClosePreferences);
+    let _ = hub.update(Message::Select("hub-test".into()));
+    assert!(hub.mirror.active.is_none());
+    assert_eq!(hub.selected.as_deref(), Some("hub-test"));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn split_keeps_usb_session_when_selecting_emulator_and_recovers_on_unplug() {
+    use android_hub_infrastructure::mirror::{Phone, Status};
+    use mirror::Event;
+    let (mut hub, _) = Hub::new();
+    let _ = hub.update(Message::Loaded(
+        Ok(three_stopped_devices()),
+        Work::Initialize,
+    ));
+    let id = hub.state.as_ref().unwrap().profiles[1].id.clone();
+    let phone = Phone {
+        id: 3,
+        serial: "fixture".into(),
+        label: "SM G996B".into(),
+        status: Status::Ready,
+    };
+    let _ = hub.update(Message::Mirror(Event::Devices(Some(vec![phone]))));
+    assert!(hub.usb_phone().is_none());
+    let _ = hub.update(Message::Mirror(Event::Select(3)));
+    assert_eq!(hub.usb_phone().unwrap().name(), "Galaxy S21+ 5G");
+    assert!(hub.mirror.active.is_none());
+    let _ = hub.update(Message::Mirror(Event::Start(3)));
+    let _ = hub.update(Message::SetSplit(true));
+    let _ = hub.update(Message::Select(id.clone()));
+    assert!(hub.split && hub.mirror.active.is_some());
+    assert_eq!(hub.selected.as_ref(), Some(&id));
+    let _ = hub.update(Message::ToggleSettings);
+    assert!(hub.settings_open);
+    let _ = hub.update(Message::Mirror(Event::Devices(Some(vec![]))));
+    assert!(hub.mirror.active.is_none() && hub.usb_phone().is_none());
+    assert_eq!(hub.selected.as_ref(), Some(&id));
+}
+
 #[test]
 fn high_fps_choices_edit_the_draft_without_changing_the_saved_device() {
     let (mut hub, _) = Hub::new();

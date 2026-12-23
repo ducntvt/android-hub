@@ -110,6 +110,8 @@ pub(crate) fn run() -> iced::Result {
                 hub.connectivity_subscription(),
                 hub.log_subscription(),
                 #[cfg(target_os = "macos")]
+                hub.mirror_subscription(),
+                #[cfg(target_os = "macos")]
                 if super::minimization::enabled() {
                     Subscription::run_with_id(
                         "minimize",

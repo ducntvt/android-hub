@@ -51,6 +51,7 @@ pub use restore::RestoreOutcome;
 pub use uninstall::{UninstallPlan, run_uninstall_helper};
 pub use usage::{DiskUsage, UsageCategory};
 pub mod display;
+pub mod mirror;
 use android_hub_domain::Profile;
 use file_lock::FileLock;
 use std::{

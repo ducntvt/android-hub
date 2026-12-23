@@ -58,7 +58,7 @@ impl Screen<'_> {
         }
     }
 }
-fn position(point: Point, bounds: Rectangle, width: u32, height: u32) -> (i32, i32) {
+pub(super) fn position(point: Point, bounds: Rectangle, width: u32, height: u32) -> (i32, i32) {
     let x = ((point.x - bounds.x) / bounds.width * width as f32)
         .clamp(0., width.saturating_sub(1) as f32);
     let y = ((point.y - bounds.y) / bounds.height * height as f32)
