@@ -29,6 +29,35 @@ The `.app.zip` contains the same app. Each release includes `INSTALL.txt` and `S
 Builds are ad-hoc signed and have no Apple notarization, so Gatekeeper may prevent the app from opening.
 You can also build from source.
 
+## Mirror a Samsung phone over USB
+
+Use Android SDK Platform-Tools and a USB data cable. No AVD or separate scrcpy
+installation is required.
+
+1. On the phone, open **Settings → About phone → Software information**. Tap
+   **Build number** seven times and confirm on the phone.
+2. Enable **Developer options → USB debugging**. Connect the unlocked phone
+   and approve debugging only for a Mac you trust.
+3. Select the phone in the sidebar and click **Start mirroring**. Click the
+   picture to tap and type basic ASCII, drag to swipe, scroll with the wheel
+   and right-click to go back. Stop ends the stream without shutting down Android.
+4. Use the split layout for a phone on the left and an emulator on the right.
+   Click a screen to direct keyboard input to it. Select an emulator in the
+   sidebar to change the right pane. Use **⋯ → Show emulators** to leave USB mode.
+
+In device settings, **Native** requests the current resolution and **Smooth**
+caps the long edge at 1920 px. **Auto** tries native first and can retry with a
+1920 px cap on video startup failure. Changes to frame rate, bitrate or stay-awake
+settings restart the stream. Settings last for the current Hub session.
+
+Hub runs a temporary scrcpy-server 5.2 over ADB for one phone at a time
+(H.264, up to 60 fps, default 12 Mbps, no audio). Use the bottom controls for
+manual clipboard transfer from the Mac, PNG screenshots, rotation, volume or
+APK selection. Verify the file and target before confirming installation.
+Clipboard synchronization is off. Disable USB debugging when finished.
+Protected content may be black. If detection fails, check the cable, debugging
+authorization, Samsung USB policy and the default local ADB server.
+
 ## Create your first Android device
 
 Starting with v0.7.0, Hub checks for Android tools and Java before you create your first
@@ -99,6 +128,12 @@ open 'Android Hub.app'
 The default build uses an optimized development profile. For a release build,
 run `bash scripts/package-release.sh`. The script writes the app, ZIP and DMG to `dist/v<version>-macos-arm64/`.
 Use `ANDROID_HUB_ROOT` to isolate test data as described in the [setup guide](docs/SETUP.md).
+
+Hub uses radb with the local Google ADB server for boot checks, diagnostics, display
+settings, scrolling and APK uploads. You can cancel an upload before installation
+starts. Hub refuses to replace an installed package. Set `ANDROID_HUB_ADB=cli` to
+use the SDK client instead. Custom ADB server settings also select the CLI.
+Upload progress and cancellation require the native client.
 
 </details>
 

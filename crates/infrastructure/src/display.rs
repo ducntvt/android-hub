@@ -738,14 +738,10 @@ async fn run(
                         // delivering a key. Pin the Android keyevent to this guest.
                         let transport = backend.boot_transport(p, pid).await?;
                         return backend
-                            .boot_adb(&[
-                                "-t",
+                            .boot_shell(
                                 &transport,
-                                "shell",
-                                "input",
-                                "keyevent",
-                                key.android_key(),
-                            ])
+                                &format!("input keyevent {}", key.android_key()),
+                            )
                             .await
                             .map(|_| ());
                     }

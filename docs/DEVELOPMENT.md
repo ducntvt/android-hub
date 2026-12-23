@@ -26,6 +26,7 @@ crates/
     src/tests.rs              facade and process-identity regression tests
     src/sdk.rs                SDK module root and public exports
     src/sdk/                  plan, setup, download, extract, install, cache, recovery
+    src/adb.rs                ADB discovery, shared monitor and bounded shell probes
     src/display.rs            authenticated emulator display/input transport
     src/...                   device storage, APK, backup/restore/removal
     resources/                canonical bundled SDK manifest
@@ -77,6 +78,34 @@ codesign --verify --deep --strict 'Android Hub.app'
 The shared check includes the standalone `tools/metrics` metrics package. Set `ANDROID_HUB_ROOT` to an absolute disposable QA data directory, then run the optional display diagnostic with `cargo run --locked -p android-hub-infrastructure --example display-probe -- PROFILE_ID` (replace `PROFILE_ID` with an existing running QA device ID; this is not part of offline checks).
 
 Checks do not open Hub, boot guests, install SDK packages or run opt-in ignored integration tests. Check failures stop the script. Android SDK/Java are required to operate Android guests or regenerate Android helpers, not to compile the Rust app with the checked-in resources. Build uses vendored protoc. Network may be needed for Cargo dependencies on a fresh machine.
+
+### ADB stability and load checks
+
+Use an absolute, disposable `ANDROID_HUB_ROOT` with running QA devices only.
+Create an empty `allow-radb-qa` marker inside that root. The probe reads all
+running profiles there. It does not create, start or stop devices.
+
+```bash
+cargo run --locked -p android-hub-infrastructure --example adb-probe -- 30
+ANDROID_HUB_ADB=cli cargo run --locked -p android-hub-infrastructure --example adb-probe -- 30
+```
+
+Each round checks boot readiness and reads the bounded Logcat tail once per
+device. Devices run concurrently. JSON lines contain the round, slot, timings
+in microseconds and a failure category. The probe pins the initial PID and
+boot ID, omits identifiers and log contents, and exits unsuccessfully if any
+sample fails. Failed rounds pause for 500 ms before the next round. A stopped
+or restarted guest requires a fresh probe for the new session.
+
+Use the same AVDs for both runs, alternate the order and count failures
+separately from successful latency samples. The CLI switch tests the current
+fallback. For a historical comparison, build the same example against the
+baseline checkout. A tight loop generates much more load than Hub's normal
+polling intervals. Sample the desktop process separately for idle CPU and RSS.
+Keep the shared Google server running. The monitor tests simulate transport
+changes, disconnects and reconnects on ephemeral loopback ports.
+
+### Desktop QA
 
 For native minimum-window QA, package the existing binary with
 `PYTHONDONTWRITEBYTECODE=1 python3 scripts/build-android-hub-qa.py /tmp/android-hub-your-task --window-size 1000x640`.

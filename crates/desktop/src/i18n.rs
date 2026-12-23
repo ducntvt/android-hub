@@ -30,6 +30,66 @@ impl Language {
             return value;
         }
         match value {
+            "Chụp màn hình" => "Take screenshot",
+            "Sẵn sàng kết nối" => "Ready to connect",
+            "Bắt đầu chiếu" => "Start mirroring",
+            "Trở về máy ảo" => "Show emulators",
+            "Chất lượng" => "Quality",
+            "Tự động" => "Auto",
+            "FPS tối đa" => "Maximum FPS",
+            "Đổi cấu hình video sẽ kết nối lại phiên chiếu." => {
+                "Changing video settings restarts mirroring."
+            }
+            "Giữ máy thức khi sạc" => "Stay awake while charging",
+            "Tắt màn hình khi chiếu" => "Turn off phone display",
+            "Chỉ chép văn bản từ Mac khi bấm nút clipboard." => {
+                "Text is copied from your Mac only when you click the clipboard button."
+            }
+            "Đã cài APK qua USB" => "APK installed via USB",
+            "Không cài được APK. Kiểm tra kết nối và ứng dụng đã cài." => {
+                "Could not install APK. Check the connection and installed apps."
+            }
+            "Đã lưu ảnh màn hình" => "Screenshot saved",
+            "Không lưu được ảnh màn hình" => "Could not save screenshot",
+            "Clipboard trống hoặc quá dài" => "Clipboard is empty or too long",
+            "APK không hợp lệ" => "Invalid APK",
+            "Không thay thế ứng dụng đã cài." => "Existing apps will not be replaced.",
+            "Tự động thử độ phân giải gốc trước, rồi giảm xuống 1920 px nếu cần." => {
+                "Auto tries native resolution first, then a 1920 px limit if needed."
+            }
+            "Chưa có máy ảo" => "No virtual devices",
+            "Điện thoại USB" => "USB phones",
+            "Hướng dẫn" => "Help",
+            "Samsung · Cài đặt → Thông tin điện thoại → Thông tin phần mềm. Chạm 7 lần vào Số hiệu bản tạo. Bật Gỡ lỗi USB trong Tùy chọn nhà phát triển. Cắm cáp dữ liệu và cho phép Mac này." => {
+                "Samsung · Settings → About phone → Software information. Tap Build number 7 times. Enable USB debugging in Developer options. Connect a data cable and allow this Mac."
+            }
+            "Đang chờ ADB · Kiểm tra SDK" => "Waiting for ADB · Check SDK",
+            "Cắm cáp và bật Gỡ lỗi USB" => "Connect a cable and enable USB debugging",
+            "Cho phép gỡ lỗi trên điện thoại" => "Allow debugging on the phone",
+            "Ngoại tuyến · Cắm lại cáp" => "Offline · Reconnect cable",
+            "Đang chiếu" => "Mirroring",
+            "Gốc" => "Native",
+            "Mượt" => "Smooth",
+            "Dừng chiếu" => "Stop mirroring",
+            "Bấm để chạm và nhập phím · Kéo để vuốt · Chuột phải để quay lại" => {
+                "Click to tap and type · Drag to swipe · Right-click to go back"
+            }
+            "Dừng" => "Stop",
+            "Chiếu" => "Mirror",
+            "Mất kết nối USB. Hãy cắm lại cáp." => {
+                "USB disconnected. Reconnect the cable."
+            }
+            "Quá thời gian. Mở khóa rồi thử lại." => "Timed out. Unlock and retry.",
+            "Không mở được scrcpy. Kiểm tra quyền gỡ lỗi USB." => {
+                "Cannot start scrcpy. Check USB debugging permission."
+            }
+            "Luồng H.264 bị gián đoạn. Hãy thử lại." => {
+                "H.264 stream interrupted. Try again."
+            }
+            "Không giải mã được video. Hãy thử lại." => {
+                "Video decoding failed. Try again."
+            }
+
             "Thoát Android Hub" => "Quit Android Hub",
             "Kiểm tra bản cập nhật" => "Check for updates",
             "Đang mở DMG…" => "Opening DMG…",
@@ -980,6 +1040,15 @@ impl Language {
             "Đang mở Android trong Hub…" => "Opening Android in Hub…",
             "Đang dừng máy…" => "Stopping device…",
             "Đang lưu cấu hình…" => "Saving settings…",
+            "APK đã thay đổi; hãy chọn lại" => "The APK changed. Select it again.",
+            "Không gửi được APK" => "Could not upload the APK",
+            "Không đọc được APK" => "Could not read the APK",
+            "Không xác nhận được kết quả cài APK" => {
+                "Could not confirm the installation result"
+            }
+            "Cài APK quá thời gian; kiểm tra ứng dụng trong Android" => {
+                "Installation timed out. Check the app in Android."
+            }
             "Đang cài APK…" => "Installing APK…",
             "Đang tải…" => "Loading…",
             "Máy đã thay đổi; hãy xác nhận lưu trữ lại" => {

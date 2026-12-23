@@ -4,6 +4,22 @@ use feedback::Kind;
 
 impl Hub {
     pub(super) fn update(&mut self, message: Message) -> Task<Message> {
+        #[cfg(target_os = "macos")]
+        if self.usb_phone().is_some()
+            && !self.split
+            && !self.modal_open()
+            && matches!(message, Message::ApkHover(_) | Message::DropApk(_))
+        {
+            return Task::none();
+        }
+        if let Message::CancelApkTransfer(epoch) = message {
+            if epoch == self.command_epoch
+                && let Some(control) = &self.apk_transfer
+            {
+                control.cancel();
+            }
+            return Task::none();
+        }
         if matches!(message, Message::LoadingTick) {
             return Task::none(); // Redraw the spinner without polling device state.
         }
@@ -34,6 +50,68 @@ impl Hub {
             return Task::none();
         }
         match message {
+            #[cfg(target_os = "macos")]
+            Message::UsbTool(tool) => return self.usb_tool(tool),
+            #[cfg(target_os = "macos")]
+            Message::Mirror(event) => {
+                use mirror::Event;
+                if self.quit_requested
+                    || (self.modal_open()
+                        && !matches!(
+                            event,
+                            Event::Devices(_)
+                                | Event::Version(..)
+                                | Event::Connected(..)
+                                | Event::Live(..)
+                                | Event::End(..)
+                                | Event::Stop
+                        ))
+                {
+                    return Task::none();
+                }
+                let was_usb = self.usb_phone().is_some();
+                if matches!(event, Event::Start(_) | Event::Select(_) | Event::Leave) {
+                    self.release_inputs();
+                    self.device_menu = None;
+                }
+                if let Event::Send(epoch, android_hub_infrastructure::mirror::Action::Down(_)) =
+                    &event
+                    && *epoch == self.mirror.input_epoch
+                    && self.input_focus.is_some()
+                {
+                    self.release_emulator_inputs();
+                }
+                let mut tasks = Vec::new();
+                if let Event::Devices(Some(list)) = &event {
+                    for p in list
+                        .iter()
+                        .filter(|p| {
+                            p.status == android_hub_infrastructure::mirror::Status::Ready
+                                && self.mirror.phone(p.id) != Some(*p)
+                        })
+                        .cloned()
+                    {
+                        tasks.push(Task::perform(
+                            async move {
+                                let v = p.android_version().await;
+                                (p, v)
+                            },
+                            |(p, v)| Message::Mirror(Event::Version(p, v)),
+                        ));
+                    }
+                }
+                if matches!(event, Event::Start(_))
+                    && self.mirror.auto
+                    && self.mirror.active.is_none()
+                {
+                    self.mirror.options.native = true;
+                }
+                self.mirror.apply(event);
+                if was_usb != self.usb_phone().is_some() {
+                    self.sync_displays();
+                }
+                return Task::batch(tasks);
+            }
             // A dialog or a canceled quit must not swallow a background result.
             Message::ReleaseFinished(state) => {
                 self.release = state;
@@ -50,12 +128,17 @@ impl Hub {
                     return Task::none();
                 }
                 self.quit_requested = true;
+                #[cfg(target_os = "macos")]
+                self.mirror.apply(mirror::Event::Stop);
                 self.connectivity = None;
                 self.cancel_modal();
                 self.modal_return_focus = None;
                 self.quit_error = None;
                 self.release_inputs();
                 self.displays.clear();
+                if let Some(control) = &self.apk_transfer {
+                    control.cancel();
+                }
                 if let Some(control) = &self.sdk_setup {
                     control.cancel();
                 }
@@ -828,6 +911,7 @@ impl Hub {
                 self.history_open = false;
                 self.sdk_open = false;
                 self.storage_open = false;
+                self.release_inputs();
                 self.settings_open = !self.settings_open;
                 if self.removed_open {
                     self.clear_backup_selection();
@@ -1041,6 +1125,8 @@ impl Hub {
                     let pressed = matches!(input, Input::Mouse { down: true, .. });
                     match d.session.send_in_generation(input, generation) {
                         Ok(()) if pressed => {
+                            #[cfg(target_os = "macos")]
+                            self.mirror.release();
                             self.input_focus = Some(id.clone());
                             if !self.busy && self.selected.as_ref() != Some(&id) {
                                 self.activate_visible(id);
@@ -1074,7 +1160,15 @@ impl Hub {
                     && result.as_ref().is_ok_and(|s| s.profiles.is_empty())
                     && self.location_notice.is_none();
                 let succeeded = result.is_ok();
-                self.work_feedback(&work, result.as_ref().err());
+                if matches!(work, Work::InstallApk(_))
+                    && self.apk_transfer.take().is_some_and(|control| {
+                        control.stage() == android_hub_infrastructure::ApkStage::Cancelled
+                    })
+                {
+                    self.notify(Kind::Info, "Đã hủy", None);
+                } else {
+                    self.work_feedback(&work, result.as_ref().err());
+                }
                 if let Work::Start(id) | Work::Stop(id, _) = &work {
                     self.lifecycle_action = None;
                     if let Err(error) = &result {
@@ -1209,6 +1303,10 @@ impl Hub {
                 }
             }
             Message::Select(id) if !self.busy => {
+                #[cfg(target_os = "macos")]
+                if !self.split && self.mirror.selected.is_some() {
+                    self.mirror.apply(mirror::Event::Leave);
+                }
                 self.choose(id);
             }
             Message::Create if !self.busy && !self.stale => return self.open_creation(),

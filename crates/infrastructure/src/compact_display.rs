@@ -100,17 +100,15 @@ impl Backend {
         tokio::time::timeout(Duration::from_secs(20), async {
             let boot = boot_identity(boot)?;
             let transport = self.boot_transport(profile, pid).await?;
-            let shell = |script: &str| {
-                let mut command = tokio::process::Command::new(self.sdk.join("platform-tools/adb"));
-                command.args(["-t", &transport, "shell", script]);
-                crate::lifecycle::output_bounded(command, Duration::from_secs(10))
-            };
-            let value = shell(READ_DISPLAY).await?;
+            let limit = Duration::from_secs(10);
+            let value = self
+                .shell_with_timeout(&transport, READ_DISPLAY, limit)
+                .await?;
             self.probe_engine(profile, pid).await?;
             let Some((target, script)) = display_changes(&value, boot)? else {
                 return Ok(());
             };
-            let result = shell(&script).await?;
+            let result = self.shell_with_timeout(&transport, &script, limit).await?;
             verify(&result, boot, target)?;
             self.probe_engine(profile, pid).await
         })

@@ -10,6 +10,8 @@ mod logs;
 mod message;
 #[cfg(target_os = "macos")]
 mod minimization;
+#[cfg(target_os = "macos")]
+mod mirror;
 mod releases;
 mod resources;
 mod runtime;
@@ -111,6 +113,7 @@ enum Work {
 }
 #[derive(Clone, Debug)]
 struct PendingApk {
+    transfer: android_hub_infrastructure::ApkTransfer,
     id: String,
     name: String,
     pid: u32,
@@ -141,6 +144,8 @@ struct DisplayState {
     input_generation: Option<u64>,
 }
 struct Hub {
+    #[cfg(target_os = "macos")]
+    mirror: mirror::State,
     release: releases::State,
     release_hidden: bool,
     logs: logs::Panel,
@@ -216,6 +221,7 @@ struct Hub {
     stale: bool,
     pending_stop: Option<PendingStop>,
     pending_apk: Option<PendingApk>,
+    apk_transfer: Option<android_hub_infrastructure::ApkTransfer>,
     apk_request: Option<apk::Request>,
     apk_epoch: u64,
     apk_hover: bool,
@@ -285,6 +291,8 @@ impl Hub {
         };
         (
             Self {
+                #[cfg(target_os = "macos")]
+                mirror: mirror::State::default(),
                 release,
                 release_hidden: false,
                 uninstall: None,
@@ -363,6 +371,7 @@ impl Hub {
                 stale: true,
                 pending_stop: None,
                 pending_apk: None,
+                apk_transfer: None,
                 apk_request: None,
                 apk_epoch: 0,
                 apk_hover: false,
@@ -421,7 +430,13 @@ impl Hub {
                     Work::Start(id) => backend.start(&id),
                     Work::Stop(id, pid) => backend.stop_session(&id, pid),
                     Work::Save(p, expected) => backend.save_if_unchanged(&expected, p),
-                    Work::InstallApk(p) => backend.install_apk(&p.id, p.pid, &p.path),
+                    Work::InstallApk(p) => backend.install_apk_with_progress(
+                        &p.id,
+                        p.pid,
+                        &p.path,
+                        p.bytes,
+                        &p.transfer,
+                    ),
                     Work::Delete(plan) => backend.delete_device(&plan),
                     Work::Purge(plan) => backend.purge_device(&plan),
                     Work::UndoRemove(info) => {
@@ -528,6 +543,13 @@ impl Hub {
         self.select_metadata(id);
     }
     fn release_inputs(&mut self) {
+        #[cfg(target_os = "macos")]
+        if self.mirror.active.is_some() {
+            self.mirror.release();
+        }
+        self.release_emulator_inputs();
+    }
+    fn release_emulator_inputs(&mut self) {
         self.input_focus = None;
         self.input_epoch = self.input_epoch.wrapping_add(1);
         for d in self.displays.values() {
@@ -561,6 +583,9 @@ impl Hub {
         self.clear_backup_selection();
         self.pending_apk = None;
         self.pending_stop = None;
+        if let Work::InstallApk(p) = &work {
+            self.apk_transfer = Some(p.transfer.clone());
+        }
         self.notice = match &work {
             Work::Delete(_) => "Đang xóa vĩnh viễn máy…",
             Work::UndoRemove(_) => "Đang đưa máy trở lại…",
@@ -585,7 +610,13 @@ impl Hub {
         if let Some(state) = &self.state {
             self.slots.retain(&state.profiles);
         }
-        let visible = if self.split {
+        #[cfg(target_os = "macos")]
+        let usb = self.usb_phone().is_some();
+        #[cfg(not(target_os = "macos"))]
+        let usb = false;
+        let visible = if usb && !self.split {
+            Vec::new()
+        } else if self.split && !usb {
             self.slots.ids.iter().flatten().cloned().collect::<Vec<_>>()
         } else {
             self.selected.iter().cloned().collect()
