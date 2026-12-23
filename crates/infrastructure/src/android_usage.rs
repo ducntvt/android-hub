@@ -10,9 +10,10 @@ pub struct AndroidUsage {
 impl Backend {
     pub async fn android_usage(&self, port: u16, boot: &str) -> Option<AndroidUsage> {
         let serial = format!("emulator-{port}");
-        let output = self.boot_adb(&["-s", &serial, "shell",
+        let transport = self.boot_device(&serial).await.ok()?;
+        let output = self.boot_shell(&transport,
             "cat /proc/sys/kernel/random/boot_id; head -n 1 /proc/stat; sleep 0.5; head -n 1 /proc/stat; cat /proc/meminfo; cat /proc/sys/kernel/random/boot_id"
-        ]).await.ok()?;
+        ).await.ok()?;
         parse(&output, boot)
     }
 }

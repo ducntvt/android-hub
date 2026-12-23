@@ -1,11 +1,17 @@
 //! Read-only boot probes. Never authorize an operation from a cached device list.
+mod shell;
 use crate::{Backend, scroll::transport_identity};
 use futures_util::StreamExt;
 use radb::{
-    AdbClient, ShellV2Event,
+    AdbClient,
     beans::{DeviceLong, DeviceState},
 };
-use std::time::Duration;
+pub(crate) use shell::Shell;
+use std::{
+    sync::{Arc, Mutex, Weak},
+    time::Duration,
+};
+use tokio::sync::watch;
 
 const LIMIT: Duration = Duration::from_secs(3);
 const FAILED: &str = "Chưa đọc được trạng thái Android";
@@ -42,40 +48,62 @@ fn online(devices: &[DeviceLong], serial: &str) -> Result<u64, String> {
 }
 
 async fn read_shell(client: &AdbClient, id: u64, command: &str) -> Result<String, String> {
-    let mut session = client
+    let session = client
         .device_by_transport_id(id)
         .shell_v2_session(command)
         .await
         .map_err(|_| FAILED)?;
-    let mut output = Vec::new();
-    loop {
-        match session.next_event().await.map_err(|_| FAILED)? {
-            Some(ShellV2Event::Stdout(bytes)) if output.len() + bytes.len() <= 8192 => {
-                output.extend(bytes)
-            }
-            Some(ShellV2Event::Stderr(_)) => (),
-            Some(ShellV2Event::Exit(0)) => {
-                return String::from_utf8(output).map_err(|_| FAILED.into());
-            }
-            _ => return Err(FAILED.into()),
+    Shell::Native(session).collect(8192).await
+}
+
+type DeviceList = watch::Receiver<Option<Vec<DeviceLong>>>;
+
+// Concurrent boot retries share one socket. The last waiter dropping closes
+// the stream, and a disconnected stream is replaced on the next retry.
+#[derive(Default)]
+struct Monitor(Mutex<Weak<DeviceList>>);
+impl Monitor {
+    fn subscribe(&self, client: AdbClient) -> Arc<DeviceList> {
+        let mut slot = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(current) = slot.upgrade()
+            && current.has_changed().is_ok()
+        {
+            return current;
         }
+        let (tx, rx) = watch::channel(None);
+        let rx = Arc::new(rx);
+        *slot = Arc::downgrade(&rx);
+        tokio::spawn(async move {
+            let track = async {
+                let Ok(updates) = client.track_devices_long().await else {
+                    return;
+                };
+                tokio::pin!(updates);
+                while let Some(Ok(snapshot)) = updates.next().await {
+                    if tx.send(Some(snapshot)).is_err() {
+                        break;
+                    }
+                }
+            };
+            tokio::select! { _=tx.closed()=>(), _=track=>() }
+        });
+        rx
     }
 }
 
-// Only wake early on a transition to online. An already-online device may
-// have failed a different probe and must retain the normal retry backoff.
-async fn became_online(client: &AdbClient, serial: &str) -> Option<()> {
-    let updates = client.track_devices_long().await.ok()?;
-    tokio::pin!(updates);
-    if online(&updates.next().await?.ok()?, serial).is_ok() {
-        return None;
-    }
-    while let Some(snapshot) = updates.next().await {
-        if online(&snapshot.ok()?, serial).is_ok() {
-            return Some(());
+// An already-online device may have failed a different probe. Retain its backoff.
+async fn became_online(shared: Arc<DeviceList>, serial: &str) -> Option<()> {
+    let mut rx = shared.as_ref().clone();
+    let mut offline = false;
+    loop {
+        if let Some(snapshot) = rx.borrow_and_update().as_ref() {
+            if online(snapshot, serial).is_ok() {
+                return offline.then_some(());
+            }
+            offline = true;
         }
+        rx.changed().await.ok()?;
     }
-    None
 }
 
 impl Backend {
@@ -83,7 +111,13 @@ impl Backend {
         let deadline = tokio::time::Instant::now() + delay;
         if let Some(client) = client() {
             let serial = format!("emulator-{port}");
-            match tokio::time::timeout_at(deadline, became_online(&client, &serial)).await {
+            static MONITOR: Monitor = Monitor(Mutex::new(Weak::new()));
+            match tokio::time::timeout_at(
+                deadline,
+                became_online(MONITOR.subscribe(client), &serial),
+            )
+            .await
+            {
                 Ok(None) => (),
                 _ => return,
             }
@@ -108,13 +142,23 @@ impl Backend {
         transport: &str,
         command: &str,
     ) -> Result<String, String> {
+        self.shell_with_timeout(transport, command, LIMIT).await
+    }
+    pub(crate) async fn shell_with_timeout(
+        &self,
+        transport: &str,
+        command: &str,
+        timeout: Duration,
+    ) -> Result<String, String> {
         if let Some(client) = client() {
             let id = transport.parse().map_err(|_| FAILED)?;
-            return tokio::time::timeout(LIMIT, read_shell(&client, id, command))
+            return tokio::time::timeout(timeout, read_shell(&client, id, command))
                 .await
                 .map_err(|_| TIMEOUT.to_owned())?;
         }
-        self.boot_adb(&["-t", transport, "shell", command]).await
+        let mut cmd = tokio::process::Command::new(self.sdk.join("platform-tools/adb"));
+        cmd.args(["-t", transport, "shell", command]);
+        crate::lifecycle::output_bounded(cmd, timeout).await
     }
 }
 
@@ -177,23 +221,24 @@ mod tests {
     #[tokio::test]
     async fn monitor_requires_transition_and_handles_disconnect() {
         let offline = "emulator-5584 offline transport_id:2\n";
-        for (first, second, wake) in [
-            (offline, ONLINE, true),
-            (ONLINE, "", false),
-            (offline, "", false),
-        ] {
-            let (client, listener) = server().await;
-            let serve = async {
-                let (mut socket, _) = listener.accept().await.unwrap();
-                accept_command(&mut socket, "host:track-devices-l").await;
-                snapshot(&mut socket, first).await;
-                if !second.is_empty() {
-                    snapshot(&mut socket, second).await;
-                }
-            };
-            let (_, result) = tokio::join!(serve, became_online(&client, SERIAL));
-            assert_eq!(result.is_some(), wake);
-        }
+        let (client, listener) = server().await;
+        let monitor = Monitor::default();
+        let shared = monitor.subscribe(client.clone());
+        assert!(Arc::ptr_eq(&shared, &monitor.subscribe(client)));
+        let (mut socket, _) = listener.accept().await.unwrap();
+        accept_command(&mut socket, "host:track-devices-l").await;
+        let mut witness = shared.as_ref().clone();
+        snapshot(&mut socket, offline).await;
+        witness.changed().await.unwrap();
+        let wait = became_online(shared.clone(), SERIAL);
+        tokio::pin!(wait);
+        assert!(futures_util::poll!(&mut wait).is_pending());
+        snapshot(&mut socket, ONLINE).await;
+        assert_eq!(tokio::time::timeout(LIMIT, wait).await.unwrap(), Some(()));
+        assert_eq!(became_online(shared.clone(), SERIAL).await, None);
+        let other = became_online(shared, "emulator-5586");
+        drop(socket);
+        assert_eq!(tokio::time::timeout(LIMIT, other).await.unwrap(), None);
     }
 
     async fn shell_request(listener: TcpListener) -> TcpStream {

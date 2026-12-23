@@ -1,15 +1,10 @@
 //! Explicit, guest-origin connectivity checks. No settings repair or periodic polling.
-use crate::{Backend, scroll::boot_identity, scroll::transport_identity};
+use crate::{Backend, adb::Shell, scroll::boot_identity};
 use android_hub_domain::Profile;
 use sha2::{Digest, Sha256};
-use std::{
-    process::Stdio,
-    time::{Duration, SystemTime, UNIX_EPOCH},
-};
-use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    process::Command,
-};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+#[cfg(test)]
+use tokio::process::Command;
 
 const DEX: &[u8] = include_bytes!("../android/connectivity-probe.dex");
 pub const CONNECTIVITY_ENDPOINT: &str = "https://www.google.com/generate_204";
@@ -132,58 +127,30 @@ fn launch_script(boot: &str, token: &str) -> String {
     )
 }
 
+async fn probe(mut shell: Shell, payload: &[u8], boot: &str) -> Result<ConnectivityReport, String> {
+    // Keep stdin open until exit. EOF cancels the guest watchdog.
+    shell
+        .write(payload)
+        .await
+        .map_err(|_| "Connectivity helper upload failed")?;
+    let value = shell
+        .collect(2048)
+        .await
+        .map_err(|_| "Connectivity response unavailable")?;
+    parse_report(&value, boot)
+}
+
+#[cfg(test)]
 async fn invoke(
-    mut command: Command,
+    command: Command,
     payload: &[u8],
     boot: &str,
 ) -> Result<ConnectivityReport, String> {
-    tokio::time::timeout(Duration::from_secs(25), async {
-        let mut child = command
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .kill_on_drop(true)
-            .spawn()
-            .map_err(|_| "Connectivity helper could not start")?;
-        let mut input = child.stdin.take().ok_or("Connectivity input unavailable")?;
-        input
-            .write_all(payload)
-            .await
-            .map_err(|_| "Connectivity helper upload failed")?;
-        input
-            .flush()
-            .await
-            .map_err(|_| "Connectivity helper upload failed")?;
-        let mut bytes = Vec::new();
-        child
-            .stdout
-            .take()
-            .ok_or("Connectivity output unavailable")?
-            .take(2049)
-            .read_to_end(&mut bytes)
-            .await
-            .map_err(|_| "Connectivity response unavailable")?;
-        if bytes.len() > 2048 {
-            return Err("Connectivity response exceeded limit".into());
-        }
-        let status = child
-            .wait()
-            .await
-            .map_err(|_| "Connectivity helper unavailable")?;
-        // Hold stdin until exit; dropping it earlier would cancel the guest probe.
-        drop(input);
-        if !status.success() {
-            return Err("Connectivity helper unavailable or interrupted".into());
-        }
-        let value = std::str::from_utf8(&bytes).map_err(|_| "Invalid connectivity response")?;
-        parse_report(value, boot)
-    })
-    .await
-    .map_err(|_| "Connectivity helper timed out".to_owned())?
+    probe(Shell::spawn(command)?, payload, boot).await
 }
 
 impl Backend {
-    /// A cancelled future kills the adb child; guest EOF/watchdog terminates its
+    /// Cancellation closes the shell; guest EOF/watchdog terminates its
     /// helper. No global mutation lock is held, so display input remains active.
     pub async fn check_connectivity(
         &self,
@@ -199,13 +166,9 @@ impl Backend {
         if !before.completed || before.boot_id != boot {
             return Err("Android session changed or is not ready".into());
         }
-        let adb = self.sdk.join("platform-tools/adb");
-        let mut list = Command::new(&adb);
-        list.args(["devices", "-l"]);
-        let devices = crate::lifecycle::output(list)
+        let transport = self
+            .boot_device(&format!("emulator-{}", profile.port))
             .await
-            .map_err(|_| "ADB transport unavailable")?;
-        let transport = transport_identity(&devices, &format!("emulator-{}", profile.port))
             .map_err(|_| "ADB transport unavailable")?;
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -213,9 +176,14 @@ impl Backend {
             .as_nanos();
         let sequence = crate::SEQUENCE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let script = launch_script(boot, &format!("{}-{stamp}-{sequence}", std::process::id()));
-        let mut command = Command::new(adb);
-        command.args(["-t", &transport, "shell", "-T", &script]);
-        let report = invoke(command, DEX, boot).await?;
+        let report = tokio::time::timeout(Duration::from_secs(25), async {
+            let shell = Shell::open(self, &transport, &script)
+                .await
+                .map_err(|_| "Connectivity helper could not start")?;
+            probe(shell, DEX, boot).await
+        })
+        .await
+        .map_err(|_| "Connectivity helper timed out")??;
         let after = self
             .observe_boot(profile, pid)
             .await
