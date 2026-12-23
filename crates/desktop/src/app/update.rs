@@ -7,13 +7,9 @@ impl Hub {
         #[cfg(target_os = "macos")]
         if self.mirror.active.is_some() && !self.modal_open() {
             match message {
-                Message::ReleaseInputs => self.mirror.release(),
-                Message::FocusNext(_)
-                | Message::OpenPreferences
-                | Message::FocusSearch
-                | Message::Create
-                | Message::SetSplit(_)
-                | Message::ToggleSidebar
+                Message::SetSplit(_)
+                | Message::SplitView
+                | Message::ToggleSettings
                 | Message::ApkHover(_)
                 | Message::DropApk(_) => return Task::none(),
                 _ => (),
@@ -1259,6 +1255,10 @@ impl Hub {
                 }
             }
             Message::Select(id) if !self.busy => {
+                #[cfg(target_os = "macos")]
+                if self.mirror.active.is_some() {
+                    self.mirror.apply(mirror::Event::Stop);
+                }
                 self.choose(id);
             }
             Message::Create if !self.busy && !self.stale => return self.open_creation(),

@@ -37,6 +37,10 @@ fn launch_button(hub: &Hub, label: &str, action: Message, width: f32) -> Element
 }
 
 pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
+    #[cfg(target_os = "macos")]
+    if hub.mirror.active.is_some() && !hub.modal_open() {
+        return phones::stage(hub);
+    }
     responsive(move |size| {
         let lang = hub.language;
         if hub.state.as_ref().is_none_or(|s| s.profiles.is_empty()) {

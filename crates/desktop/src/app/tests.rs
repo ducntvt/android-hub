@@ -2,6 +2,38 @@ use super::*;
 use android_hub_domain::{DEFAULT_FPS, FPS_OPTIONS};
 use iced::futures::StreamExt;
 
+#[cfg(target_os = "macos")]
+#[test]
+fn usb_workspace_keeps_hub_navigation_and_restores_virtual_devices() {
+    use android_hub_infrastructure::mirror::{Phone, Status};
+    use mirror::Event;
+
+    let (mut hub, _) = Hub::new();
+    let _ = hub.update(Message::Loaded(Ok(stopped_snapshot("A")), Work::Initialize));
+    let phone = Phone {
+        id: 1,
+        serial: "fixture".into(),
+        label: "Samsung".into(),
+        status: Status::Ready,
+    };
+    let _ = hub.update(Message::Mirror(Event::Devices(Some(vec![phone]))));
+    let _ = hub.update(Message::Mirror(Event::Start(1)));
+    assert!(!hub.sidebar_collapsed && !hub.workspace_focus);
+    let _ = hub.update(Message::ToggleSidebar);
+    assert!(hub.sidebar_collapsed);
+    let _ = hub.update(Message::FocusSearch);
+    assert!(hub.search_open && !hub.sidebar_collapsed);
+    let _ = hub.update(Message::OpenHistory);
+    assert!(hub.history_open && hub.mirror.active.is_some());
+    let _ = hub.update(Message::CloseHistory);
+    let _ = hub.update(Message::OpenPreferences);
+    assert!(hub.preferences_open && hub.mirror.active.is_some());
+    let _ = hub.update(Message::ClosePreferences);
+    let _ = hub.update(Message::Select("hub-test".into()));
+    assert!(hub.mirror.active.is_none());
+    assert_eq!(hub.selected.as_deref(), Some("hub-test"));
+}
+
 #[test]
 fn high_fps_choices_edit_the_draft_without_changing_the_saved_device() {
     let (mut hub, _) = Hub::new();

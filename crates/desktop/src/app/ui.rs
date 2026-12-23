@@ -148,6 +148,15 @@ fn logo() -> iced::widget::Image {
 
 pub fn view(hub: &Hub) -> Element<'_, Message> {
     let lang = hub.language;
+    #[cfg(target_os = "macos")]
+    let mirroring = hub.mirror.active.is_some();
+    #[cfg(not(target_os = "macos"))]
+    let mirroring = false;
+    #[cfg(target_os = "macos")]
+    if mirroring && (hub.modal_open() || hub.quit_requested) {
+        // AppKit subviews would otherwise cover Iced dialogs.
+        hub.mirror.hide();
+    }
     if hub.quit_requested {
         let uninstalling = hub.uninstall.as_ref().is_some_and(|u| u.confirmed);
         let title = if uninstalling {
@@ -203,13 +212,6 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             .center_y(Length::Fill)
             .into();
     }
-    #[cfg(target_os = "macos")]
-    if let Some(phone) = &hub.mirror.active {
-        if !hub.modal_open() {
-            return phones::stage(hub, phone);
-        }
-        hub.mirror.hide();
-    }
     let available = !hub.busy && !hub.stale;
     let mut devices = column![].spacing(3);
     #[cfg(target_os = "macos")]
@@ -225,7 +227,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             .filter(|p| p.name.to_lowercase().contains(&query))
         {
             found = true;
-            let selected = hub.selected.as_ref() == Some(&p.id);
+            let selected = !mirroring && hub.selected.as_ref() == Some(&p.id);
             let (phase, ready) = compact_device_phase(hub, &p.id);
             let summary = match state.android_versions.get(&p.id) {
                 Some(version) => format!(
@@ -423,7 +425,9 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
     }
     toolbar_controls = toolbar_controls.push(
         heading_text(
-            if hub.split {
+            if mirroring {
+                lang.tr("Thiết bị của bạn").to_owned()
+            } else if hub.split {
                 "Android Hub".to_owned()
             } else {
                 title.clone()
@@ -432,7 +436,8 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         )
         .width(Length::Fill),
     );
-    if !hub.split
+    if !mirroring
+        && !hub.split
         && !hub.modal_open()
         && hub.input_focus.is_some()
         && hub.input_focus == hub.selected
@@ -443,7 +448,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             iced::widget::tooltip::Position::Bottom,
         ));
     }
-    if !hub.split && hub.running() {
+    if !mirroring && !hub.split && hub.running() {
         toolbar_controls = toolbar_controls.push(hint(
             icon_tool(Icon::Stop, Message::AskStop)
                 .style(quiet)
@@ -452,52 +457,61 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             iced::widget::tooltip::Position::Bottom,
         ));
     }
-    if !hub.workspace_focus {
-        toolbar_controls =
-            toolbar_controls
-                .push(
-                    row![
-                        hint(
-                            button(icons::selected_icon(Icon::SingleView, !hub.split))
-                                .padding(8)
-                                .on_press(Message::SetSplit(false))
-                                .style(if !hub.split { primary } else { quiet }),
-                            lang.tr("Đơn"),
-                            iced::widget::tooltip::Position::Bottom
-                        ),
-                        hint(
-                            button(icons::selected_icon(Icon::SplitView, hub.split))
-                                .padding(8)
-                                .on_press(Message::SetSplit(true))
-                                .style(if hub.split { primary } else { quiet }),
-                            lang.tr("Chia đôi"),
-                            iced::widget::tooltip::Position::Bottom
-                        )
-                    ]
-                    .spacing(3),
+    #[cfg(target_os = "macos")]
+    if mirroring {
+        toolbar_controls = toolbar_controls.push(phones::controls(hub));
+    }
+    if !hub.workspace_focus && !mirroring {
+        toolbar_controls = toolbar_controls.push(
+            row![
+                hint(
+                    button(icons::selected_icon(Icon::SingleView, !hub.split))
+                        .padding(8)
+                        .on_press(Message::SetSplit(false))
+                        .style(if !hub.split { primary } else { quiet }),
+                    lang.tr("Đơn"),
+                    iced::widget::tooltip::Position::Bottom
+                ),
+                hint(
+                    button(icons::selected_icon(Icon::SplitView, hub.split))
+                        .padding(8)
+                        .on_press(Message::SetSplit(true))
+                        .style(if hub.split { primary } else { quiet }),
+                    lang.tr("Chia đôi"),
+                    iced::widget::tooltip::Position::Bottom
                 )
-                .push(hint(
-                    button(
-                        row![icon(Icon::History)]
-                            .push_maybe(
-                                hub.history_unread
-                                    .then(|| text("•").size(BODY).style(accent_text)),
-                            )
-                            .spacing(2)
-                            .align_y(Alignment::Center),
+            ]
+            .spacing(3),
+        );
+    }
+    if !hub.workspace_focus {
+        toolbar_controls = toolbar_controls.push(hint(
+            button(
+                row![icon(Icon::History)]
+                    .push_maybe(
+                        hub.history_unread
+                            .then(|| text("•").size(BODY).style(accent_text)),
                     )
-                    .padding(8)
-                    .style(if hub.history_open { pill } else { quiet })
-                    .on_press(Message::OpenHistory),
-                    lang.tr("Lịch sử"),
-                    iced::widget::tooltip::Position::Bottom,
-                ))
-                .push(hint(
-                    icon_tool(Icon::Settings, Message::ToggleSettings)
-                        .style(if hub.settings_open { pill } else { quiet }),
-                    lang.tr("Cấu hình"),
-                    iced::widget::tooltip::Position::Bottom,
-                ));
+                    .spacing(2)
+                    .align_y(Alignment::Center),
+            )
+            .padding(8)
+            .style(if hub.history_open { pill } else { quiet })
+            .on_press(Message::OpenHistory),
+            lang.tr("Lịch sử"),
+            iced::widget::tooltip::Position::Bottom,
+        ));
+    }
+    if !hub.workspace_focus && !mirroring {
+        toolbar_controls = toolbar_controls.push(hint(
+            icon_tool(Icon::Settings, Message::ToggleSettings).style(if hub.settings_open {
+                pill
+            } else {
+                quiet
+            }),
+            lang.tr("Cấu hình"),
+            iced::widget::tooltip::Position::Bottom,
+        ));
     }
     toolbar_controls = toolbar_controls.push(hint(
         button(icons::selected_icon(Icon::Focus, hub.workspace_focus))
@@ -531,7 +545,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             workspace = workspace.push(storage_usage(hub));
         } else if hub.removed_open {
             workspace = workspace.push(removed_devices(hub));
-        } else if hub.settings_open {
+        } else if hub.settings_open && !mirroring {
             workspace = workspace.push(settings::view(hub));
         }
     }
@@ -580,7 +594,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         );
     }
     content = content.push(workspace.height(Length::Fill));
-    if !hub.workspace_focus && (hub.selected.is_some() || hub.logs.open) {
+    if !mirroring && !hub.workspace_focus && (hub.selected.is_some() || hub.logs.open) {
         content = content.push(horizontal_rule(1)).push(logs::view(hub));
     }
     let mut layout = row![];

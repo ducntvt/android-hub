@@ -543,6 +543,10 @@ impl Hub {
         self.select_metadata(id);
     }
     fn release_inputs(&mut self) {
+        #[cfg(target_os = "macos")]
+        if self.mirror.active.is_some() {
+            self.mirror.release();
+        }
         self.input_focus = None;
         self.input_epoch = self.input_epoch.wrapping_add(1);
         for d in self.displays.values() {

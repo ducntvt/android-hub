@@ -75,18 +75,10 @@ pub(super) fn section(hub: &Hub) -> Element<'_, Message> {
     container(body).padding([8, 4]).into()
 }
 
-pub(super) fn stage<'a>(
-    hub: &'a Hub,
-    phone: &'a android_hub_infrastructure::mirror::Phone,
-) -> Element<'a, Message> {
-    use crate::app::mirror;
+pub(super) fn controls(hub: &Hub) -> Element<'static, Message> {
     use android_hub_infrastructure::mirror::Action;
     let state = &hub.mirror;
     let lang = hub.language;
-    let dimensions = state
-        .size
-        .map(|(w, h)| format!("{w} × {h}"))
-        .unwrap_or_else(|| lang.tr("Đang kết nối…").to_owned());
     let quality = |scaled, label| {
         tool(lang.tr(label), Message::Mirror(Event::Quality(scaled))).style(
             if state.scaled == scaled {
@@ -106,11 +98,7 @@ pub(super) fn stage<'a>(
             iced::widget::tooltip::Position::Bottom,
         )
     };
-    let tools = row![
-        icon(Icon::Device),
-        heading_text(phone.label.clone(), SECTION),
-        text(dimensions).size(LABEL).style(secondary_text),
-        Space::with_width(Length::Fill),
+    row![
         quality(false, "Gốc"),
         quality(true, "Mượt"),
         Space::with_width(10),
@@ -121,8 +109,23 @@ pub(super) fn stage<'a>(
         tool(lang.tr("Dừng chiếu"), Message::Mirror(Event::Stop))
     ]
     .spacing(6)
-    .align_y(Alignment::Center);
-    let display: Element<'a, Message> = if state.size.is_some() {
+    .align_y(Alignment::Center)
+    .into()
+}
+
+pub(super) fn stage(hub: &Hub) -> Element<'_, Message> {
+    use crate::app::mirror;
+    let state = &hub.mirror;
+    let lang = hub.language;
+    let caption = state
+        .active
+        .as_ref()
+        .zip(state.size)
+        .map(|(phone, (w, h))| {
+            let help = lang.tr("Bấm để chạm và nhập phím · Kéo để vuốt · Chuột phải để quay lại");
+            format!("{} · {w} × {h} · {help}", phone.label)
+        });
+    let display: Element<'_, Message> = if state.size.is_some() {
         mirror::screen(state)
     } else {
         container(muted(lang.tr("Đang kết nối…")))
@@ -131,19 +134,15 @@ pub(super) fn stage<'a>(
             .into()
     };
     column![
-        container(tools).padding([10, 18]),
-        horizontal_rule(1),
         container(display)
             .padding(8)
             .width(Length::Fill)
             .height(Length::Fill),
-        container(
-            text(lang.tr("Bấm để chạm và nhập phím · Kéo để vuốt · Chuột phải để quay lại"))
-                .size(CAPTION)
-                .style(secondary_text)
-        )
-        .center_x(Length::Fill)
-        .padding([6, 12])
     ]
+    .push_maybe(caption.map(|value| {
+        container(text(value).size(CAPTION).style(secondary_text))
+            .center_x(Length::Fill)
+            .padding([6, 12])
+    }))
     .into()
 }
