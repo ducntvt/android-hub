@@ -1,11 +1,10 @@
 use android_hub_infrastructure::mirror::{Failure, Packet};
-use std::{ffi::c_void, ptr::NonNull};
+use std::{ffi::c_void, ptr::NonNull, sync::Arc};
 
 unsafe extern "C" {
     fn hub_player_new() -> *mut c_void;
-    fn hub_player_closed(p: *mut c_void) -> bool;
     fn hub_player_drop(p: *mut c_void);
-    fn hub_player_size(p: *mut c_void, w: u32, h: u32);
+    fn hub_player_place(p: *mut c_void, x: f64, y: f64, width: f64, height: f64);
     fn hub_player_format(
         p: *mut c_void,
         sps: *const u8,
@@ -17,17 +16,35 @@ unsafe extern "C" {
 }
 
 pub(super) struct Player {
-    ptr: NonNull<c_void>,
+    pub surface: Arc<Surface>,
     avcc: Vec<u8>,
     needs_key: bool,
 }
-// SAFETY: one exclusive stream task owns the retained object. It may migrate between
-// polls. AppKit operations are dispatched to main, which only shares the atomic close flag.
-unsafe impl Send for Player {}
-impl Drop for Player {
+#[derive(Debug)]
+pub(in crate::app) struct Surface(NonNull<c_void>);
+// SAFETY: the UI can only request placement, serialized on the main queue.
+// Only the owning Player writes the AVFoundation sample queue and format.
+// Each dispatched block retains the Objective-C object until completion.
+unsafe impl Send for Surface {}
+unsafe impl Sync for Surface {}
+impl Surface {
+    pub fn place(&self, r: iced::Rectangle) {
+        // SAFETY: the Arc owns a live retained object throughout this call.
+        unsafe {
+            hub_player_place(
+                self.0.as_ptr(),
+                r.x.into(),
+                r.y.into(),
+                r.width.into(),
+                r.height.into(),
+            )
+        }
+    }
+}
+impl Drop for Surface {
     fn drop(&mut self) {
         // SAFETY: balances the single retained reference from hub_player_new.
-        unsafe { hub_player_drop(self.ptr.as_ptr()) }
+        unsafe { hub_player_drop(self.0.as_ptr()) }
     }
 }
 impl Player {
@@ -35,29 +52,21 @@ impl Player {
         // SAFETY: returns a retained opaque object, consumed exactly once in Drop.
         let ptr = NonNull::new(unsafe { hub_player_new() }).ok_or(Failure::Decoder)?;
         Ok(Self {
-            ptr,
+            surface: Arc::new(Surface(ptr)),
             avcc: Vec::new(),
             needs_key: true,
         })
     }
-    pub fn closed(&self) -> bool {
-        // SAFETY: reference is live for the synchronous atomic read.
-        unsafe { hub_player_closed(self.ptr.as_ptr()) }
-    }
     pub async fn submit(&mut self, packet: Packet<'_>) -> Result<bool, Failure> {
         match packet {
-            Packet::Size(w, h) => {
-                self.needs_key = true;
-                // SAFETY: validated nonzero dimensions, dispatch block retains its own reference.
-                unsafe { hub_player_size(self.ptr.as_ptr(), w, h) };
-            }
+            Packet::Size(..) => self.needs_key = true,
             Packet::Config(bytes) => {
                 let sps = nals(bytes).find(|n| n[0] & 31 == 7).ok_or(Failure::Video)?;
                 let pps = nals(bytes).find(|n| n[0] & 31 == 8).ok_or(Failure::Video)?;
                 // SAFETY: CoreMedia consumes the two borrowed parameter sets synchronously.
                 if !unsafe {
                     hub_player_format(
-                        self.ptr.as_ptr(),
+                        self.surface.0.as_ptr(),
                         sps.as_ptr(),
                         sps.len(),
                         pps.as_ptr(),
@@ -77,7 +86,11 @@ impl Player {
                     // SAFETY: the shim copies this compressed access unit into a CMBlockBuffer
                     // before returning. No pointer to the Vec escapes.
                     match unsafe {
-                        hub_player_frame(self.ptr.as_ptr(), self.avcc.as_ptr(), self.avcc.len())
+                        hub_player_frame(
+                            self.surface.0.as_ptr(),
+                            self.avcc.as_ptr(),
+                            self.avcc.len(),
+                        )
                     } {
                         1 => {
                             self.needs_key = false;

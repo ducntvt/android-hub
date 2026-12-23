@@ -38,12 +38,16 @@ hoặc cài scrcpy riêng.
    chạm **Số hiệu bản tạo** 7 lần và xác nhận trên điện thoại.
 2. Mở **Tùy chọn nhà phát triển → Gỡ lỗi USB**. Cắm cáp, mở khóa và chỉ cho phép
    gỡ lỗi với máy Mac bạn tin cậy.
-3. Trong **Điện thoại USB**, chọn **Chiếu** ở đúng thiết bị. Chọn **Dừng**, đóng
-   cửa sổ video hoặc rút cáp để kết thúc. Tắt gỡ lỗi USB khi không còn cần.
+3. Trong **Điện thoại USB**, chọn **Chiếu** ở đúng thiết bị. Bấm vào hình trong
+   Hub để chạm và nhập phím (ASCII cơ bản), kéo để vuốt, lăn chuột để cuộn
+   và bấm chuột phải để quay lại. Chọn **Dừng chiếu** hoặc rút cáp để kết thúc.
+   Tắt gỡ lỗi USB khi không còn cần.
 
-Hub chạy tạm scrcpy-server 5.2 qua ADB để truyền hình ảnh H.264, tối đa 1920 px
-ở cạnh dài, 60 hình/giây và bitrate mục tiêu 12 Mbps. Tốc độ thực tế phụ thuộc
-điện thoại và nội dung. Chỉ xem một máy mỗi lần, không thu âm hoặc điều khiển.
+**Gốc** yêu cầu độ phân giải hiện tại của điện thoại. **Mượt** giới hạn cạnh
+dài ở 1920 px. Hub hiển thị độ phân giải nhận được và giữ đúng tỷ lệ hình khi
+co giãn cửa sổ. Hub chạy tạm scrcpy-server 5.2 qua ADB cho một máy mỗi lần
+(H.264, tối đa 60 hình/giây, mục tiêu 12 Mbps, không truyền âm thanh hoặc tự
+đồng bộ clipboard). Tốc độ thực tế phụ thuộc điện thoại và nội dung.
 Ứng dụng bảo vệ nội dung có thể hiện màu đen. Nếu không thấy thiết bị, kiểm tra
 cáp dữ liệu, quyền gỡ lỗi, chính sách USB của Samsung và ADB cục bộ mặc định.
 

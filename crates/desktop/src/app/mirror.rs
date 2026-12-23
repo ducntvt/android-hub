@@ -1,16 +1,24 @@
-//! One explicitly selected, read-only phone. Video never traverses Iced's message queue.
+//! One explicitly selected, USB phone. Video never traverses Iced's message queue.
+mod canvas;
 mod player;
 use super::{Hub, Message};
+use android_hub_infrastructure::mirror::{Action, Packet};
 use android_hub_infrastructure::mirror::{Failure, Phone, Status};
+pub(super) use canvas::screen;
 use iced::{Subscription, futures::SinkExt};
+use std::sync::Arc;
 use std::time::Duration;
+use tokio::sync::mpsc;
 
 #[derive(Debug, Clone)]
 pub(super) enum Event {
     Devices(Option<Vec<Phone>>),
     Start(u64),
     Stop,
-    Live(u64),
+    Connected(u64, Arc<player::Surface>, mpsc::Sender<Action>),
+    Live(u64, (u32, u32)),
+    Send(u64, Action),
+    Quality(bool),
     End(u64, Result<(), Failure>),
     Help,
 }
@@ -19,13 +27,30 @@ pub(super) enum Event {
 pub(super) struct State {
     pub devices: Option<Vec<Phone>>,
     pub active: Option<Phone>,
-    pub live: bool,
+    pub size: Option<(u32, u32)>,
+    pub scaled: bool,
+    pub input_epoch: u64,
+    surface: Option<Arc<player::Surface>>,
+    input: Option<mpsc::Sender<Action>>,
     pub help: bool,
     pub error: Option<Failure>,
     epoch: u64,
 }
 
 impl State {
+    pub fn release(&mut self) {
+        self.input_epoch = self.input_epoch.wrapping_add(1);
+        if let Some(sender) = &self.input {
+            let _ = sender.try_send(Action::Release);
+        }
+    }
+
+    pub fn hide(&self) {
+        if let Some(s) = &self.surface {
+            s.place(iced::Rectangle::default());
+        }
+    }
+
     pub fn apply(&mut self, event: Event) {
         match event {
             Event::Devices(list) => {
@@ -56,10 +81,45 @@ impl State {
             }
             Event::Stop => {
                 self.active = None;
-                self.live = false;
+                self.release();
+                self.hide();
+                self.size = None;
+                self.surface = None;
+                self.input = None;
                 self.error = None
             }
-            Event::Live(epoch) if epoch == self.epoch && self.active.is_some() => self.live = true,
+            Event::Connected(epoch, surface, input)
+                if epoch == self.epoch && self.active.is_some() =>
+            {
+                self.surface = Some(surface);
+                self.input = Some(input);
+            }
+            Event::Live(epoch, size) if epoch == self.epoch && self.active.is_some() => {
+                self.release();
+                self.size = Some(size);
+            }
+            Event::Quality(scaled) if self.scaled != scaled => {
+                self.scaled = scaled;
+                if let Some(id) = self.active.as_ref().map(|p| p.id) {
+                    self.apply(Event::Stop);
+                    self.apply(Event::Start(id));
+                }
+            }
+            Event::Send(generation, action)
+                if generation == self.input_epoch && self.size.is_some() =>
+            {
+                if let Some(sender) = &self.input {
+                    // Leave room for a release if a fast trackpad floods the socket.
+                    if sender.capacity() <= 2
+                        && matches!(action, Action::Move(_) | Action::Scroll(..))
+                    {
+                        return;
+                    }
+                    if sender.try_send(action).is_err() {
+                        self.apply(Event::End(self.epoch, Err(Failure::Device)));
+                    }
+                }
+            }
             Event::End(epoch, result) if epoch == self.epoch && self.active.is_some() => {
                 self.apply(Event::Stop);
                 self.error = result.err();
@@ -101,12 +161,16 @@ impl Hub {
             return monitor;
         };
         let epoch = self.mirror.epoch;
+        let native = !self.mirror.scaled;
         let video = Subscription::run_with_id(
             ("usb-video", epoch),
             iced::stream::channel(1, move |mut output| async move {
-                let result = play(phone, || {
-                    output.try_send(Message::Mirror(Event::Live(epoch))).is_ok()
-                })
+                let result = play(
+                    phone,
+                    native,
+                    |event| output.try_send(Message::Mirror(event)).is_ok(),
+                    epoch,
+                )
                 .await;
                 let _ = output
                     .send(Message::Mirror(Event::End(epoch, result)))
@@ -117,31 +181,47 @@ impl Hub {
     }
 }
 
-async fn play(phone: Phone, mut live: impl FnMut() -> bool) -> Result<(), Failure> {
-    let mut stream = phone.connect().await?;
+async fn play(
+    phone: Phone,
+    native: bool,
+    mut notify: impl FnMut(Event) -> bool,
+    epoch: u64,
+) -> Result<(), Failure> {
+    let mut stream = phone.connect_with_limit(native).await?;
+    let control = stream.take_controller().ok_or(Failure::Server)?;
     let mut player = player::Player::new()?;
-    let mut started = false;
-    let deadline = tokio::time::sleep(Duration::from_secs(8));
-    tokio::pin!(deadline);
-    let mut check = tokio::time::interval(Duration::from_millis(150));
-    loop {
-        // A partial header must survive the close check, including on a static screen.
-        let read = stream.next_packet();
-        tokio::pin!(read);
-        let packet = loop {
-            tokio::select! {
-                biased;
-                _ = &mut deadline, if !started => return Err(Failure::Timeout),
-                _ = check.tick() => if player.closed() { return Ok(()) },
-                result = &mut read => break result?,
+    let (tx, rx) = mpsc::channel(64);
+    if !notify(Event::Connected(epoch, player.surface.clone(), tx)) {
+        return Ok(());
+    }
+    let video = async {
+        let mut pending = None;
+        let mut first = true;
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(8);
+        loop {
+            let packet = if first {
+                tokio::time::timeout_at(deadline, stream.next_packet())
+                    .await
+                    .map_err(|_| Failure::Timeout)??
+            } else {
+                stream.next_packet().await?
+            };
+            if let Packet::Size(w, h) = packet {
+                pending = Some((w, h));
             }
-        };
-        if player.submit(packet).await? && !started {
-            if !live() {
-                return Ok(());
+            if player.submit(packet).await?
+                && let Some(size) = pending.take()
+            {
+                if !notify(Event::Live(epoch, size)) {
+                    return Ok(());
+                }
+                first = false;
             }
-            started = true;
         }
+    };
+    tokio::select! {
+        result = video => result,
+        result = control.run(rx) => result,
     }
 }
 
@@ -159,6 +239,29 @@ mod tests {
     }
 
     #[test]
+    fn quality_switch_and_rotation_discard_stale_input() {
+        let mut s = State::default();
+        s.apply(Event::Devices(Some(vec![phone(1, Status::Ready)])));
+        s.apply(Event::Start(1));
+        let original = s.epoch;
+        s.apply(Event::Live(original, (1080, 2400)));
+        let first = s.input_epoch;
+        s.apply(Event::Quality(true));
+        assert!(s.size.is_none() && s.active.is_some());
+        s.apply(Event::End(original, Err(Failure::Device)));
+        s.apply(Event::Live(s.epoch, (864, 1920)));
+        let portrait = s.input_epoch;
+        s.apply(Event::Live(s.epoch, (1920, 864)));
+        let (tx, mut rx) = mpsc::channel(8);
+        s.input = Some(tx);
+        for generation in [first, portrait, s.input_epoch] {
+            s.apply(Event::Send(generation, Action::Key(4)));
+        }
+        assert!(matches!(rx.try_recv(), Ok(Action::Key(4))));
+        assert!(rx.try_recv().is_err());
+    }
+
+    #[test]
     fn authorization_and_replug_require_an_explicit_start() {
         let mut s = State::default();
         s.apply(Event::Devices(Some(vec![phone(1, Status::Unauthorized)])));
@@ -170,16 +273,16 @@ mod tests {
         let epoch = s.epoch;
         s.apply(Event::Start(1));
         assert_eq!(s.epoch, epoch);
-        s.apply(Event::Live(epoch));
-        assert!(s.live);
+        s.apply(Event::Live(epoch, (1080, 2400)));
+        assert!(s.size.is_some());
         s.apply(Event::Devices(Some(vec![phone(2, Status::Ready)])));
-        assert!(!s.live && s.active.is_none());
+        assert!(s.size.is_none() && s.active.is_none());
         s.apply(Event::Start(1));
         assert!(s.active.is_none());
         s.apply(Event::Start(2));
-        s.apply(Event::Live(epoch));
+        s.apply(Event::Live(epoch, (1080, 2400)));
         s.apply(Event::End(epoch, Err(Failure::Device)));
-        assert!(!s.live && s.error.is_none());
+        assert!(s.size.is_none() && s.error.is_none());
         assert_eq!(s.active.as_ref().unwrap().id, 2);
         s.apply(Event::Devices(None));
         assert!(s.active.is_none());
@@ -195,7 +298,7 @@ mod tests {
         s.apply(Event::Start(1));
         assert!(s.error.is_none());
         s.apply(Event::Stop);
-        s.apply(Event::Live(s.epoch));
-        assert!(s.active.is_none() && !s.live);
+        s.apply(Event::Live(s.epoch, (1080, 2400)));
+        assert!(s.active.is_none() && s.size.is_none());
     }
 }

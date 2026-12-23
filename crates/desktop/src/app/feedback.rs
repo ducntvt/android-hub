@@ -311,6 +311,8 @@ impl Hub {
     }
     pub(super) fn modal_transition(&mut self, was_open: bool) {
         if self.modal_open() && !was_open {
+            #[cfg(target_os = "macos")]
+            self.mirror.release();
             self.modal_return_focus = self.input_focus.as_ref().and_then(|id| {
                 let d = self.displays.get(id)?;
                 Some((id.clone(), d.pid, d.session.input_generation()?))

@@ -40,7 +40,13 @@ impl Language {
             "Cắm cáp và bật Gỡ lỗi USB" => "Connect a cable and enable USB debugging",
             "Cho phép gỡ lỗi trên điện thoại" => "Allow debugging on the phone",
             "Ngoại tuyến · Cắm lại cáp" => "Offline · Reconnect cable",
-            "Đang chiếu · Chỉ xem" => "Mirroring · View only",
+            "Đang chiếu" => "Mirroring",
+            "Gốc" => "Native",
+            "Mượt" => "Smooth",
+            "Dừng chiếu" => "Stop mirroring",
+            "Bấm để chạm và nhập phím · Kéo để vuốt · Chuột phải để quay lại" => {
+                "Click to tap and type · Drag to swipe · Right-click to go back"
+            }
             "Dừng" => "Stop",
             "Chiếu" => "Mirror",
             "Mất kết nối USB. Hãy cắm lại cáp." => {

@@ -4,6 +4,21 @@ use feedback::Kind;
 
 impl Hub {
     pub(super) fn update(&mut self, message: Message) -> Task<Message> {
+        #[cfg(target_os = "macos")]
+        if self.mirror.active.is_some() && !self.modal_open() {
+            match message {
+                Message::ReleaseInputs => self.mirror.release(),
+                Message::FocusNext(_)
+                | Message::OpenPreferences
+                | Message::FocusSearch
+                | Message::Create
+                | Message::SetSplit(_)
+                | Message::ToggleSidebar
+                | Message::ApkHover(_)
+                | Message::DropApk(_) => return Task::none(),
+                _ => (),
+            }
+        }
         if let Message::CancelApkTransfer(epoch) = message {
             if epoch == self.command_epoch
                 && let Some(control) = &self.apk_transfer
@@ -47,7 +62,12 @@ impl Hub {
                 if !self.quit_requested
                     && (!matches!(event, mirror::Event::Start(_)) || !self.modal_open())
                 {
-                    self.mirror.apply(event);
+                    if matches!(event, mirror::Event::Start(_)) {
+                        self.release_inputs();
+                    }
+                    if !matches!(event, mirror::Event::Send(..)) || !self.modal_open() {
+                        self.mirror.apply(event);
+                    }
                 }
                 return Task::none();
             }

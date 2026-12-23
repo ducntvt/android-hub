@@ -33,7 +33,7 @@ pub(super) fn section(hub: &Hub) -> Element<'_, Message> {
                 let status = match p.status {
                     Status::Unauthorized => "Cho phép gỡ lỗi trên điện thoại",
                     Status::Offline => "Ngoại tuyến · Cắm lại cáp",
-                    Status::Ready if active && state.live => "Đang chiếu · Chỉ xem",
+                    Status::Ready if active && state.size.is_some() => "Đang chiếu",
                     Status::Ready if active => "Đang kết nối…",
                     Status::Ready => "Sẵn sàng",
                 };
@@ -73,4 +73,77 @@ pub(super) fn section(hub: &Hub) -> Element<'_, Message> {
         })));
     }
     container(body).padding([8, 4]).into()
+}
+
+pub(super) fn stage<'a>(
+    hub: &'a Hub,
+    phone: &'a android_hub_infrastructure::mirror::Phone,
+) -> Element<'a, Message> {
+    use crate::app::mirror;
+    use android_hub_infrastructure::mirror::Action;
+    let state = &hub.mirror;
+    let lang = hub.language;
+    let dimensions = state
+        .size
+        .map(|(w, h)| format!("{w} × {h}"))
+        .unwrap_or_else(|| lang.tr("Đang kết nối…").to_owned());
+    let quality = |scaled, label| {
+        tool(lang.tr(label), Message::Mirror(Event::Quality(scaled))).style(
+            if state.scaled == scaled {
+                primary
+            } else {
+                quiet
+            },
+        )
+    };
+    let nav = |icon, label, code| {
+        let msg = Message::Mirror(Event::Send(state.input_epoch, Action::Key(code)));
+        hint(
+            icon_tool(icon, msg.clone())
+                .style(quiet)
+                .on_press_maybe(state.size.is_some().then_some(msg)),
+            lang.tr(label),
+            iced::widget::tooltip::Position::Bottom,
+        )
+    };
+    let tools = row![
+        icon(Icon::Device),
+        heading_text(phone.label.clone(), SECTION),
+        text(dimensions).size(LABEL).style(secondary_text),
+        Space::with_width(Length::Fill),
+        quality(false, "Gốc"),
+        quality(true, "Mượt"),
+        Space::with_width(10),
+        nav(Icon::Back, "Quay lại", 4),
+        nav(Icon::Home, "Màn hình chính", 3),
+        nav(Icon::Recent, "Ứng dụng gần đây", 187),
+        Space::with_width(10),
+        tool(lang.tr("Dừng chiếu"), Message::Mirror(Event::Stop))
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center);
+    let display: Element<'a, Message> = if state.size.is_some() {
+        mirror::screen(state)
+    } else {
+        container(muted(lang.tr("Đang kết nối…")))
+            .center_x(Length::Fill)
+            .center_y(Length::Fill)
+            .into()
+    };
+    column![
+        container(tools).padding([10, 18]),
+        horizontal_rule(1),
+        container(display)
+            .padding(8)
+            .width(Length::Fill)
+            .height(Length::Fill),
+        container(
+            text(lang.tr("Bấm để chạm và nhập phím · Kéo để vuốt · Chuột phải để quay lại"))
+                .size(CAPTION)
+                .style(secondary_text)
+        )
+        .center_x(Length::Fill)
+        .padding([6, 12])
+    ]
+    .into()
 }

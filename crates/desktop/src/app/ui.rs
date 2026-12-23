@@ -203,6 +203,13 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             .center_y(Length::Fill)
             .into();
     }
+    #[cfg(target_os = "macos")]
+    if let Some(phone) = &hub.mirror.active {
+        if !hub.modal_open() {
+            return phones::stage(hub, phone);
+        }
+        hub.mirror.hide();
+    }
     let available = !hub.busy && !hub.stale;
     let mut devices = column![].spacing(3);
     #[cfg(target_os = "macos")]

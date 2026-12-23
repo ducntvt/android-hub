@@ -1,5 +1,7 @@
-//! Read-only USB display. No host forwards, no TCP listener or default-device selection.
+//! USB display and input. No host forwards, no TCP listener or default-device selection.
+mod control;
 use crate::{Backend, adb};
+pub use control::{Action, Controller, Point};
 use futures_util::StreamExt;
 use radb::{
     AdbDevice,
@@ -113,12 +115,16 @@ pub enum Failure {
 
 pub struct Stream {
     video: TcpStream,
+    controller: Option<Controller>,
     // Closing the shell and video socket ends our server. scrcpy unlinks its own jar.
     _shell: TcpStream,
     packet: Vec<u8>,
 }
 impl Phone {
     pub async fn connect(&self) -> Result<Stream, Failure> {
+        self.connect_with_limit(false).await
+    }
+    pub async fn connect_with_limit(&self, native: bool) -> Result<Stream, Failure> {
         timeout(Duration::from_secs(12), async {
             let client = adb::client().ok_or(Failure::Device)?;
             let current = phones(client.devices_long().await.map_err(|_| Failure::Device)?);
@@ -126,13 +132,13 @@ impl Phone {
                 return Err(Failure::Device);
             }
             let device = client.device_by_transport_id(self.id);
-            start(&device).await
+            start(&device, native).await
         })
         .await
         .map_err(|_| Failure::Timeout)?
     }
 }
-async fn start(device: &AdbDevice) -> Result<Stream, Failure> {
+async fn start(device: &AdbDevice, native: bool) -> Result<Stream, Failure> {
     let random = std::collections::hash_map::RandomState::new();
     let id = random.hash_one(std::process::id()) & 0x7fff_ffff;
     let path = format!("/data/local/tmp/hub-{id:08x}.jar");
@@ -143,8 +149,9 @@ async fn start(device: &AdbDevice) -> Result<Stream, Failure> {
     if count != SERVER.len() {
         return Err(Failure::Server);
     }
+    let max_size = if native { 0 } else { 1920 };
     let script = format!(
-        "CLASSPATH={path} exec app_process / com.genymobile.scrcpy.Server 5.2 scid={id:08x} tunnel_forward=true audio=false control=false send_device_meta=false video_codec=h264 max_size=1920 max_fps=60 video_bit_rate=12000000 video_codec_options=i-frame-interval=1 log_level=error"
+        "CLASSPATH={path} exec app_process / com.genymobile.scrcpy.Server 5.2 scid={id:08x} tunnel_forward=true audio=false control=true clipboard_autosync=false power_on=false send_device_meta=false video_codec=h264 max_size={max_size} max_fps=60 video_bit_rate=12000000 video_codec_options=i-frame-interval=1 log_level=error"
     );
     let mut shell = device
         .shell_stream(script)
@@ -167,16 +174,31 @@ async fn start(device: &AdbDevice) -> Result<Stream, Failure> {
             }
         }
     };
-    let mut magic = [0; 5];
+    // In forward mode the server sends a dummy byte, then blocks until the
+    // second socket connects. Waiting for the codec before control deadlocks.
+    if video.read_u8().await.map_err(|_| Failure::Server)? != 0 {
+        return Err(Failure::Video);
+    }
+    let mut control = device
+        .open_transport(None)
+        .await
+        .map_err(|_| Failure::Device)?;
+    control
+        .send_cmd_then_check_okay(&service)
+        .await
+        .map_err(|_| Failure::Server)?;
+    control.set_nodelay(true).map_err(|_| Failure::Device)?;
+    let mut magic = [0; 4];
     video
         .read_exact(&mut magic)
         .await
         .map_err(|_| Failure::Server)?;
-    if &magic != b"\0h264" {
+    if &magic != b"h264" {
         return Err(Failure::Video);
     }
     Ok(Stream {
         video,
+        controller: Some(Controller::new(control)),
         _shell: shell,
         packet: Vec::new(),
     })
@@ -189,6 +211,9 @@ pub enum Packet<'a> {
     Frame { key: bool, bytes: &'a [u8] },
 }
 impl Stream {
+    pub fn take_controller(&mut self) -> Option<Controller> {
+        self.controller.take()
+    }
     pub async fn next_packet(&mut self) -> Result<Packet<'_>, Failure> {
         read_packet(&mut self.video, &mut self.packet).await
     }

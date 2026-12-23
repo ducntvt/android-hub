@@ -2,25 +2,23 @@
 // AVFoundation sample queue, which decodes compressed video without RGBA readback.
 #import <AppKit/AppKit.h>
 #import <AVFoundation/AVFoundation.h>
+#import <QuartzCore/QuartzCore.h>
 
-// Keep the Hub's own window as NSApplication.mainWindow for its sizing policy.
-@interface HubVideoWindow : NSWindow
+// The host is an AppKit subview of the Iced content view. All pointer events
+// pass through to the same Canvas that supplies its logical bounds.
+@interface HubVideoView : NSView
 @end
-@implementation HubVideoWindow
-- (BOOL)canBecomeMainWindow { return NO; }
+@implementation HubVideoView
+- (NSView *)hitTest:(NSPoint)point { return nil; }
 @end
 
-@interface HubMirror : NSObject <NSWindowDelegate>
-@property(nonatomic,strong) NSWindow *window;
+@interface HubMirror : NSObject
+@property(nonatomic,strong) HubVideoView *view;
 @property(nonatomic,strong) AVSampleBufferDisplayLayer *layer;
-@property(atomic) BOOL closed;
 @property(nonatomic) CMVideoFormatDescriptionRef format;
 @end
 
 @implementation HubMirror
-- (void)windowWillClose:(NSNotification *)notification {
-    self.closed = YES;
-}
 - (void)dealloc {
     if (_format) CFRelease(_format);
 }
@@ -37,47 +35,37 @@ void *hub_player_new(void) {
 
 void hub_player_drop(void *handle) {
     HubMirror *player = (__bridge_transfer HubMirror *)handle;
-    player.closed = YES;
     dispatch_async(dispatch_get_main_queue(), ^{
-        player.window.delegate = nil;
-        [player.window close];
-        player.window = nil;
+        [player.view removeFromSuperview];
+        player.view = nil;
     });
 }
 
-bool hub_player_closed(void *handle) {
-    return ((__bridge HubMirror *)handle).closed;
-}
-
-void hub_player_size(void *handle, unsigned width, unsigned height) {
+void hub_player_place(void *handle, double x, double y, double width, double height) {
     HubMirror *player = (__bridge HubMirror *)handle;
-    dispatch_async(dispatch_get_main_queue(), ^{
-        if (player.closed) return;
-        NSScreen *screen = player.window.screen ?: NSScreen.mainScreen;
-        NSRect area = screen.visibleFrame;
-        CGFloat scale = MIN(1, MIN(area.size.width * .78 / width, area.size.height * .78 / height));
-        NSSize size = NSMakeSize(round(width * scale), round(height * scale));
-        if (!player.window) {
-            NSWindowStyleMask style = NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
-                NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable;
-            NSWindow *window = [[HubVideoWindow alloc] initWithContentRect:(NSRect){NSZeroPoint,size}
-                styleMask:style backing:NSBackingStoreBuffered defer:NO];
-            window.releasedWhenClosed = NO;
-            window.delegate = player;
-            window.title = @"Android Hub · USB";
-            window.backgroundColor = NSColor.blackColor;
-            window.contentView.layer = player.layer;
-            window.contentView.wantsLayer = YES;
-            window.collectionBehavior = NSWindowCollectionBehaviorFullScreenPrimary;
-            player.window = window;
-            [window center];
-            [window makeKeyAndOrderFront:nil];
-        } else if (!(player.window.styleMask & NSWindowStyleMaskFullScreen)) {
-            [player.window setContentSize:size];
-            [player.window setFrame:[player.window constrainFrameRect:player.window.frame toScreen:screen] display:YES];
+    void (^place)(void) = ^{
+        if (width <= 0 || height <= 0) {
+            player.view.hidden = YES;
+            return;
         }
-        player.window.contentAspectRatio = NSMakeSize(width,height);
-    });
+        NSView *parent = player.view.superview ?: NSApp.mainWindow.contentView;
+        if (!parent) return;
+        NSRect frame = NSMakeRect(x, parent.isFlipped ? y : parent.bounds.size.height - y - height,
+                                  width, height);
+        if (!player.view) {
+            player.view = [[HubVideoView alloc] initWithFrame:frame];
+            player.view.layer = player.layer;
+            player.view.wantsLayer = YES;
+            [parent addSubview:player.view positioned:NSWindowAbove relativeTo:nil];
+        }
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        if (!NSEqualRects(player.view.frame, frame)) player.view.frame = frame;
+        player.view.hidden = NO;
+        [CATransaction commit];
+    };
+    if (NSThread.isMainThread) place();
+    else dispatch_async(dispatch_get_main_queue(), place);
 }
 
 bool hub_player_format(void *handle, const uint8_t *sps, size_t slen, const uint8_t *pps, size_t plen) {

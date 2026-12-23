@@ -38,12 +38,16 @@ installation is required.
    **Build number** seven times and confirm on the phone.
 2. Enable **Developer options → USB debugging**. Connect the unlocked phone
    and approve debugging only for a Mac you trust.
-3. Choose **Mirror** beside the device under **USB phones**. Stop with **Stop**,
-   close the video window or unplug the phone. Disable debugging when finished.
+3. Choose **Mirror** under **USB phones**. Click the picture in Hub to tap
+   and focus the keyboard (basic ASCII), drag to swipe, scroll with the wheel
+   and right-click to go back. Choose **Stop mirroring** or unplug to end.
+   Disable USB debugging when finished.
 
-Hub runs a temporary scrcpy-server 5.2 over ADB. Video is H.264 with a 1920 px
-long-edge cap, up to 60 fps and a 12 Mbps target. Actual rates vary by phone
-and content. Mirroring is view-only for one phone at a time, without audio.
+**Native** requests the phone's current resolution. **Smooth** caps the long
+edge at 1920 px. Hub shows the received dimensions and fits the picture to the
+window while preserving its aspect ratio. Hub runs a temporary scrcpy-server
+5.2 over ADB for one phone at a time (H.264, up to 60 fps, 12 Mbps target,
+no audio or automatic clipboard sync). Actual rates vary by phone and content.
 Protected content may be black. If detection fails, check the cable, debugging
 authorization, Samsung USB policy and the default local ADB server.
 
