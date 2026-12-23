@@ -6,6 +6,8 @@ publish.workspace = true
 
 [dependencies]
 android-hub-domain.workspace = true
+radb = "=0.3.0"
+futures-util = "0.3"
 serde_json.workspace = true
 serde.workspace = true
 sha2.workspace = true

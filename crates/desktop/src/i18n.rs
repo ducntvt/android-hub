@@ -980,6 +980,15 @@ impl Language {
             "Đang mở Android trong Hub…" => "Opening Android in Hub…",
             "Đang dừng máy…" => "Stopping device…",
             "Đang lưu cấu hình…" => "Saving settings…",
+            "APK đã thay đổi; hãy chọn lại" => "The APK changed. Select it again.",
+            "Không gửi được APK" => "Could not upload the APK",
+            "Không đọc được APK" => "Could not read the APK",
+            "Không xác nhận được kết quả cài APK" => {
+                "Could not confirm the installation result"
+            }
+            "Cài APK quá thời gian; kiểm tra ứng dụng trong Android" => {
+                "Installation timed out. Check the app in Android."
+            }
             "Đang cài APK…" => "Installing APK…",
             "Đang tải…" => "Loading…",
             "Máy đã thay đổi; hãy xác nhận lưu trữ lại" => {

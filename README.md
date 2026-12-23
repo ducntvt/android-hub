@@ -100,6 +100,12 @@ The default build uses an optimized development profile. For a release build,
 run `bash scripts/package-release.sh`. The script writes the app, ZIP and DMG to `dist/v<version>-macos-arm64/`.
 Use `ANDROID_HUB_ROOT` to isolate test data as described in the [setup guide](docs/SETUP.md).
 
+Hub uses radb with the local Google ADB server for boot checks, diagnostics, display
+settings, scrolling and APK uploads. You can cancel an upload before installation
+starts. Hub refuses to replace an installed package. Set `ANDROID_HUB_ADB=cli` to
+use the SDK client instead. Custom ADB server settings also select the CLI.
+Upload progress and cancellation require the native client.
+
 </details>
 
 <details>

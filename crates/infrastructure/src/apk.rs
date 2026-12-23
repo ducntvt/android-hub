@@ -1,9 +1,11 @@
 //! Single-file APK installation into an explicitly selected, verified engine.
+mod transfer;
 use crate::{Backend, Snapshot};
 use std::{
     path::{Path, PathBuf},
     process::Command,
 };
+pub use transfer::{ApkStage, ApkTransfer};
 
 fn apk_path(path: &Path) -> Result<PathBuf, String> {
     if !path
@@ -44,10 +46,49 @@ impl Backend {
         expected_pid: u32,
         path: &Path,
     ) -> Result<Snapshot, String> {
+        let bytes = apk_path(path)?.metadata().map_err(crate::err)?.len();
+        self.install_apk_with_progress(id, expected_pid, path, bytes, &ApkTransfer::default())
+    }
+
+    pub fn install_apk_with_progress(
+        &self,
+        id: &str,
+        expected_pid: u32,
+        path: &Path,
+        bytes: u64,
+        transfer: &ApkTransfer,
+    ) -> Result<Snapshot, String> {
         let _guard = self.lock()?;
         let path = apk_path(path)?;
+        if path.metadata().map_err(crate::err)?.len() != bytes {
+            return Err("APK đã thay đổi; hãy chọn lại".into());
+        }
         let p = self.existing(id)?;
         same_engine(&self.snapshot()?, id, expected_pid)?;
+        if crate::adb::client().is_some() {
+            // The synchronous SDK facade is also used by async QA tools.
+            // Never nest block_on inside their runtime.
+            std::thread::scope(|scope| {
+                std::thread::Builder::new()
+                    .name("apk-transfer".into())
+                    .spawn_scoped(scope, || {
+                        tokio::runtime::Builder::new_current_thread()
+                            .enable_all()
+                            .build()
+                            .map_err(crate::err)?
+                            .block_on(transfer.install(self, &p, expected_pid, &path, bytes))
+                    })
+                    .map_err(crate::err)?
+                    .join()
+                    .map_err(|_| "Không xác nhận được kết quả cài APK")?
+            })?;
+            return self
+                .snapshot()
+                .map_err(|e| format!("APK đã cài, nhưng chưa làm mới được trạng thái: {e}"));
+        }
+        if !transfer.advance(ApkStage::Installing) {
+            return Err("Đã hủy".into());
+        }
         let adb = self.sdk.join("platform-tools/adb");
         let serial = format!("emulator-{}", p.port);
         let mut identity = Command::new(&adb);

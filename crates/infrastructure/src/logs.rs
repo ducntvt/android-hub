@@ -77,7 +77,6 @@ impl Backend {
         pid: Option<u32>,
         source: LogSource,
     ) -> Result<String, String> {
-        use tokio::io::AsyncReadExt;
         if source == LogSource::Engine {
             let backend = self.clone();
             let profile = profile.clone();
@@ -93,41 +92,14 @@ impl Backend {
             } else {
                 "default"
             };
-            let mut child = tokio::process::Command::new(self.sdk.join("platform-tools/adb"))
-                .args([
-                    "-t",
-                    &transport,
-                    "shell",
-                    "-T",
-                    "logcat",
-                    "-b",
-                    buffer,
-                    "-v",
-                    "threadtime",
-                    "-t",
-                    &MAX_LINES.to_string(),
-                ])
-                .stdin(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .stdout(std::process::Stdio::piped())
-                .kill_on_drop(true)
-                .spawn()
-                .map_err(err)?;
-            let mut stdout = child.stdout.take().ok_or("No logcat output")?;
+            let script = format!("logcat -b {buffer} -v threadtime -t {MAX_LINES}");
+            let mut shell = crate::adb::Shell::open(self, &transport, &script).await?;
             let mut bytes = Vec::new();
-            let mut chunk = [0; 8192];
-            loop {
-                let n = stdout.read(&mut chunk).await.map_err(err)?;
-                if n == 0 {
-                    break;
-                }
-                bytes.extend_from_slice(&chunk[..n]);
+            while let Some(chunk) = shell.next().await? {
+                bytes.extend_from_slice(&chunk);
                 if bytes.len() > MAX_BYTES * 2 {
                     bytes.drain(..bytes.len() - MAX_BYTES);
                 }
-            }
-            if !child.wait().await.map_err(err)?.success() {
-                return Err("Logcat unavailable".into());
             }
             self.probe_engine(profile, pid).await?;
             Ok(tail(&bytes))

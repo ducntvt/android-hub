@@ -147,7 +147,7 @@ fn next_boot_delay(elapsed: Duration, observed: bool) -> Duration {
     }
 }
 
-/// Subscription cancellation drops observe_boot and kills its current child.
+/// Subscription cancellation drops observe_boot and closes the socket or kills the child.
 /// No readiness polling remains after success or the two-minute observation cap.
 pub(super) fn boot_updates(
     backend: Backend,
@@ -157,15 +157,25 @@ pub(super) fn boot_updates(
     compact_on_ready: bool,
 ) -> impl iced::futures::Stream<Item = Message> {
     iced::futures::stream::unfold(
-        (backend, profile, Instant::now(), Duration::ZERO, false),
-        move |(backend, profile, since, delay, finished)| async move {
+        (
+            backend,
+            profile,
+            Instant::now(),
+            Duration::ZERO,
+            false,
+            false,
+        ),
+        move |(backend, profile, since, delay, finished, retry)| async move {
             if finished {
                 return None;
             }
-            if !delay.is_zero() {
+            if retry {
+                backend.wait_for_boot_retry(profile.port, delay).await;
+            } else if !delay.is_zero() {
                 tokio::time::sleep(delay).await;
             }
             let result = backend.observe_boot(&profile, pid).await;
+            let retry = result.is_err();
             let delay = next_boot_delay(since.elapsed(), result.is_ok());
             let complete = result.as_ref().is_ok_and(|v| v.completed);
             let expired = since.elapsed() >= Duration::from_secs(120);
@@ -185,7 +195,7 @@ pub(super) fn boot_updates(
             };
             Some((
                 message,
-                (backend, profile, since, delay, complete || expired),
+                (backend, profile, since, delay, complete || expired, retry),
             ))
         },
     )

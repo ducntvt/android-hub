@@ -98,7 +98,8 @@ pub(crate) fn run() -> iced::Result {
                 } else {
                     Subscription::none()
                 },
-                if hub.sdk_setup.is_some()
+                if hub.apk_transfer.is_some()
+                    || hub.sdk_setup.is_some()
                     || matches!(hub.release, super::releases::State::Downloading(..))
                 {
                     iced::time::every(Duration::from_millis(200)).map(|_| Message::LoadingTick)
