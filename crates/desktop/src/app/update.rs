@@ -5,15 +5,12 @@ use feedback::Kind;
 impl Hub {
     pub(super) fn update(&mut self, message: Message) -> Task<Message> {
         #[cfg(target_os = "macos")]
-        if self.mirror.active.is_some() && !self.modal_open() {
-            match message {
-                Message::SetSplit(_)
-                | Message::SplitView
-                | Message::ToggleSettings
-                | Message::ApkHover(_)
-                | Message::DropApk(_) => return Task::none(),
-                _ => (),
-            }
+        if self.usb_phone().is_some()
+            && !self.split
+            && !self.modal_open()
+            && matches!(message, Message::ApkHover(_) | Message::DropApk(_))
+        {
+            return Task::none();
         }
         if let Message::CancelApkTransfer(epoch) = message {
             if epoch == self.command_epoch
@@ -54,18 +51,66 @@ impl Hub {
         }
         match message {
             #[cfg(target_os = "macos")]
+            Message::UsbTool(tool) => return self.usb_tool(tool),
+            #[cfg(target_os = "macos")]
             Message::Mirror(event) => {
-                if !self.quit_requested
-                    && (!matches!(event, mirror::Event::Start(_)) || !self.modal_open())
+                use mirror::Event;
+                if self.quit_requested
+                    || (self.modal_open()
+                        && !matches!(
+                            event,
+                            Event::Devices(_)
+                                | Event::Version(..)
+                                | Event::Connected(..)
+                                | Event::Live(..)
+                                | Event::End(..)
+                                | Event::Stop
+                        ))
                 {
-                    if matches!(event, mirror::Event::Start(_)) {
-                        self.release_inputs();
-                    }
-                    if !matches!(event, mirror::Event::Send(..)) || !self.modal_open() {
-                        self.mirror.apply(event);
+                    return Task::none();
+                }
+                let was_usb = self.usb_phone().is_some();
+                if matches!(event, Event::Start(_) | Event::Select(_) | Event::Leave) {
+                    self.release_inputs();
+                    self.device_menu = None;
+                }
+                if let Event::Send(epoch, android_hub_infrastructure::mirror::Action::Down(_)) =
+                    &event
+                    && *epoch == self.mirror.input_epoch
+                    && self.input_focus.is_some()
+                {
+                    self.release_emulator_inputs();
+                }
+                let mut tasks = Vec::new();
+                if let Event::Devices(Some(list)) = &event {
+                    for p in list
+                        .iter()
+                        .filter(|p| {
+                            p.status == android_hub_infrastructure::mirror::Status::Ready
+                                && self.mirror.phone(p.id) != Some(*p)
+                        })
+                        .cloned()
+                    {
+                        tasks.push(Task::perform(
+                            async move {
+                                let v = p.android_version().await;
+                                (p, v)
+                            },
+                            |(p, v)| Message::Mirror(Event::Version(p, v)),
+                        ));
                     }
                 }
-                return Task::none();
+                if matches!(event, Event::Start(_))
+                    && self.mirror.auto
+                    && self.mirror.active.is_none()
+                {
+                    self.mirror.options.native = true;
+                }
+                self.mirror.apply(event);
+                if was_usb != self.usb_phone().is_some() {
+                    self.sync_displays();
+                }
+                return Task::batch(tasks);
             }
             // A dialog or a canceled quit must not swallow a background result.
             Message::ReleaseFinished(state) => {
@@ -866,6 +911,7 @@ impl Hub {
                 self.history_open = false;
                 self.sdk_open = false;
                 self.storage_open = false;
+                self.release_inputs();
                 self.settings_open = !self.settings_open;
                 if self.removed_open {
                     self.clear_backup_selection();
@@ -1079,6 +1125,8 @@ impl Hub {
                     let pressed = matches!(input, Input::Mouse { down: true, .. });
                     match d.session.send_in_generation(input, generation) {
                         Ok(()) if pressed => {
+                            #[cfg(target_os = "macos")]
+                            self.mirror.release();
                             self.input_focus = Some(id.clone());
                             if !self.busy && self.selected.as_ref() != Some(&id) {
                                 self.activate_visible(id);
@@ -1256,8 +1304,8 @@ impl Hub {
             }
             Message::Select(id) if !self.busy => {
                 #[cfg(target_os = "macos")]
-                if self.mirror.active.is_some() {
-                    self.mirror.apply(mirror::Event::Stop);
+                if !self.split && self.mirror.selected.is_some() {
+                    self.mirror.apply(mirror::Event::Leave);
                 }
                 self.choose(id);
             }

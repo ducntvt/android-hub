@@ -18,6 +18,9 @@ pub enum Action {
     Release,
     Scroll(Point, i16, i16),
     Key(u32),
+    Rotate,
+    DisplayPower(bool),
+    Clipboard(String),
     Text(String),
 }
 
@@ -67,6 +70,16 @@ impl Pointer {
                 data.extend(x.to_be_bytes());
                 data.extend(y.to_be_bytes());
                 data.extend([0; 4]);
+                Some(data)
+            }
+            Action::Rotate => Some(vec![11]),
+            Action::DisplayPower(on) => Some(vec![10, u8::from(on)]),
+            Action::Clipboard(text) if (1..=131_058).contains(&text.len()) => {
+                let mut data = vec![9];
+                data.extend(0u64.to_be_bytes());
+                data.push(0); // Manual copy only, never synthesize Paste.
+                data.extend((text.len() as u32).to_be_bytes());
+                data.extend(text.as_bytes());
                 Some(data)
             }
             Action::Key(code) => {
@@ -129,6 +142,23 @@ mod tests {
         width: 1080,
         height: 2400,
     };
+    #[test]
+    fn usb_tools_use_scrcpy_52_and_do_not_auto_paste() {
+        let mut state = Pointer::default();
+        assert_eq!(state.encode(Action::Rotate).unwrap(), [11]);
+        assert_eq!(state.encode(Action::DisplayPower(false)).unwrap(), [10, 0]);
+        let data = state.encode(Action::Clipboard("Việt".into())).unwrap();
+        assert_eq!(data[0], 9);
+        assert_eq!(&data[1..10], &[0; 9]);
+        assert_eq!(&data[10..14], &6u32.to_be_bytes());
+        assert_eq!(&data[14..], "Việt".as_bytes());
+        assert!(
+            state
+                .encode(Action::Clipboard("a".repeat(131059)))
+                .is_none()
+        );
+    }
+
     #[test]
     fn touch_coordinates_pressure_and_release_follow_scrcpy_52() {
         let mut state = Pointer::default();

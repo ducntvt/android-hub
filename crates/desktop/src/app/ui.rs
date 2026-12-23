@@ -146,10 +146,53 @@ fn logo() -> iced::widget::Image {
     .height(28)
 }
 
+fn device_button(
+    hub: &Hub,
+    name: String,
+    summary: String,
+    description: &str,
+    highlight: bool,
+    msg: Option<Message>,
+) -> focus::Button<'static> {
+    let custom = gundam::enabled(hub);
+    button(
+        row![
+            if custom && highlight {
+                gundam::device_icon(true)
+            } else {
+                icon(Icon::Device)
+            },
+            column![
+                text(name).size(BODY).wrapping(text::Wrapping::WordOrGlyph),
+                hint(
+                    text(summary)
+                        .size(CAPTION)
+                        .font(if custom {
+                            iced::Font::MONOSPACE
+                        } else {
+                            iced::Font::DEFAULT
+                        })
+                        .style(secondary_text),
+                    description,
+                    iced::widget::tooltip::Position::Right
+                )
+            ]
+            .spacing(3)
+            .width(Length::Fill)
+        ]
+        .spacing(GAP)
+        .align_y(Alignment::Center),
+    )
+    .width(Length::Fill)
+    .padding([10, 12])
+    .style(quiet)
+    .on_press_maybe(msg)
+}
+
 pub fn view(hub: &Hub) -> Element<'_, Message> {
     let lang = hub.language;
     #[cfg(target_os = "macos")]
-    let mirroring = hub.mirror.active.is_some();
+    let mirroring = hub.usb_phone().is_some();
     #[cfg(not(target_os = "macos"))]
     let mirroring = false;
     #[cfg(target_os = "macos")]
@@ -216,7 +259,10 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
     let mut devices = column![].spacing(3);
     #[cfg(target_os = "macos")]
     {
-        devices = devices.push(phones::section(hub)).push(horizontal_rule(1));
+        devices = devices
+            .push(phones::section(hub))
+            .push(horizontal_rule(1))
+            .push(container(text(lang.tr("Máy ảo")).size(LABEL)).padding([8, 4]));
     }
     let mut found = false;
     let query = hub.search.trim().to_lowercase();
@@ -227,7 +273,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             .filter(|p| p.name.to_lowercase().contains(&query))
         {
             found = true;
-            let selected = !mirroring && hub.selected.as_ref() == Some(&p.id);
+            let selected = (!mirroring || hub.split) && hub.selected.as_ref() == Some(&p.id);
             let (phase, ready) = compact_device_phase(hub, &p.id);
             let summary = match state.android_versions.get(&p.id) {
                 Some(version) => format!(
@@ -237,40 +283,14 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
                 None => phase.to_owned(),
             };
             let stopped = state.runtime.get(&p.id).is_none_or(|r| r.pid.is_none());
-            let selection = button(
-                row![
-                    if gundam::enabled(hub) && (ready || selected) {
-                        gundam::device_icon(ready)
-                    } else {
-                        icon(Icon::Device)
-                    },
-                    column![
-                        text(hub.device_label(p))
-                            .size(BODY)
-                            .wrapping(text::Wrapping::WordOrGlyph),
-                        hint(
-                            text(summary)
-                                .size(CAPTION)
-                                .font(if gundam::enabled(hub) {
-                                    iced::Font::MONOSPACE
-                                } else {
-                                    iced::Font::DEFAULT
-                                })
-                                .style(secondary_text),
-                            &hub.device_phase(&p.id),
-                            iced::widget::tooltip::Position::Right,
-                        )
-                    ]
-                    .spacing(3)
-                    .width(Length::Fill)
-                ]
-                .spacing(GAP)
-                .align_y(Alignment::Center),
-            )
-            .width(Length::Fill)
-            .padding([10, 12])
-            .style(quiet)
-            .on_press_maybe((!hub.busy).then(|| Message::Select(p.id.clone())));
+            let selection = device_button(
+                hub,
+                hub.device_label(p),
+                summary,
+                &hub.device_phase(&p.id),
+                ready || selected,
+                (!hub.busy).then(|| Message::Select(p.id.clone())),
+            );
             let menu_open = hub.device_menu.as_ref() == Some(&p.id);
             let mut item = column![
                 row![
@@ -411,6 +431,11 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         })
         .map(|p| hub.device_label(p))
         .unwrap_or_else(|| lang.tr("Thiết bị của bạn").to_owned());
+    #[cfg(target_os = "macos")]
+    let title = hub
+        .usb_phone()
+        .map(|p| p.name().to_owned())
+        .unwrap_or(title);
     let mut toolbar_controls = row![].spacing(8).align_y(Alignment::Center);
     if !hub.workspace_focus {
         toolbar_controls = toolbar_controls.push(hint(
@@ -425,9 +450,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
     }
     toolbar_controls = toolbar_controls.push(
         heading_text(
-            if mirroring {
-                lang.tr("Thiết bị của bạn").to_owned()
-            } else if hub.split {
+            if hub.split {
                 "Android Hub".to_owned()
             } else {
                 title.clone()
@@ -436,12 +459,14 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         )
         .width(Length::Fill),
     );
-    if !mirroring
-        && !hub.split
-        && !hub.modal_open()
-        && hub.input_focus.is_some()
-        && hub.input_focus == hub.selected
-    {
+    let keyboard_focus = hub.input_focus.is_some() && hub.input_focus == hub.selected;
+    #[cfg(target_os = "macos")]
+    let keyboard_focus = if mirroring {
+        hub.mirror.focused
+    } else {
+        keyboard_focus
+    };
+    if !hub.split && !hub.modal_open() && keyboard_focus {
         toolbar_controls = toolbar_controls.push(hint(
             icon(Icon::Keyboard),
             lang.tr("Đang nhận bàn phím"),
@@ -458,10 +483,10 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         ));
     }
     #[cfg(target_os = "macos")]
-    if mirroring {
-        toolbar_controls = toolbar_controls.push(phones::controls(hub));
+    if !hub.split && hub.mirror.active.is_some() {
+        toolbar_controls = toolbar_controls.push(phones::stop(hub));
     }
-    if !hub.workspace_focus && !mirroring {
+    if !hub.workspace_focus {
         toolbar_controls = toolbar_controls.push(
             row![
                 hint(
@@ -502,7 +527,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             iced::widget::tooltip::Position::Bottom,
         ));
     }
-    if !hub.workspace_focus && !mirroring {
+    if !hub.workspace_focus {
         toolbar_controls = toolbar_controls.push(hint(
             icon_tool(Icon::Settings, Message::ToggleSettings).style(if hub.settings_open {
                 pill
@@ -545,8 +570,15 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             workspace = workspace.push(storage_usage(hub));
         } else if hub.removed_open {
             workspace = workspace.push(removed_devices(hub));
-        } else if hub.settings_open && !mirroring {
-            workspace = workspace.push(settings::view(hub));
+        } else if hub.settings_open {
+            #[cfg(target_os = "macos")]
+            let panel = match hub.usb_phone() {
+                Some(p) => phones::settings(hub, p),
+                None => settings::view(hub),
+            };
+            #[cfg(not(target_os = "macos"))]
+            let panel = settings::view(hub);
+            workspace = workspace.push(panel);
         }
     }
     let divider: Element<'_, Message> = if gundam::enabled(hub) {

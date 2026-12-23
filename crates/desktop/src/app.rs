@@ -547,6 +547,9 @@ impl Hub {
         if self.mirror.active.is_some() {
             self.mirror.release();
         }
+        self.release_emulator_inputs();
+    }
+    fn release_emulator_inputs(&mut self) {
         self.input_focus = None;
         self.input_epoch = self.input_epoch.wrapping_add(1);
         for d in self.displays.values() {
@@ -607,7 +610,13 @@ impl Hub {
         if let Some(state) = &self.state {
             self.slots.retain(&state.profiles);
         }
-        let visible = if self.split {
+        #[cfg(target_os = "macos")]
+        let usb = self.usb_phone().is_some();
+        #[cfg(not(target_os = "macos"))]
+        let usb = false;
+        let visible = if usb && !self.split {
+            Vec::new()
+        } else if self.split && !usb {
             self.slots.ids.iter().flatten().cloned().collect::<Vec<_>>()
         } else {
             self.selected.iter().cloned().collect()

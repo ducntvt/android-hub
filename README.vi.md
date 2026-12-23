@@ -38,16 +38,23 @@ hoặc cài scrcpy riêng.
    chạm **Số hiệu bản tạo** 7 lần và xác nhận trên điện thoại.
 2. Mở **Tùy chọn nhà phát triển → Gỡ lỗi USB**. Cắm cáp, mở khóa và chỉ cho phép
    gỡ lỗi với máy Mac bạn tin cậy.
-3. Trong **Điện thoại USB**, chọn **Chiếu** ở đúng thiết bị. Bấm vào hình trong
-   Hub để chạm và nhập phím (ASCII cơ bản), kéo để vuốt, lăn chuột để cuộn
-   và bấm chuột phải để quay lại. Chọn **Dừng chiếu** hoặc rút cáp để kết thúc.
-   Tắt gỡ lỗi USB khi không còn cần.
+3. Chọn điện thoại ở thanh bên rồi bấm **Bắt đầu chiếu**. Bấm vào hình để
+   chạm và nhập phím (ASCII cơ bản), kéo để vuốt, lăn chuột để cuộn và bấm
+   chuột phải để quay lại. Nút dừng chỉ kết thúc phiên chiếu.
+4. Chọn **Chia đôi** để xem điện thoại bên trái và máy ảo bên phải. Bấm vào
+   màn hình muốn điều khiển. Chọn máy ảo khác ở thanh bên để đổi ô phải.
+   Dùng menu **⋯ → Trở về máy ảo** để rời chế độ USB.
 
-**Gốc** yêu cầu độ phân giải hiện tại của điện thoại. **Mượt** giới hạn cạnh
-dài ở 1920 px. Hub hiển thị độ phân giải nhận được và giữ đúng tỷ lệ hình khi
-co giãn cửa sổ. Hub chạy tạm scrcpy-server 5.2 qua ADB cho một máy mỗi lần
-(H.264, tối đa 60 hình/giây, mục tiêu 12 Mbps, không truyền âm thanh hoặc tự
-đồng bộ clipboard). Tốc độ thực tế phụ thuộc điện thoại và nội dung.
+Trong **Cấu hình thiết bị**, **Gốc** dùng độ phân giải hiện tại, **Mượt**
+giới hạn cạnh dài ở 1920 px. **Tự động** thử Gốc trước và có thể thử lại với
+giới hạn 1920 px khi khởi tạo video thất bại. Đổi FPS, bitrate hoặc chế độ giữ
+máy thức khi sạc sẽ kết nối lại. Các tùy chọn áp dụng trong lần chạy Hub này.
+
+Hub chạy tạm scrcpy-server 5.2 qua ADB cho một điện thoại mỗi lần (H.264, tối đa
+60 hình/giây, mặc định 12 Mbps, không truyền âm thanh). Dùng thanh dưới màn hình
+để chép văn bản từ Mac theo yêu cầu, chụp PNG, xoay, điều chỉnh âm lượng hoặc
+chọn một APK. Xác nhận tên file và điện thoại trước khi cài. Hub không tự đồng
+bộ clipboard. Tắt gỡ lỗi USB khi không còn cần.
 Ứng dụng bảo vệ nội dung có thể hiện màu đen. Nếu không thấy thiết bị, kiểm tra
 cáp dữ liệu, quyền gỡ lỗi, chính sách USB của Samsung và ADB cục bộ mặc định.
 

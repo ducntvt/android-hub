@@ -120,34 +120,164 @@ pub struct Stream {
     _shell: TcpStream,
     packet: Vec<u8>,
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VideoOptions {
+    pub native: bool,
+    pub fps: u8,
+    pub mbps: u8,
+    pub stay_awake: bool,
+}
+impl Default for VideoOptions {
+    fn default() -> Self {
+        Self {
+            native: true,
+            fps: 60,
+            mbps: 12,
+            stay_awake: false,
+        }
+    }
+}
+
 impl Phone {
+    pub fn name(&self) -> &str {
+        match self.label.as_str() {
+            "SM G996B" | "SM-G996B" => "Galaxy S21+ 5G",
+            _ => &self.label,
+        }
+    }
+
+    async fn verified(&self) -> Result<AdbDevice, Failure> {
+        let client = adb::client().ok_or(Failure::Device)?;
+        let current = phones(client.devices_long().await.map_err(|_| Failure::Device)?);
+        if self.status != Status::Ready || !current.contains(self) {
+            return Err(Failure::Device);
+        }
+        Ok(client.device_by_transport_id(self.id))
+    }
+
+    pub async fn android_version(&self) -> Option<String> {
+        timeout(Duration::from_secs(3), async {
+            let v = self
+                .verified()
+                .await
+                .ok()?
+                .shell_trim("getprop ro.build.version.release")
+                .await
+                .ok()?;
+            (!v.is_empty() && v.len() <= 12 && v.bytes().all(|b| b.is_ascii_digit() || b == b'.'))
+                .then_some(v)
+        })
+        .await
+        .ok()
+        .flatten()
+    }
+
+    pub async fn screenshot(&self) -> Result<Vec<u8>, Failure> {
+        timeout(Duration::from_secs(12), async {
+            capture(self.verified().await?).await
+        })
+        .await
+        .map_err(|_| Failure::Timeout)?
+    }
+
+    pub async fn install_apk(&self, path: &std::path::Path) -> Result<(), Failure> {
+        let device = timeout(Duration::from_secs(5), self.verified())
+            .await
+            .map_err(|_| Failure::Timeout)??;
+        let nonce = std::collections::hash_map::RandomState::new().hash_one(self.id);
+        let tmp = format!("/data/local/tmp/hub-{nonce:016x}.apk");
+        let result = timeout(Duration::from_secs(180), async {
+            device.push(path, &tmp).await.map_err(|_| Failure::Device)?;
+            let reply = device
+                .shell(["pm", "install", "-R", tmp.as_str()])
+                .await
+                .map_err(|_| Failure::Device)?;
+            if reply.lines().any(|l| l.trim() == "Success") {
+                Ok(())
+            } else {
+                Err(Failure::Server)
+            }
+        })
+        .await;
+        let _ = timeout(
+            Duration::from_secs(3),
+            device.shell(["rm", "-f", tmp.as_str()]),
+        )
+        .await;
+        result.map_err(|_| Failure::Timeout)?
+    }
+
     pub async fn connect(&self) -> Result<Stream, Failure> {
         self.connect_with_limit(false).await
     }
     pub async fn connect_with_limit(&self, native: bool) -> Result<Stream, Failure> {
+        self.connect_with_options(VideoOptions {
+            native,
+            ..Default::default()
+        })
+        .await
+    }
+    pub async fn connect_with_options(&self, options: VideoOptions) -> Result<Stream, Failure> {
         timeout(Duration::from_secs(12), async {
-            let client = adb::client().ok_or(Failure::Device)?;
-            let current = phones(client.devices_long().await.map_err(|_| Failure::Device)?);
-            if self.status != Status::Ready || !current.contains(self) {
-                return Err(Failure::Device);
-            }
-            let device = client.device_by_transport_id(self.id);
-            start(&device, native).await
+            start(&self.verified().await?, options).await
         })
         .await
         .map_err(|_| Failure::Timeout)?
     }
 }
+
+async fn capture(device: AdbDevice) -> Result<Vec<u8>, Failure> {
+    let mut bytes = Vec::new();
+    let stream = device
+        .exec_stream("screencap -p")
+        .await
+        .map_err(|_| Failure::Device)?;
+    stream
+        .take(32 * 1024 * 1024)
+        .read_to_end(&mut bytes)
+        .await
+        .map_err(|_| Failure::Video)?;
+    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") && bytes.ends_with(b"IEND\xaeB`\x82") {
+        Ok(bytes)
+    } else {
+        Err(Failure::Video)
+    }
+}
+
+pub async fn emulator_screenshot(port: u16) -> Result<Vec<u8>, Failure> {
+    timeout(Duration::from_secs(12), async {
+        let client = adb::client().ok_or(Failure::Device)?;
+        let devices = client.devices_long().await.map_err(|_| Failure::Device)?;
+        let id = adb::online(&devices, &format!("emulator-{port}")).map_err(|_| Failure::Device)?;
+        capture(client.device_by_transport_id(id)).await
+    })
+    .await
+    .map_err(|_| Failure::Timeout)?
+}
+
 // Samsung SM-G996B (Android 15) aborts in CCodec::customConfigVideoEncoder
 // with the longer command line. scrcpy 5.2 defaults to control=true and H.264.
-fn server_command(id: u32, native: bool) -> String {
+fn server_command(id: u32, options: VideoOptions) -> String {
+    let VideoOptions {
+        native,
+        fps,
+        mbps,
+        stay_awake,
+    } = options;
+    let fps = fps.clamp(1, 60);
+    let bitrate = u32::from(mbps.clamp(1, 32)) * 1_000_000;
+    let extra = if stay_awake {
+        "stay_awake=true"
+    } else {
+        "video_codec_options=i-frame-interval=1"
+    };
     let max_size = if native { 0 } else { 1920 };
     format!(
-        "app_process / com.genymobile.scrcpy.Server 5.2 scid={id:08x} tunnel_forward=true audio=false clipboard_autosync=false power_on=false send_device_meta=false max_size={max_size} max_fps=60 video_bit_rate=12000000 video_codec_options=i-frame-interval=1"
+        "app_process / com.genymobile.scrcpy.Server 5.2 scid={id:08x} tunnel_forward=true audio=false clipboard_autosync=false power_on=false send_device_meta=false max_size={max_size} max_fps={fps} video_bit_rate={bitrate} {extra}"
     )
 }
 
-async fn start(device: &AdbDevice, native: bool) -> Result<Stream, Failure> {
+async fn start(device: &AdbDevice, options: VideoOptions) -> Result<Stream, Failure> {
     let random = std::collections::hash_map::RandomState::new();
     let id = random.hash_one(std::process::id()) & 0x7fff_ffff;
     let path = format!("/data/local/tmp/hub-{id:08x}.jar");
@@ -160,7 +290,7 @@ async fn start(device: &AdbDevice, native: bool) -> Result<Stream, Failure> {
     }
     let script = format!(
         "CLASSPATH={path} exec {}",
-        server_command(id as u32, native)
+        server_command(id as u32, options)
     );
     let mut shell = device
         .shell_stream(script)
@@ -263,7 +393,13 @@ mod tests {
     #[test]
     fn samsung_encoder_uses_short_command_for_both_resolutions() {
         for (native, size) in [(true, "max_size=0"), (false, "max_size=1920")] {
-            let command = server_command(0x7fff_ffff, native);
+            let command = server_command(
+                0x7fff_ffff,
+                VideoOptions {
+                    native,
+                    ..Default::default()
+                },
+            );
             // Keep argv within the longest known working invocation on this phone.
             assert!(command.len() <= 243);
             for option in [
@@ -274,6 +410,24 @@ mod tests {
             ] {
                 assert!(command.split_whitespace().any(|arg| arg == option));
             }
+        }
+    }
+
+    #[test]
+    fn usb_custom_quality_stays_within_samsung_command_budget() {
+        for stay_awake in [false, true] {
+            let command = server_command(
+                0x7fffffff,
+                VideoOptions {
+                    native: false,
+                    fps: 45,
+                    mbps: 24,
+                    stay_awake,
+                },
+            );
+            assert!(command.len() <= 243);
+            assert!(command.contains("max_fps=45 video_bit_rate=24000000"));
+            assert_eq!(command.contains("stay_awake=true"), stay_awake);
         }
     }
 

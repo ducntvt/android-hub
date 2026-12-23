@@ -37,12 +37,48 @@ fn launch_button(hub: &Hub, label: &str, action: Message, width: f32) -> Element
 }
 
 pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
-    #[cfg(target_os = "macos")]
-    if hub.mirror.active.is_some() && !hub.modal_open() {
-        return phones::stage(hub);
-    }
     responsive(move |size| {
         let lang = hub.language;
+        let columns = if hub.split { 2. } else { 1. };
+        let slot_size = Size::new(
+            ((size.width - STAGE_PADDING * 2. - SLOT_GAP * (columns - 1.)) / columns).max(1.),
+            (size.height - STAGE_PADDING * 2.).max(1.),
+        );
+        #[cfg(target_os = "macos")]
+        if let Some(phone) = hub.usb_phone() {
+            let mut cards = row![phones::card(hub, phone, slot_size)]
+                .spacing(SLOT_GAP)
+                .align_y(Alignment::Center);
+            if hub.split {
+                if hub.state.as_ref().is_some_and(|s| s.profiles.is_empty()) {
+                    cards = cards.push(
+                        container(
+                            column![
+                                muted(lang.tr("Chưa có máy ảo")),
+                                launch_button(
+                                    hub,
+                                    lang.tr("Tạo máy Android"),
+                                    Message::Create,
+                                    slot_size.width
+                                )
+                            ]
+                            .spacing(12)
+                            .align_x(Alignment::Center),
+                        )
+                        .center_x(slot_size.width)
+                        .center_y(slot_size.height),
+                    );
+                } else {
+                    cards = cards.push(card(
+                        hub,
+                        hub.slots.active,
+                        hub.selected.as_deref(),
+                        slot_size,
+                    ));
+                }
+            }
+            return container(cards).padding(STAGE_PADDING).into();
+        }
         if hub.state.as_ref().is_none_or(|s| s.profiles.is_empty()) {
             return container(
                 column![]
@@ -64,11 +100,6 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
             .center_y(Length::Fill)
             .into();
         }
-        let columns = if hub.split { 2. } else { 1. };
-        let slot_size = Size::new(
-            ((size.width - STAGE_PADDING * 2. - SLOT_GAP * (columns - 1.)) / columns).max(1.),
-            (size.height - STAGE_PADDING * 2.).max(1.),
-        );
         let mut cards = row![].spacing(SLOT_GAP).align_y(Alignment::Center);
         if hub.split {
             for (slot, id) in hub.slots.ids.iter().enumerate() {
@@ -334,98 +365,33 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
         .filter(|_| !hub.modal_open() && !stopping)
         .and_then(|d| d.session.input_generation());
     let can_install = available && hub.apk_targets().iter().any(|target| target.id == p.id);
-    let action = |symbol, label: &'static str, message: Message, enabled: bool| {
-        hint(
-            button(
-                container(icons::enabled_icon(symbol, enabled))
-                    .center_x(20)
-                    .center_y(20),
-            )
-            .padding([8., nav.padding])
-            .style(quiet)
-            .on_press_maybe(enabled.then_some(message)),
-            lang.tr(label),
-            tooltip::Position::Top,
-        )
-    };
-    let control = |symbol, label, input| {
-        action(
-            symbol,
-            label,
-            Message::DeviceInput(p.id.clone(), hub.input_epoch, generation, input),
-            generation.is_some(),
-        )
-    };
     if running {
-        let controls = row![
-            control(Icon::Back, "Quay lại", Input::Key("GoBack".into())),
-            control(Icon::Home, "Màn hình chính", Input::Key("GoHome".into())),
-            control(
-                Icon::Recent,
-                "Ứng dụng gần đây",
-                Input::Key("AppSwitch".into())
-            ),
-            container(iced::widget::vertical_rule(1))
-                .height(18)
-                .padding([0, 4]),
-            control(Icon::Rotate, "Xoay thiết bị", Input::Rotate),
-            action(
-                Icon::Clipboard,
-                "Chép vào Android",
-                Message::SendClipboard(p.id.clone()),
-                available && generation.is_some()
-            ),
-            action(
-                Icon::InstallApk,
-                "Cài APK…",
-                Message::PickApk(p.id.clone()),
-                can_install
-            ),
-        ]
-        .spacing(2)
-        .align_y(Alignment::Center);
-        let volume = row![
-            control(
-                Icon::VolumeDown,
-                "Giảm âm lượng",
-                Input::Volume(VolumeKey::Down)
-            ),
-            control(
-                Icon::VolumeUp,
-                "Tăng âm lượng",
-                Input::Volume(VolumeKey::Up)
-            ),
-            control(
-                Icon::VolumeMute,
-                "Tắt/bật tiếng",
-                Input::Volume(VolumeKey::ToggleMute)
-            ),
-        ]
-        .spacing(2)
-        .align_y(Alignment::Center);
-        let bar: Element<'_, Message> = if nav.stacked {
-            column![controls, volume]
-                .spacing(2)
-                .align_x(Alignment::Center)
-                .into()
-        } else {
-            row![
-                controls,
-                container(iced::widget::vertical_rule(1))
-                    .height(18)
-                    .padding([0, 4]),
-                volume
-            ]
-            .spacing(2)
-            .align_y(Alignment::Center)
-            .into()
+        let control = |input| {
+            generation.map(|g| Message::DeviceInput(p.id.clone(), hub.input_epoch, Some(g), input))
         };
-        content = content.push(
-            container(bar)
-                .padding(4)
-                .height(nav.height())
-                .style(|theme| surface(theme, Surface::Panel, CONTROL_RADIUS)),
-        );
+        #[cfg(target_os = "macos")]
+        let capture = d
+            .filter(|d| d.image.is_some())
+            .map(|d| Message::UsbTool(crate::app::mirror::Tool::Emulator(p.id.clone(), d.pid)));
+        #[cfg(not(target_os = "macos"))]
+        let capture = None;
+        content = content.push(navigation(
+            lang,
+            nav,
+            Actions {
+                back: control(Input::Key("GoBack".into())),
+                home: control(Input::Key("GoHome".into())),
+                recent: control(Input::Key("AppSwitch".into())),
+                rotate: control(Input::Rotate),
+                clipboard: (available && generation.is_some())
+                    .then(|| Message::SendClipboard(p.id.clone())),
+                install: can_install.then(|| Message::PickApk(p.id.clone())),
+                quieter: control(Input::Volume(VolumeKey::Down)),
+                louder: control(Input::Volume(VolumeKey::Up)),
+                mute: control(Input::Volume(VolumeKey::ToggleMute)),
+                capture,
+            },
+        ));
     }
     if let Some(error) = retry_error {
         content = content.push(
@@ -457,7 +423,92 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
     card.into()
 }
 
-fn waiting_screen(label: &str, animate: bool, width: f32, height: f32) -> Element<'_, Message> {
+pub(super) struct Actions {
+    pub back: Option<Message>,
+    pub home: Option<Message>,
+    pub recent: Option<Message>,
+    pub rotate: Option<Message>,
+    pub clipboard: Option<Message>,
+    pub install: Option<Message>,
+    pub quieter: Option<Message>,
+    pub louder: Option<Message>,
+    pub mute: Option<Message>,
+    pub capture: Option<Message>,
+}
+
+pub(super) fn navigation(
+    lang: Language,
+    nav: NavigationLayout,
+    a: Actions,
+) -> Element<'static, Message> {
+    let nav = &nav;
+    let actions = |first_row| {
+        move |symbol, label: &'static str, message: Option<Message>| {
+            hint(
+                button(
+                    container(icons::enabled_icon(symbol, message.is_some()))
+                        .center_x(20)
+                        .center_y(20),
+                )
+                .padding([8., nav.padding])
+                .style(quiet)
+                .on_press_maybe(message),
+                lang.tr(label),
+                nav.hints,
+            )
+            .gap(nav.hint_gap(first_row))
+        }
+    };
+    let divider = || {
+        container(iced::widget::vertical_rule(1))
+            .height(18)
+            .padding([0, 4])
+    };
+    let action = actions(true);
+    let controls = row![
+        action(Icon::Back, "Quay lại", a.back),
+        action(Icon::Home, "Màn hình chính", a.home),
+        action(Icon::Recent, "Ứng dụng gần đây", a.recent),
+        divider(),
+        action(Icon::Rotate, "Xoay thiết bị", a.rotate),
+        action(Icon::Clipboard, "Chép vào Android", a.clipboard),
+        action(Icon::InstallApk, "Cài APK…", a.install),
+    ]
+    .spacing(2)
+    .align_y(Alignment::Center);
+    let action = actions(false);
+    let volume = row![
+        action(Icon::Camera, "Chụp màn hình", a.capture),
+        action(Icon::VolumeDown, "Giảm âm lượng", a.quieter),
+        action(Icon::VolumeUp, "Tăng âm lượng", a.louder),
+        action(Icon::VolumeMute, "Tắt/bật tiếng", a.mute)
+    ]
+    .spacing(2)
+    .align_y(Alignment::Center);
+    let bar: Element<'_, Message> = if nav.stacked {
+        column![controls, volume]
+            .spacing(2)
+            .align_x(Alignment::Center)
+            .into()
+    } else {
+        row![controls, divider(), volume]
+            .spacing(2)
+            .align_y(Alignment::Center)
+            .into()
+    };
+    let panel = container(bar)
+        .padding(4)
+        .height(nav.bar_height())
+        .style(|theme| surface(theme, Surface::Panel, CONTROL_RADIUS));
+    container(panel).height(nav.height()).into()
+}
+
+pub(super) fn waiting_screen(
+    label: &str,
+    animate: bool,
+    width: f32,
+    height: f32,
+) -> Element<'_, Message> {
     let mut status = column![].spacing(12).align_x(Alignment::Center);
     if animate {
         status = status.push(spinner());

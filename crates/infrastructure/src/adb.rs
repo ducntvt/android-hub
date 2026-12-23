@@ -33,7 +33,7 @@ pub(crate) fn client() -> Option<AdbClient> {
     Some(AdbClient::default())
 }
 
-fn online(devices: &[DeviceLong], serial: &str) -> Result<u64, String> {
+pub(crate) fn online(devices: &[DeviceLong], serial: &str) -> Result<u64, String> {
     let mut matches = devices.iter().filter(|d| d.serial == serial);
     let id = matches
         .next()

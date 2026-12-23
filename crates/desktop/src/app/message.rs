@@ -11,6 +11,8 @@ use std::path::PathBuf;
 pub(super) enum Message {
     #[cfg(target_os = "macos")]
     Mirror(super::mirror::Event),
+    #[cfg(target_os = "macos")]
+    UsbTool(super::mirror::Tool),
     ReleaseAction,
     DismissRelease,
     ReleaseFinished(super::releases::State),

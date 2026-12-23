@@ -38,16 +38,23 @@ installation is required.
    **Build number** seven times and confirm on the phone.
 2. Enable **Developer options → USB debugging**. Connect the unlocked phone
    and approve debugging only for a Mac you trust.
-3. Choose **Mirror** under **USB phones**. Click the picture in Hub to tap
-   and focus the keyboard (basic ASCII), drag to swipe, scroll with the wheel
-   and right-click to go back. Choose **Stop mirroring** or unplug to end.
-   Disable USB debugging when finished.
+3. Select the phone in the sidebar and click **Start mirroring**. Click the
+   picture to tap and type basic ASCII, drag to swipe, scroll with the wheel
+   and right-click to go back. Stop ends the stream without shutting down Android.
+4. Use the split layout for a phone on the left and an emulator on the right.
+   Click a screen to direct keyboard input to it. Select an emulator in the
+   sidebar to change the right pane. Use **⋯ → Show emulators** to leave USB mode.
 
-**Native** requests the phone's current resolution. **Smooth** caps the long
-edge at 1920 px. Hub shows the received dimensions and fits the picture to the
-window while preserving its aspect ratio. Hub runs a temporary scrcpy-server
-5.2 over ADB for one phone at a time (H.264, up to 60 fps, 12 Mbps target,
-no audio or automatic clipboard sync). Actual rates vary by phone and content.
+In device settings, **Native** requests the current resolution and **Smooth**
+caps the long edge at 1920 px. **Auto** tries native first and can retry with a
+1920 px cap on video startup failure. Changes to frame rate, bitrate or stay-awake
+settings restart the stream. Settings last for the current Hub session.
+
+Hub runs a temporary scrcpy-server 5.2 over ADB for one phone at a time
+(H.264, up to 60 fps, default 12 Mbps, no audio). Use the bottom controls for
+manual clipboard transfer from the Mac, PNG screenshots, rotation, volume or
+APK selection. Verify the file and target before confirming installation.
+Clipboard synchronization is off. Disable USB debugging when finished.
 Protected content may be black. If detection fails, check the cable, debugging
 authorization, Samsung USB policy and the default local ADB server.
 

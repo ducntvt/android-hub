@@ -30,6 +30,33 @@ impl Language {
             return value;
         }
         match value {
+            "Chụp màn hình" => "Take screenshot",
+            "Sẵn sàng kết nối" => "Ready to connect",
+            "Bắt đầu chiếu" => "Start mirroring",
+            "Trở về máy ảo" => "Show emulators",
+            "Chất lượng" => "Quality",
+            "Tự động" => "Auto",
+            "FPS tối đa" => "Maximum FPS",
+            "Đổi cấu hình video sẽ kết nối lại phiên chiếu." => {
+                "Changing video settings restarts mirroring."
+            }
+            "Giữ máy thức khi sạc" => "Stay awake while charging",
+            "Tắt màn hình khi chiếu" => "Turn off phone display",
+            "Chỉ chép văn bản từ Mac khi bấm nút clipboard." => {
+                "Text is copied from your Mac only when you click the clipboard button."
+            }
+            "Đã cài APK qua USB" => "APK installed via USB",
+            "Không cài được APK. Kiểm tra kết nối và ứng dụng đã cài." => {
+                "Could not install APK. Check the connection and installed apps."
+            }
+            "Đã lưu ảnh màn hình" => "Screenshot saved",
+            "Không lưu được ảnh màn hình" => "Could not save screenshot",
+            "Clipboard trống hoặc quá dài" => "Clipboard is empty or too long",
+            "APK không hợp lệ" => "Invalid APK",
+            "Không thay thế ứng dụng đã cài." => "Existing apps will not be replaced.",
+            "Tự động thử độ phân giải gốc trước, rồi giảm xuống 1920 px nếu cần." => {
+                "Auto tries native resolution first, then a 1920 px limit if needed."
+            }
             "Chưa có máy ảo" => "No virtual devices",
             "Điện thoại USB" => "USB phones",
             "Hướng dẫn" => "Help",

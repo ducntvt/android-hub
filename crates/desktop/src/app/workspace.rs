@@ -1,6 +1,7 @@
 //! Presentation-only slot ordering and viewport geometry. Never starts a guest.
 use android_hub_domain::Profile;
 use iced::Size;
+use iced::widget::tooltip::Position;
 
 #[derive(Default)]
 pub(super) struct Slots {
@@ -52,22 +53,54 @@ pub(super) fn split_header_width(device_width: f32, slot_width: f32) -> f32 {
 pub(super) struct NavigationLayout {
     pub stacked: bool,
     pub padding: f32,
+    pub hints: Position,
 }
 
 impl NavigationLayout {
+    const ROW_STEP: f32 = 36. + 2.;
+
     pub fn new(width: f32) -> Self {
         // 20pt icons, 9pt dividers, 2pt gaps and 8pt outer padding.
-        let full = 9. * 20. + 2. * 9. + 10. * 2. + 8.;
-        let stacked = width < full + 9. * 4.;
-        let (fixed, buttons) = if stacked { (149., 6.) } else { (full, 9.) };
+        let full = 10. * 20. + 2. * 9. + 11. * 2. + 8.;
+        let stacked = width < full + 10. * 4.;
+        let (fixed, buttons) = if stacked { (149., 6.) } else { (full, 10.) };
         Self {
             stacked,
             padding: ((width - fixed) / (buttons * 2.)).clamp(2., 8.),
+            hints: Position::Top,
         }
     }
 
+    // AppKit composites the phone above Iced overlays. Keep hints entirely
+    // below the bar, including when the hovered button is in the upper row.
+    #[cfg(target_os = "macos")]
+    pub fn phone(width: f32) -> Self {
+        Self {
+            hints: Position::Bottom,
+            ..Self::new(width)
+        }
+    }
+
+    pub fn hint_gap(&self, first_row: bool) -> f32 {
+        match self.hints {
+            Position::Bottom if first_row && self.stacked => 4. + Self::ROW_STEP,
+            Position::Bottom => 4.,
+            _ => 8.,
+        }
+    }
+
+    pub fn bar_height(&self) -> f32 {
+        44. + if self.stacked { Self::ROW_STEP } else { 0. }
+    }
+
     pub fn height(&self) -> f32 {
-        if self.stacked { 82. } else { 44. }
+        // One 28pt caption and 4pt clearance, including existing stage padding.
+        self.bar_height()
+            + if self.hints == Position::Bottom {
+                32. - STAGE_PADDING
+            } else {
+                0.
+            }
     }
 }
 
@@ -103,6 +136,24 @@ pub(super) fn initial_size(value: Option<&str>) -> Size {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn usb_hints_clear_both_rows_and_fit_at_the_bottom_of_the_window() {
+        for width in [189., 287., 288., 750.] {
+            let nav = NavigationLayout::phone(width);
+            assert_eq!(nav.hints, Position::Bottom);
+            let bottom = nav.height() + STAGE_PADDING;
+            for (first, button_bottom) in [(true, 40.), (false, nav.bar_height() - 4.)] {
+                let top = button_bottom + nav.hint_gap(first);
+                assert_eq!(top, nav.bar_height());
+                assert!(top + 28. <= bottom);
+            }
+            let emulator = NavigationLayout::new(width);
+            assert_eq!(emulator.hints, Position::Top);
+            assert_eq!(emulator.height(), nav.bar_height());
+        }
+    }
+
     #[test]
     fn launch_size_validates_both_dimensions_and_keeps_the_supported_minimum() {
         assert_eq!(initial_size(Some("1000x640")), Size::new(1000., 640.));
@@ -150,10 +201,10 @@ mod tests {
                         let width = if nav.stacked {
                             6. * button + 29.
                         } else {
-                            9. * button + 46.
+                            10. * button + 48.
                         };
                         assert!(width <= slot.width + 0.01);
-                        assert_eq!(nav.stacked, slot.width < 262.);
+                        assert_eq!(nav.stacked, slot.width < 288.);
                         for frame in [(720, 1280), (1280, 720), (2560, 1600), (1600, 2560)] {
                             for host_scale in [1., 1.25, 1.5, 2., 3.] {
                                 let chrome = nav.height()

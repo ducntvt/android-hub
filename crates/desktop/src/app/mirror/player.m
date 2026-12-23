@@ -48,7 +48,18 @@ void hub_player_place(void *handle, double x, double y, double width, double hei
             player.view.hidden = YES;
             return;
         }
-        NSView *parent = player.view.superview ?: NSApp.mainWindow.contentView;
+        NSView *parent = player.view.superview;
+        if (!parent) {
+            // Hub has one document window. mainWindow can be nil while another
+            // application is active, or a file picker may own key focus.
+            for (NSWindow *window in NSApp.windows) {
+                if (window.canBecomeMainWindow && ![window isKindOfClass:NSPanel.class]
+                    && (window.styleMask & NSWindowStyleMaskTitled) && window.contentView) {
+                    parent = window.contentView;
+                    break;
+                }
+            }
+        }
         if (!parent) return;
         NSRect frame = NSMakeRect(x, parent.isFlipped ? y : parent.bounds.size.height - y - height,
                                   width, height);

@@ -1,14 +1,16 @@
 //! One explicitly selected, USB phone. Video never traverses Iced's message queue.
 mod canvas;
 mod player;
+mod tools;
 use super::{Hub, Message};
-use android_hub_infrastructure::mirror::{Action, Packet};
+use android_hub_infrastructure::mirror::{Action, Packet, VideoOptions};
 use android_hub_infrastructure::mirror::{Failure, Phone, Status};
 pub(super) use canvas::screen;
 use iced::{Subscription, futures::SinkExt};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::mpsc;
+pub(super) use tools::Tool;
 
 #[derive(Debug, Clone)]
 pub(super) enum Event {
@@ -18,7 +20,12 @@ pub(super) enum Event {
     Connected(u64, Arc<player::Surface>, mpsc::Sender<Action>),
     Live(u64, (u32, u32)),
     Send(u64, Action),
-    Quality(bool),
+    Select(u64),
+    Menu(u64),
+    Leave,
+    Version(Phone, Option<String>),
+    Options(VideoOptions, bool),
+    Power(bool),
     End(u64, Result<(), Failure>),
     Help,
 }
@@ -28,7 +35,14 @@ pub(super) struct State {
     pub devices: Option<Vec<Phone>>,
     pub active: Option<Phone>,
     pub size: Option<(u32, u32)>,
-    pub scaled: bool,
+    pub selected: Option<u64>,
+    pub menu: Option<u64>,
+    pub versions: std::collections::HashMap<u64, String>,
+    pub options: VideoOptions,
+    pub auto: bool,
+    pub screen_off: bool,
+    pub focused: bool,
+    pub installing: bool,
     pub input_epoch: u64,
     surface: Option<Arc<player::Surface>>,
     input: Option<mpsc::Sender<Action>>,
@@ -38,7 +52,12 @@ pub(super) struct State {
 }
 
 impl State {
+    pub fn phone(&self, id: u64) -> Option<&Phone> {
+        self.devices.as_ref()?.iter().find(|p| p.id == id)
+    }
+
     pub fn release(&mut self) {
+        self.focused = false;
         self.input_epoch = self.input_epoch.wrapping_add(1);
         if let Some(sender) = &self.input {
             let _ = sender.try_send(Action::Release);
@@ -64,7 +83,35 @@ impl State {
                 if self.devices != list {
                     self.error = None
                 }
+                let old = &self.devices;
+                self.versions.retain(|id, _| {
+                    list.iter()
+                        .flatten()
+                        .any(|p| p.id == *id && old.iter().flatten().any(|q| p == q))
+                });
                 self.devices = list;
+                if self.selected.is_some_and(|id| self.phone(id).is_none()) {
+                    self.selected = None;
+                }
+                if self.menu.is_some_and(|id| self.phone(id).is_none()) {
+                    self.menu = None;
+                }
+            }
+            Event::Version(p, Some(v)) if self.phone(p.id) == Some(&p) => {
+                self.versions.insert(p.id, v);
+            }
+            Event::Menu(id) => self.menu = (self.menu != Some(id)).then_some(id),
+            Event::Leave => {
+                self.apply(Event::Stop);
+                self.selected = None;
+                self.menu = None;
+            }
+            Event::Select(id) if self.phone(id).is_some() => {
+                if self.selected != Some(id) {
+                    self.apply(Event::Stop);
+                }
+                self.selected = Some(id);
+                self.menu = None;
             }
             Event::Start(id) if self.active.is_none() => {
                 if let Some(p) = self
@@ -75,12 +122,16 @@ impl State {
                 {
                     self.epoch = self.epoch.wrapping_add(1);
                     self.active = Some(p.clone());
+                    self.selected = Some(id);
+                    self.menu = None;
                     self.error = None;
                     self.help = false;
                 }
             }
             Event::Stop => {
                 self.active = None;
+                self.screen_off = false;
+                self.menu = None;
                 self.release();
                 self.hide();
                 self.size = None;
@@ -98,8 +149,13 @@ impl State {
                 self.release();
                 self.size = Some(size);
             }
-            Event::Quality(scaled) if self.scaled != scaled => {
-                self.scaled = scaled;
+            Event::Power(on) if self.size.is_some() => {
+                self.screen_off = !on;
+                self.apply(Event::Send(self.input_epoch, Action::DisplayPower(on)));
+            }
+            Event::Options(options, auto) if self.options != options || self.auto != auto => {
+                self.auto = auto;
+                self.options = options;
                 if let Some(id) = self.active.as_ref().map(|p| p.id) {
                     self.apply(Event::Stop);
                     self.apply(Event::Start(id));
@@ -108,6 +164,9 @@ impl State {
             Event::Send(generation, action)
                 if generation == self.input_epoch && self.size.is_some() =>
             {
+                if matches!(action, Action::Down(_)) {
+                    self.focused = true;
+                }
                 if let Some(sender) = &self.input {
                     // Leave room for a release if a fast trackpad floods the socket.
                     if sender.capacity() <= 2
@@ -121,8 +180,25 @@ impl State {
                 }
             }
             Event::End(epoch, result) if epoch == self.epoch && self.active.is_some() => {
-                self.apply(Event::Stop);
-                self.error = result.err();
+                if self.auto
+                    && self.options.native
+                    && self.size.is_none()
+                    && matches!(
+                        result,
+                        Err(Failure::Server | Failure::Decoder | Failure::Video | Failure::Timeout)
+                    )
+                {
+                    self.apply(Event::Options(
+                        VideoOptions {
+                            native: false,
+                            ..self.options
+                        },
+                        true,
+                    ));
+                } else {
+                    self.apply(Event::Stop);
+                    self.error = result.err();
+                }
             }
             Event::Help => self.help = !self.help,
             _ => (),
@@ -130,6 +206,21 @@ impl State {
     }
 }
 impl Hub {
+    pub(super) fn usb_phone(&self) -> Option<&Phone> {
+        let state = &self.mirror;
+        if let Some(id) = state.selected {
+            return state.phone(id);
+        }
+        if self.state.as_ref().is_some_and(|s| !s.profiles.is_empty()) {
+            return None;
+        }
+        state
+            .devices
+            .as_ref()?
+            .iter()
+            .min_by_key(|p| p.status != Status::Ready)
+    }
+
     pub(super) fn mirror_subscription(&self) -> Subscription<Message> {
         if self.quit_requested {
             return Subscription::none();
@@ -161,13 +252,13 @@ impl Hub {
             return monitor;
         };
         let epoch = self.mirror.epoch;
-        let native = !self.mirror.scaled;
+        let options = self.mirror.options;
         let video = Subscription::run_with_id(
             ("usb-video", epoch),
             iced::stream::channel(1, move |mut output| async move {
                 let result = play(
                     phone,
-                    native,
+                    options,
                     |event| output.try_send(Message::Mirror(event)).is_ok(),
                     epoch,
                 )
@@ -183,11 +274,11 @@ impl Hub {
 
 async fn play(
     phone: Phone,
-    native: bool,
+    options: VideoOptions,
     mut notify: impl FnMut(Event) -> bool,
     epoch: u64,
 ) -> Result<(), Failure> {
-    let mut stream = phone.connect_with_limit(native).await?;
+    let mut stream = phone.connect_with_options(options).await?;
     let control = stream.take_controller().ok_or(Failure::Server)?;
     let mut player = player::Player::new()?;
     let (tx, rx) = mpsc::channel(64);
@@ -246,7 +337,13 @@ mod tests {
         let original = s.epoch;
         s.apply(Event::Live(original, (1080, 2400)));
         let first = s.input_epoch;
-        s.apply(Event::Quality(true));
+        s.apply(Event::Options(
+            VideoOptions {
+                native: false,
+                ..Default::default()
+            },
+            false,
+        ));
         assert!(s.size.is_none() && s.active.is_some());
         s.apply(Event::End(original, Err(Failure::Device)));
         s.apply(Event::Live(s.epoch, (864, 1920)));
@@ -259,6 +356,23 @@ mod tests {
         }
         assert!(matches!(rx.try_recv(), Ok(Action::Key(4))));
         assert!(rx.try_recv().is_err());
+    }
+
+    #[test]
+    fn auto_falls_back_only_once_and_never_on_unplug() {
+        let mut s = State::default();
+        s.apply(Event::Devices(Some(vec![phone(1, Status::Ready)])));
+        s.apply(Event::Options(VideoOptions::default(), true));
+        s.apply(Event::Start(1));
+        let epoch = s.epoch;
+        s.apply(Event::End(epoch, Err(Failure::Server)));
+        assert!(s.active.is_some() && !s.options.native && s.epoch != epoch);
+        s.apply(Event::End(s.epoch, Err(Failure::Server)));
+        assert!(s.active.is_none());
+        s.apply(Event::Options(VideoOptions::default(), true));
+        s.apply(Event::Start(1));
+        s.apply(Event::End(s.epoch, Err(Failure::Device)));
+        assert!(s.active.is_none() && s.options.native);
     }
 
     #[test]
