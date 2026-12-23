@@ -138,6 +138,15 @@ impl Phone {
         .map_err(|_| Failure::Timeout)?
     }
 }
+// Samsung SM-G996B (Android 15) aborts in CCodec::customConfigVideoEncoder
+// with the longer command line. scrcpy 5.2 defaults to control=true and H.264.
+fn server_command(id: u32, native: bool) -> String {
+    let max_size = if native { 0 } else { 1920 };
+    format!(
+        "app_process / com.genymobile.scrcpy.Server 5.2 scid={id:08x} tunnel_forward=true audio=false clipboard_autosync=false power_on=false send_device_meta=false max_size={max_size} max_fps=60 video_bit_rate=12000000 video_codec_options=i-frame-interval=1"
+    )
+}
+
 async fn start(device: &AdbDevice, native: bool) -> Result<Stream, Failure> {
     let random = std::collections::hash_map::RandomState::new();
     let id = random.hash_one(std::process::id()) & 0x7fff_ffff;
@@ -149,9 +158,9 @@ async fn start(device: &AdbDevice, native: bool) -> Result<Stream, Failure> {
     if count != SERVER.len() {
         return Err(Failure::Server);
     }
-    let max_size = if native { 0 } else { 1920 };
     let script = format!(
-        "CLASSPATH={path} exec app_process / com.genymobile.scrcpy.Server 5.2 scid={id:08x} tunnel_forward=true audio=false control=true clipboard_autosync=false power_on=false send_device_meta=false video_codec=h264 max_size={max_size} max_fps=60 video_bit_rate=12000000 video_codec_options=i-frame-interval=1 log_level=error"
+        "CLASSPATH={path} exec {}",
+        server_command(id as u32, native)
     );
     let mut shell = device
         .shell_stream(script)
@@ -250,6 +259,23 @@ async fn read_packet<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn samsung_encoder_uses_short_command_for_both_resolutions() {
+        for (native, size) in [(true, "max_size=0"), (false, "max_size=1920")] {
+            let command = server_command(0x7fff_ffff, native);
+            // Keep argv within the longest known working invocation on this phone.
+            assert!(command.len() <= 243);
+            for option in [
+                size,
+                "clipboard_autosync=false",
+                "power_on=false",
+                "audio=false",
+            ] {
+                assert!(command.split_whitespace().any(|arg| arg == option));
+            }
+        }
+    }
 
     fn device(serial: &str, state: DeviceState, id: u64) -> DeviceLong {
         DeviceLong {
