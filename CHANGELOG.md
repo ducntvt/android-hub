@@ -5,6 +5,8 @@ see [Releasing](docs/RELEASING.md).
 
 ## Unreleased
 
+## [0.10.0] - 2026-12-23
+
 - Mirror and control one Android phone over USB directly in Hub. Enable USB debugging and authorize the Mac on the phone. Video supports up to 60 fps. Audio streaming is not included.
 - Use split view to work with a phone and an emulator side by side. Click either screen to direct keyboard input to it.
 - Choose Auto, Native or Smooth video, capture screenshots and send clipboard text to the phone manually.

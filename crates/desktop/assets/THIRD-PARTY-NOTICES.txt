@@ -1,5 +1,5 @@
 Android Hub third-party notices
-Cargo.lock SHA-256: fbc43ee9afbdc1e6be619fa3153fe612407019b00084eaf31284e4cbf008df20
+Cargo.lock SHA-256: a1cebf54572726affa96199cf9fc84b144f72e60b7ca19b8a65c518e78a216fa
 
 Dependency notice snapshot for the resolved macOS ARM64 Cargo graph, including
 build/test dependencies conservatively. License text retains its original wording.
