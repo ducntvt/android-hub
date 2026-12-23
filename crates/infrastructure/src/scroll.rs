@@ -1,29 +1,16 @@
 //! Framework scroll events over one guest-bound adb channel, never shell-per-wheel.
-use crate::{Backend, err};
+use crate::{Backend, adb::Shell, err};
 use android_hub_domain::Profile;
 use sha2::{Digest, Sha256};
-use std::{
-    fs, io::Write, os::unix::fs::OpenOptionsExt, path::Path, process::Stdio, time::Duration,
-};
-use tokio::{
-    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
-    process::{Child, ChildStdin, ChildStdout, Command},
-};
+use std::{fs, io::Write, os::unix::fs::OpenOptionsExt, path::Path, time::Duration};
+use tokio::process::Command;
 
 const DEX: &[u8] = include_bytes!("../android/scroll-bridge.dex");
 const DEADLINE: Duration = Duration::from_secs(8);
 
 pub(crate) struct ScrollBridge {
-    child: Child,
-    input: ChildStdin,
-    output: BufReader<ChildStdout>,
+    shell: Shell,
     sequence: u64,
-}
-impl Drop for ScrollBridge {
-    fn drop(&mut self) {
-        // Closing stdin/transport ends the guest helper; no reconnect/replay here.
-        let _ = self.child.start_kill();
-    }
 }
 async fn adb(adb: &Path, args: &[&str]) -> Result<String, String> {
     let output = tokio::time::timeout(
@@ -140,32 +127,19 @@ impl ScrollBridge {
     ) -> Result<Self, String> {
         same_engine(backend, &profile.id, pid).await?;
         let adb_path = backend.sdk.join("platform-tools/adb");
-        let serial = format!("emulator-{}", profile.port);
-        let devices = adb(&adb_path, &["devices", "-l"]).await?;
-        let transport = transport_identity(&devices, &serial)?;
-        // A restarted adb server must not silently redirect setup to a new boot.
-        let boot = adb(
-            &adb_path,
-            &[
-                "-t",
-                &transport,
-                "shell",
-                "cat",
-                "/proc/sys/kernel/random/boot_id",
-            ],
-        )
-        .await?;
+        let transport = backend.boot_transport(profile, pid).await?;
+        let boot = backend
+            .boot_shell(&transport, "cat /proc/sys/kernel/random/boot_id")
+            .await?;
         let boot = boot_identity(&boot)?;
         let hash: String = Sha256::digest(DEX)
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
         let remote = format!("/data/local/tmp/android-hub-scroll-{hash}.dex");
-        let existing = adb(
-            &adb_path,
-            &["-t", &transport, "shell", "sha256sum", &remote],
-        )
-        .await;
+        let existing = backend
+            .boot_shell(&transport, &format!("sha256sum {remote}"))
+            .await;
         if !existing
             .as_ref()
             .is_ok_and(|s| s.split_whitespace().next() == Some(hash.as_str()))
@@ -176,34 +150,16 @@ impl ScrollBridge {
             // its pathname on retry, even within the same Hub process.
             let temporary = format!("{remote}.{}.tmp", staging_suffix().map_err(err)?);
             adb(&adb_path, &["-t", &transport, "push", local, &temporary]).await?;
-            // Android requires read-only dynamically loaded dex files.
-            adb(
-                &adb_path,
-                &["-t", &transport, "shell", "chmod", "444", &temporary],
-            )
-            .await?;
-            adb(
-                &adb_path,
-                &["-t", &transport, "shell", "mv", &temporary, &remote],
-            )
-            .await?;
+            // Check the session and content before publishing the staged helper.
+            let publish = format!(
+                "[ \"$(cat /proc/sys/kernel/random/boot_id)\" = '{boot}' ] && set -- $(sha256sum {temporary}) && [ \"$1\" = '{hash}' ] && chmod 444 {temporary} && mv {temporary} {remote}"
+            );
+            backend.boot_shell(&transport, &publish).await?;
         }
         let launch =
             format!("CLASSPATH={remote} app_process / local.androidhub.ScrollBridge {boot}");
-        let mut child = Command::new(&adb_path)
-            .args(["-t", &transport, "shell", "-T", &launch])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .kill_on_drop(true)
-            .spawn()
-            .map_err(err)?;
-        let input = child.stdin.take().ok_or("Thiếu kênh gửi cuộn")?;
-        let output = BufReader::new(child.stdout.take().ok_or("Thiếu phản hồi cuộn")?);
         let mut bridge = Self {
-            child,
-            input,
-            output,
+            shell: Shell::open(backend, &transport, &launch).await?,
             sequence: 0,
         };
         let ready = tokio::time::timeout(DEADLINE, bridge.line())
@@ -216,30 +172,35 @@ impl ScrollBridge {
         Ok(bridge)
     }
     async fn line(&mut self) -> Result<String, String> {
-        read_reply(&mut self.output).await
+        // Exactly one outstanding request. A second line would be an
+        // unsolicited ACK and must never authorize a later wheel event.
+        let mut line = Vec::new();
+        while let Some(bytes) = self.shell.next().await? {
+            if line.len() + bytes.len() > 80 {
+                break;
+            }
+            line.extend(bytes);
+            if let Some(end) = line.iter().position(|b| *b == b'\n') {
+                if end + 1 != line.len() {
+                    break;
+                }
+                return std::str::from_utf8(&line)
+                    .map(|v| v.trim_end().to_owned())
+                    .map_err(err);
+            }
+        }
+        Err("Kênh cuộn Android đã đóng hoặc phản hồi sai".into())
     }
 
     pub(crate) async fn send(&mut self, x: i32, y: i32, dx: i32, dy: i32) -> Result<(), String> {
         self.sequence = self.sequence.checked_add(1).ok_or("Hết số thứ tự cuộn")?;
         let message = scroll_message(self.sequence, x, y, dx, dy)?;
-        self.input
-            .write_all(message.as_bytes())
-            .await
-            .map_err(err)?;
-        self.input.flush().await.map_err(err)?;
+        self.shell.write(message.as_bytes()).await?;
         if self.line().await? != format!("OK {}", self.sequence) {
             return Err("Phản hồi cuộn không đúng thứ tự".into());
         }
         Ok(())
     }
-}
-async fn read_reply(reader: &mut (impl tokio::io::AsyncBufRead + Unpin)) -> Result<String, String> {
-    let mut line = String::new();
-    reader.take(81).read_line(&mut line).await.map_err(err)?;
-    if !line.ends_with('\n') || line.len() > 80 {
-        return Err("Kênh cuộn Android đã đóng hoặc phản hồi sai".into());
-    }
-    Ok(line.trim_end().into())
 }
 fn scroll_message(sequence: u64, x: i32, y: i32, dx: i32, dy: i32) -> Result<String, String> {
     if !(0..=16384).contains(&x)
@@ -320,27 +281,39 @@ mod tests {
         assert_eq!(fs::read(outside).unwrap(), b"preserve");
         fs::remove_dir_all(&backend.root).unwrap();
     }
+    fn fixture(script: &str) -> ScrollBridge {
+        let mut cmd = Command::new("/bin/sh");
+        cmd.args(["-c", script]);
+        ScrollBridge {
+            shell: Shell::spawn(cmd).unwrap(),
+            sequence: 0,
+        }
+    }
     #[tokio::test]
-    async fn reply_reader_preserves_boundaries_and_rejects_truncation() {
-        let mut input = &b"READY 1\nOK 1\n"[..];
-        assert_eq!(read_reply(&mut input).await.unwrap(), "READY 1");
-        assert_eq!(read_reply(&mut input).await.unwrap(), "OK 1");
-        assert!(read_reply(&mut input).await.is_err());
-        assert!(read_reply(&mut &b"OK 1"[..]).await.is_err());
-        assert!(read_reply(&mut &b"\xff\n"[..]).await.is_err());
+    async fn replies_require_a_complete_line_and_matching_sequence() {
+        let mut bridge = fixture(
+            "printf 'READY 1\\n'; read -r x; printf 'OK 1\\n'; read -r x; printf 'OK 1\\n'",
+        );
+        assert_eq!(bridge.line().await.unwrap(), "READY 1");
+        bridge.send(1, 2, 0, 120).await.unwrap();
+        assert!(bridge.send(1, 2, 0, 120).await.is_err());
+        for script in [
+            "printf 'OK 1'",
+            "printf '\\377\\n'",
+            "printf 'OK 1\\nOK 2\\n'",
+        ] {
+            assert!(fixture(script).line().await.is_err());
+        }
     }
     #[tokio::test]
     async fn overlong_reply_fails_without_waiting_for_newline_or_eof() {
-        let (mut writer, reader) = tokio::io::duplex(128);
-        writer.write_all(&[b'x'; 81]).await.unwrap();
-        let result = tokio::time::timeout(
-            Duration::from_secs(1),
-            read_reply(&mut BufReader::new(reader)),
-        )
-        .await;
-        assert!(result.unwrap().is_err());
-        // Keep writer open: failure must be the length limit, not EOF.
-        drop(writer);
+        let mut bridge = fixture("head -c 81 /dev/zero; exec sleep 30");
+        assert!(
+            tokio::time::timeout(Duration::from_secs(2), bridge.line())
+                .await
+                .unwrap()
+                .is_err()
+        );
     }
     #[test]
     fn selects_only_online_exact_serial_transport() {
