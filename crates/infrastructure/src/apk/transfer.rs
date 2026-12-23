@@ -54,15 +54,9 @@ impl ApkTransfer {
                 return Err("APK đã thay đổi; hãy chọn lại".into());
             }
             let transport = backend.boot_transport(profile, pid).await?;
-            let ready = backend
-                .boot_shell(
-                    &transport,
-                    "cat /proc/sys/kernel/random/boot_id; getprop sys.boot_completed",
-                )
-                .await?;
-            let mut lines = ready.lines();
-            let boot = crate::scroll::boot_identity(lines.next().unwrap_or_default())?;
-            if lines.next() != Some("1") {
+            let ready = backend.read_boot(&transport).await?;
+            let boot = ready.boot_id;
+            if !ready.completed {
                 return Err("Android chưa boot xong; hãy thử lại sau".into());
             }
             backend.probe_engine(profile, pid).await?;

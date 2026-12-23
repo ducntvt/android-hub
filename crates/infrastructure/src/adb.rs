@@ -131,7 +131,11 @@ impl Backend {
                 Ok(Ok(devices)) => return online(&devices, serial).map(|id| id.to_string()),
                 Err(_) => return Err(TIMEOUT.into()),
                 // The SDK client can start the server on first use.
-                Ok(Err(_)) => (),
+                Ok(Err(radb::AdbError::Io(e)))
+                    if e.kind() == std::io::ErrorKind::ConnectionRefused => {}
+                // A live server rejected or interrupted this query. Do not
+                // silently retry on a potentially different server session.
+                Ok(Err(_)) => return Err(FAILED.into()),
             }
         }
         transport_identity(&self.boot_adb(&["devices", "-l"]).await?, serial)
@@ -239,6 +243,132 @@ mod tests {
         let other = became_online(shared, "emulator-5586");
         drop(socket);
         assert_eq!(tokio::time::timeout(LIMIT, other).await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn monitor_recovers_from_server_restart_and_releases_last_socket() {
+        tokio::time::timeout(Duration::from_secs(10), async {
+            let (client, listener) = server().await;
+            let monitor = Monitor::default();
+            let previous = monitor.subscribe(client.clone());
+            let (mut first, _) = listener.accept().await.unwrap();
+            accept_command(&mut first, "host:track-devices-l").await;
+            snapshot(&mut first, ONLINE).await;
+            let mut witness = previous.as_ref().clone();
+            witness.changed().await.unwrap();
+            drop(first);
+            assert!(witness.changed().await.is_err());
+            // The same endpoint can return the same serial with a different ID.
+            // Retaining an old receiver must not prevent a fresh subscription.
+            let current = monitor.subscribe(client);
+            assert!(!Arc::ptr_eq(&previous, &current));
+            let (mut socket, _) = listener.accept().await.unwrap();
+            accept_command(&mut socket, "host:track-devices-l").await;
+            snapshot(&mut socket, "emulator-5584 device transport_id:9\n").await;
+            let mut fresh = current.as_ref().clone();
+            fresh.changed().await.unwrap();
+            assert_eq!(online(fresh.borrow().as_ref().unwrap(), SERIAL), Ok(9));
+            drop(fresh);
+            drop(current);
+            assert_eq!(socket.read(&mut [0]).await.unwrap(), 0);
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn one_monitor_serves_many_guests_without_waking_unrelated_ports() {
+        tokio::time::timeout(Duration::from_secs(10), async {
+            for count in [1, 5, 10] {
+                let (client, listener) = server().await;
+                let monitor = Monitor::default();
+                let ports: Vec<_> = (0..count)
+                    .map(|i| format!("emulator-{}", 5584 + 2 * i))
+                    .collect();
+                let mut waits = Vec::new();
+                for port in &ports {
+                    waits.push(Box::pin(became_online(
+                        monitor.subscribe(client.clone()),
+                        port.as_str(),
+                    )));
+                }
+                let (mut socket, _) = listener.accept().await.unwrap();
+                accept_command(&mut socket, "host:track-devices-l").await;
+                let shared = monitor.subscribe(client.clone());
+                let mut witness = shared.as_ref().clone();
+                snapshot(&mut socket, "").await;
+                witness.changed().await.unwrap();
+                for wait in &mut waits {
+                    assert!(futures_util::poll!(wait.as_mut()).is_pending());
+                }
+                for (i, port) in ports.iter().enumerate() {
+                    snapshot(
+                        &mut socket,
+                        &format!("{port} device transport_id:{}\n", i + 1),
+                    )
+                    .await;
+                    witness.changed().await.unwrap();
+                    assert_eq!(waits[i].as_mut().await, Some(()));
+                    for wait in &mut waits[i + 1..] {
+                        assert!(futures_util::poll!(wait.as_mut()).is_pending());
+                    }
+                }
+                drop(waits);
+                drop(witness);
+                drop(shared);
+                assert_eq!(socket.read(&mut [0]).await.unwrap(), 0);
+            }
+        })
+        .await
+        .unwrap();
+    }
+
+    // Return the server's observed transport as stdout. This detects accidental
+    // selection by serial or cross-talk between concurrent shell requests.
+    #[tokio::test]
+    async fn concurrent_shells_stay_pinned_when_replies_arrive_out_of_order() {
+        tokio::time::timeout(Duration::from_secs(15), async {
+            for count in [1, 5, 10] {
+                let (client, listener) = server().await;
+                for _ in 0..10 {
+                    let mut requests = tokio::task::JoinSet::new();
+                    for id in 10..10 + count {
+                        let client = client.clone();
+                        requests.spawn(async move {
+                            let reply = read_shell(&client, id, "getprop sys.boot_completed")
+                                .await
+                                .unwrap();
+                            assert_eq!(reply, id.to_string());
+                        });
+                    }
+                    let mut pending = Vec::new();
+                    for _ in 0..count {
+                        let (mut socket, _) = listener.accept().await.unwrap();
+                        let mut command = [0; 24];
+                        socket.read_exact(&mut command).await.unwrap();
+                        let id = command
+                            .strip_prefix(b"0014host:transport-id:")
+                            .unwrap()
+                            .to_vec();
+                        socket.write_all(b"OKAY").await.unwrap();
+                        accept_command(&mut socket, "shell,v2,raw:getprop sys.boot_completed")
+                            .await;
+                        pending.push((socket, id));
+                    }
+                    while let Some((mut socket, id)) = pending.pop() {
+                        let mut frames = vec![1, 2, 0, 0, 0];
+                        frames.extend(id);
+                        frames.extend([3, 1, 0, 0, 0, 0]);
+                        socket.write_all(&frames).await.unwrap();
+                    }
+                    while let Some(result) = requests.join_next().await {
+                        result.unwrap()
+                    }
+                }
+            }
+        })
+        .await
+        .unwrap();
     }
 
     async fn shell_request(listener: TcpListener) -> TcpStream {

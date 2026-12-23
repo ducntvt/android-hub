@@ -77,6 +77,21 @@ impl Backend {
         }
         Ok(transport)
     }
+    // Use one transport for both identity reads. A dropped connection or
+    // reboot must invalidate the whole sample, including the property.
+    pub(crate) async fn read_boot(&self, transport: &str) -> Result<BootObservation, String> {
+        let value = self
+            .boot_shell(
+                transport,
+                concat!(
+                    "cat /proc/sys/kernel/random/boot_id && getprop sys.boot_completed && ",
+                    "cat /proc/sys/kernel/random/boot_id"
+                ),
+            )
+            .await?;
+        parse_boot(&value)
+    }
+
     /// Dropping this future closes its socket or kills its current child. Never writes guest settings.
     pub async fn observe_boot(
         &self,
@@ -85,21 +100,7 @@ impl Backend {
     ) -> Result<BootObservation, String> {
         tokio::time::timeout(Duration::from_secs(12), async {
             let transport = self.boot_transport(profile, pid).await?;
-            // Read boot identity both before and after property evaluation so a
-            // soft reboot cannot combine old readiness with a new guest session.
-            let before = self
-                .boot_shell(
-                    &transport,
-                    "cat /proc/sys/kernel/random/boot_id; getprop sys.boot_completed",
-                )
-                .await?;
-            let observation = parse_boot(&before)?;
-            let after = self
-                .boot_shell(&transport, "cat /proc/sys/kernel/random/boot_id")
-                .await?;
-            if boot_identity(&after)? != observation.boot_id {
-                return Err("Phiên boot Android đã thay đổi".into());
-            }
+            let observation = self.read_boot(&transport).await?;
             self.probe_engine(profile, pid).await?;
             Ok(observation)
         })
@@ -116,7 +117,10 @@ fn parse_boot(value: &str) -> Result<BootObservation, String> {
         "" | "0" => false,
         _ => return Err("Trạng thái boot Android không hợp lệ".into()),
     };
-    if lines.any(|line| !line.trim().is_empty()) {
+    if boot_identity(lines.next().unwrap_or_default())? != boot_id {
+        return Err("Phiên boot Android đã thay đổi".into());
+    }
+    if lines.next().is_some() {
         return Err("Phản hồi boot Android không hợp lệ".into());
     }
     Ok(BootObservation { boot_id, completed })
@@ -128,11 +132,31 @@ mod tests {
     const BOOT: &str = "12345678-1234-1234-1234-123456789abc";
     #[test]
     fn readiness_requires_explicit_property_and_valid_boot_identity() {
-        assert!(parse_boot(&format!("{BOOT}\n1\n")).unwrap().completed);
-        assert!(!parse_boot(&format!("{BOOT}\n\n")).unwrap().completed);
-        assert!(!parse_boot(&format!("{BOOT}\n0\n")).unwrap().completed);
+        assert!(
+            parse_boot(&format!("{BOOT}\n1\n{BOOT}\n"))
+                .unwrap()
+                .completed
+        );
+        assert!(
+            !parse_boot(&format!("{BOOT}\n\n{BOOT}\n"))
+                .unwrap()
+                .completed
+        );
+        assert!(
+            !parse_boot(&format!("{BOOT}\n0\n{BOOT}\n"))
+                .unwrap()
+                .completed
+        );
         assert!(parse_boot("1\n").is_err());
-        assert!(parse_boot(&format!("{BOOT}\ntrue\n")).is_err());
+        assert!(parse_boot(&format!("{BOOT}\n1\n")).is_err());
+        assert!(parse_boot(&format!("{BOOT}\n1\n{BOOT}\nextra")).is_err());
+        assert!(
+            parse_boot(&format!(
+                "{BOOT}\n1\n12345678-1234-1234-1234-123456789abd\n"
+            ))
+            .is_err()
+        );
+        assert!(parse_boot(&format!("{BOOT}\ntrue\n{BOOT}\n")).is_err());
         assert!(parse_boot(&format!("{BOOT}\n1\nextra\n")).is_err());
     }
     #[tokio::test]
