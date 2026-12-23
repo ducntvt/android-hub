@@ -214,6 +214,7 @@ impl Hub {
             return;
         };
         self.pending_apk = Some(PendingApk {
+            transfer: Default::default(),
             id: target.id,
             name: target.name,
             pid: target.pid,

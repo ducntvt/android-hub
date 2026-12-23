@@ -150,6 +150,7 @@ fn open_toast_details_survive_new_feedback_and_late_expiry() {
 fn uncertain_apk_result_stays_visible_and_copied_error_excludes_guest_data() {
     let (mut hub, _) = Hub::new();
     let apk = PendingApk {
+        transfer: Default::default(),
         id: "hub-test".into(),
         name: "private-device-name".into(),
         pid: 42,
@@ -1368,4 +1369,17 @@ fn log_panel_rejects_late_results_on_pause_selection_source_and_close() {
     let _ = hub.update(Message::ToggleLogs);
     let _ = hub.update(Message::LogsLoaded(crash, Some("old crash".into())));
     assert!(!hub.logs.open && hub.logs.content.is_none());
+}
+
+#[test]
+fn apk_cancel_only_affects_current_upload() {
+    use android_hub_infrastructure::{ApkStage, ApkTransfer};
+    let (mut hub, _) = Hub::new();
+    let control = ApkTransfer::default();
+    hub.apk_transfer = Some(control.clone());
+    let epoch = hub.command_epoch;
+    let _ = hub.update(Message::CancelApkTransfer(epoch.wrapping_add(1)));
+    assert_eq!(control.stage(), ApkStage::Uploading(0));
+    let _ = hub.update(Message::CancelApkTransfer(epoch));
+    assert_eq!(control.stage(), ApkStage::Cancelled);
 }

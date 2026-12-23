@@ -200,6 +200,7 @@ pub(super) enum Message {
     ApkInspected(u64, Result<apk::File, String>),
     ChooseApkTarget(String),
     ConfirmApk,
+    CancelApkTransfer(u64),
     Name(String),
     Ram(u32),
     Cpus(u32),

@@ -1,6 +1,7 @@
 //! Framework scroll events over one guest-bound adb channel, never shell-per-wheel.
 use crate::{Backend, adb::Shell, err};
 use android_hub_domain::Profile;
+use futures_util::StreamExt;
 use sha2::{Digest, Sha256};
 use std::{fs, io::Write, os::unix::fs::OpenOptionsExt, path::Path, time::Duration};
 use tokio::process::Command;
@@ -119,13 +120,28 @@ async fn same_engine(backend: &Backend, id: &str, pid: u32) -> Result<(), String
         Err("Phiên Android đã thay đổi".into())
     }
 }
+async fn matches_helper(device: &radb::AdbDevice, remote: &str) -> Result<bool, String> {
+    let chunks = device.iter_content(remote).await.map_err(err)?;
+    tokio::pin!(chunks);
+    let mut remaining = DEX;
+    while let Some(chunk) = chunks.next().await {
+        let chunk = chunk.map_err(err)?;
+        let Some(rest) = remaining.strip_prefix(chunk.as_slice()) else {
+            return Ok(false);
+        };
+        remaining = rest;
+    }
+    Ok(remaining.is_empty())
+}
+
 impl ScrollBridge {
     pub(crate) async fn open(
         backend: &Backend,
         profile: &Profile,
         pid: u32,
     ) -> Result<Self, String> {
-        same_engine(backend, &profile.id, pid).await?;
+        // boot_transport already validates the PID before setup. Recheck the
+        // registered engine after READY, before accepting any input.
         let adb_path = backend.sdk.join("platform-tools/adb");
         let transport = backend.boot_transport(profile, pid).await?;
         let boot = backend
@@ -137,19 +153,40 @@ impl ScrollBridge {
             .map(|b| format!("{b:02x}"))
             .collect();
         let remote = format!("/data/local/tmp/android-hub-scroll-{hash}.dex");
-        let existing = backend
-            .boot_shell(&transport, &format!("sha256sum {remote}"))
-            .await;
-        if !existing
-            .as_ref()
-            .is_ok_and(|s| s.split_whitespace().next() == Some(hash.as_str()))
-        {
-            let local = cache_dex(backend, &hash)?;
-            let local = local.to_str().ok_or("Đường dẫn hỗ trợ cuộn không hợp lệ")?;
+        let native = crate::adb::client()
+            .map(|client| {
+                transport
+                    .parse()
+                    .map(|id| client.device_by_transport_id(id))
+            })
+            .transpose()
+            .map_err(err)?;
+        let cached = if let Some(device) = &native {
+            // Bounded sync:RECV. Compare the small DEX in memory without creating a host file.
+            matches_helper(device, &remote).await.unwrap_or(false)
+        } else {
+            backend
+                .boot_shell(&transport, &format!("sha256sum {remote}"))
+                .await
+                .is_ok_and(|s| s.split_whitespace().next() == Some(hash.as_str()))
+        };
+        if !cached {
             // A cancelled upload may leave a read-only staging file. Never reuse
             // its pathname on retry, even within the same Hub process.
             let temporary = format!("{remote}.{}.tmp", staging_suffix().map_err(err)?);
-            adb(&adb_path, &["-t", &transport, "push", local, &temporary]).await?;
+            if let Some(device) = &native {
+                let sent = device
+                    .push_reader(DEX, &temporary, 0o600)
+                    .await
+                    .map_err(|_| "Không tải được hỗ trợ cuộn")?;
+                if sent != DEX.len() {
+                    return Err("Thiếu dữ liệu hỗ trợ cuộn".into());
+                }
+            } else {
+                let local = cache_dex(backend, &hash)?;
+                let local = local.to_str().ok_or("Đường dẫn hỗ trợ cuộn không hợp lệ")?;
+                adb(&adb_path, &["-t", &transport, "push", local, &temporary]).await?;
+            }
             // Check the session and content before publishing the staged helper.
             let publish = format!(
                 "[ \"$(cat /proc/sys/kernel/random/boot_id)\" = '{boot}' ] && set -- $(sha256sum {temporary}) && [ \"$1\" = '{hash}' ] && chmod 444 {temporary} && mv {temporary} {remote}"

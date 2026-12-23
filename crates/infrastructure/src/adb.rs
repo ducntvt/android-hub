@@ -1,4 +1,4 @@
-//! Read-only boot probes. Never authorize an operation from a cached device list.
+//! Transport selection and shared monitoring. Never authorize an operation from a cached device list.
 mod shell;
 use crate::{Backend, scroll::transport_identity};
 use futures_util::StreamExt;
@@ -17,7 +17,7 @@ const LIMIT: Duration = Duration::from_secs(3);
 const FAILED: &str = "Chưa đọc được trạng thái Android";
 const TIMEOUT: &str = "Kiểm tra Android quá thời gian";
 
-fn client() -> Option<AdbClient> {
+pub(crate) fn client() -> Option<AdbClient> {
     // The console query and subsequent CLI operations must use the same server.
     if std::env::var("ANDROID_HUB_ADB").as_deref() == Ok("cli")
         || [

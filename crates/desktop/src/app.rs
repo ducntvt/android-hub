@@ -111,6 +111,7 @@ enum Work {
 }
 #[derive(Clone, Debug)]
 struct PendingApk {
+    transfer: android_hub_infrastructure::ApkTransfer,
     id: String,
     name: String,
     pid: u32,
@@ -216,6 +217,7 @@ struct Hub {
     stale: bool,
     pending_stop: Option<PendingStop>,
     pending_apk: Option<PendingApk>,
+    apk_transfer: Option<android_hub_infrastructure::ApkTransfer>,
     apk_request: Option<apk::Request>,
     apk_epoch: u64,
     apk_hover: bool,
@@ -363,6 +365,7 @@ impl Hub {
                 stale: true,
                 pending_stop: None,
                 pending_apk: None,
+                apk_transfer: None,
                 apk_request: None,
                 apk_epoch: 0,
                 apk_hover: false,
@@ -421,7 +424,13 @@ impl Hub {
                     Work::Start(id) => backend.start(&id),
                     Work::Stop(id, pid) => backend.stop_session(&id, pid),
                     Work::Save(p, expected) => backend.save_if_unchanged(&expected, p),
-                    Work::InstallApk(p) => backend.install_apk(&p.id, p.pid, &p.path),
+                    Work::InstallApk(p) => backend.install_apk_with_progress(
+                        &p.id,
+                        p.pid,
+                        &p.path,
+                        p.bytes,
+                        &p.transfer,
+                    ),
                     Work::Delete(plan) => backend.delete_device(&plan),
                     Work::Purge(plan) => backend.purge_device(&plan),
                     Work::UndoRemove(info) => {
@@ -561,6 +570,9 @@ impl Hub {
         self.clear_backup_selection();
         self.pending_apk = None;
         self.pending_stop = None;
+        if let Work::InstallApk(p) = &work {
+            self.apk_transfer = Some(p.transfer.clone());
+        }
         self.notice = match &work {
             Work::Delete(_) => "Đang xóa vĩnh viễn máy…",
             Work::UndoRemove(_) => "Đang đưa máy trở lại…",

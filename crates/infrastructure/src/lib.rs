@@ -11,6 +11,7 @@ mod adb;
 mod android_usage;
 pub use android_usage::AndroidUsage;
 mod apk;
+pub use apk::{ApkStage, ApkTransfer};
 mod backup;
 mod catalog;
 mod compact_display;

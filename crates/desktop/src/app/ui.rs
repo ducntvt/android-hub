@@ -529,7 +529,30 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
     };
     let mut content = column![toolbar, divider];
     // Keep actionable/background progress visible, without a permanent Ready footer.
-    if hub.stale || (hub.busy && hub.lifecycle_action.is_none() && !hub.modal_open()) {
+    if let Some(control) = &hub.apk_transfer
+        && !hub.modal_open()
+    {
+        use android_hub_infrastructure::ApkStage;
+        let progress = match control.stage() {
+            ApkStage::Uploading(percent) => row![
+                text(localized_format!(
+                    lang,
+                    "Đang gửi APK · {}%",
+                    "Uploading APK · {}%",
+                    percent
+                ))
+                .size(CAPTION),
+                iced::widget::progress_bar(0.0..=100.0, percent as f32).height(6),
+                iced::widget::button(text(lang.tr("Hủy")).size(CAPTION))
+                    .on_press(Message::CancelApkTransfer(hub.command_epoch))
+            ]
+            .spacing(12)
+            .align_y(Alignment::Center),
+            ApkStage::Installing => row![text(lang.tr("Đang cài APK…")).size(CAPTION)],
+            ApkStage::Cancelled => row![text(lang.tr("Đang hủy…")).size(CAPTION)],
+        };
+        content = content.push(container(progress).padding([6, 16]));
+    } else if hub.stale || (hub.busy && hub.lifecycle_action.is_none() && !hub.modal_open()) {
         content = content.push(
             container(
                 text(lang.diagnostic(if hub.stale {

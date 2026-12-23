@@ -4,6 +4,14 @@ use feedback::Kind;
 
 impl Hub {
     pub(super) fn update(&mut self, message: Message) -> Task<Message> {
+        if let Message::CancelApkTransfer(epoch) = message {
+            if epoch == self.command_epoch
+                && let Some(control) = &self.apk_transfer
+            {
+                control.cancel();
+            }
+            return Task::none();
+        }
         if matches!(message, Message::LoadingTick) {
             return Task::none(); // Redraw the spinner without polling device state.
         }
@@ -56,6 +64,9 @@ impl Hub {
                 self.quit_error = None;
                 self.release_inputs();
                 self.displays.clear();
+                if let Some(control) = &self.apk_transfer {
+                    control.cancel();
+                }
                 if let Some(control) = &self.sdk_setup {
                     control.cancel();
                 }
@@ -1074,7 +1085,15 @@ impl Hub {
                     && result.as_ref().is_ok_and(|s| s.profiles.is_empty())
                     && self.location_notice.is_none();
                 let succeeded = result.is_ok();
-                self.work_feedback(&work, result.as_ref().err());
+                if matches!(work, Work::InstallApk(_))
+                    && self.apk_transfer.take().is_some_and(|control| {
+                        control.stage() == android_hub_infrastructure::ApkStage::Cancelled
+                    })
+                {
+                    self.notify(Kind::Info, "Đã hủy", None);
+                } else {
+                    self.work_feedback(&work, result.as_ref().err());
+                }
                 if let Work::Start(id) | Work::Stop(id, _) = &work {
                     self.lifecycle_action = None;
                     if let Err(error) = &result {
