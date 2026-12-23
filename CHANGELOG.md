@@ -5,6 +5,15 @@ see [Releasing](docs/RELEASING.md).
 
 ## Unreleased
 
+## [0.10.0] - 2026-12-23
+
+- Mirror and control one Android phone over USB directly in Hub. Enable USB debugging and authorize the Mac on the phone. Video supports up to 60 fps. Audio streaming is not included.
+- Use split view to work with a phone and an emulator side by side. Click either screen to direct keyboard input to it.
+- Choose Auto, Native or Smooth video, capture screenshots and send clipboard text to the phone manually.
+- Hub now shares ADB monitoring across devices and supports cancelling APK uploads.
+- Existing virtual devices and system image bindings need no migration. Back up stopped devices before updating.
+- The macOS app is ad-hoc signed. Gatekeeper may block downloaded builds.
+
 ## [0.9.0] - 2026-12-18
 
 - Choose Gundam in Hub settings for an RX-78-2 cockpit theme with a navy sidebar, device status lights and a hexagonal workspace.
