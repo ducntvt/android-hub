@@ -100,6 +100,8 @@ Các lệnh trên tạo bản phát triển đã bật tối ưu hóa. Để đ�
 chạy `bash scripts/package-release.sh`. Ứng dụng, ZIP và DMG nằm trong `dist/v<version>-macos-arm64/`.
 Dùng `ANDROID_HUB_ROOT` để tách dữ liệu khi kiểm thử. Xem [hướng dẫn thiết lập](docs/SETUP.vi.md).
 
+Hub dùng radb với ADB Server của Google trên máy để kiểm tra trạng thái khởi động. Đặt `ANDROID_HUB_ADB=cli` để dùng lệnh SDK cho mọi lần kiểm tra. Hub cũng dùng CLI khi bạn cấu hình địa chỉ ADB Server riêng.
+
 </details>
 
 <details>

@@ -100,6 +100,8 @@ The default build uses an optimized development profile. For a release build,
 run `bash scripts/package-release.sh`. The script writes the app, ZIP and DMG to `dist/v<version>-macos-arm64/`.
 Use `ANDROID_HUB_ROOT` to isolate test data as described in the [setup guide](docs/SETUP.md).
 
+Boot checks use radb with the local Google ADB server. Set `ANDROID_HUB_ADB=cli` to use SDK commands for all checks. Custom ADB server settings also select the CLI.
+
 </details>
 
 <details>

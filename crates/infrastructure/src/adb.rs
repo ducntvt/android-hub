@@ -1,0 +1,253 @@
+//! Read-only boot probes. Never authorize an operation from a cached device list.
+use crate::{Backend, scroll::transport_identity};
+use futures_util::StreamExt;
+use radb::{
+    AdbClient, ShellV2Event,
+    beans::{DeviceLong, DeviceState},
+};
+use std::time::Duration;
+
+const LIMIT: Duration = Duration::from_secs(3);
+const FAILED: &str = "Chưa đọc được trạng thái Android";
+const TIMEOUT: &str = "Kiểm tra Android quá thời gian";
+
+fn client() -> Option<AdbClient> {
+    // The console query and subsequent CLI operations must use the same server.
+    if std::env::var("ANDROID_HUB_ADB").as_deref() == Ok("cli")
+        || [
+            "ADB_SERVER_SOCKET",
+            "ANDROID_ADB_SERVER_ADDRESS",
+            "ANDROID_ADB_SERVER_PORT",
+        ]
+        .iter()
+        .any(|key| std::env::var_os(key).is_some())
+    {
+        return None;
+    }
+    Some(AdbClient::default())
+}
+
+fn online(devices: &[DeviceLong], serial: &str) -> Result<u64, String> {
+    let mut matches = devices.iter().filter(|d| d.serial == serial);
+    let id = matches
+        .next()
+        .filter(|d| d.state == DeviceState::Device)
+        .and_then(|d| d.transport_id)
+        .filter(|id| *id > 0)
+        .ok_or("Không xác định được transport Android")?;
+    if matches.next().is_some() {
+        return Err("Transport Android không duy nhất".into());
+    }
+    Ok(id)
+}
+
+async fn read_shell(client: &AdbClient, id: u64, command: &str) -> Result<String, String> {
+    let mut session = client
+        .device_by_transport_id(id)
+        .shell_v2_session(command)
+        .await
+        .map_err(|_| FAILED)?;
+    let mut output = Vec::new();
+    loop {
+        match session.next_event().await.map_err(|_| FAILED)? {
+            Some(ShellV2Event::Stdout(bytes)) if output.len() + bytes.len() <= 8192 => {
+                output.extend(bytes)
+            }
+            Some(ShellV2Event::Stderr(_)) => (),
+            Some(ShellV2Event::Exit(0)) => {
+                return String::from_utf8(output).map_err(|_| FAILED.into());
+            }
+            _ => return Err(FAILED.into()),
+        }
+    }
+}
+
+// Only wake early on a transition to online. An already-online device may
+// have failed a different probe and must retain the normal retry backoff.
+async fn became_online(client: &AdbClient, serial: &str) -> Option<()> {
+    let updates = client.track_devices_long().await.ok()?;
+    tokio::pin!(updates);
+    if online(&updates.next().await?.ok()?, serial).is_ok() {
+        return None;
+    }
+    while let Some(snapshot) = updates.next().await {
+        if online(&snapshot.ok()?, serial).is_ok() {
+            return Some(());
+        }
+    }
+    None
+}
+
+impl Backend {
+    pub async fn wait_for_boot_retry(&self, port: u16, delay: Duration) {
+        let deadline = tokio::time::Instant::now() + delay;
+        if let Some(client) = client() {
+            let serial = format!("emulator-{port}");
+            match tokio::time::timeout_at(deadline, became_online(&client, &serial)).await {
+                Ok(None) => (),
+                _ => return,
+            }
+        }
+        tokio::time::sleep_until(deadline).await;
+    }
+
+    pub(crate) async fn boot_device(&self, serial: &str) -> Result<String, String> {
+        if let Some(client) = client() {
+            match tokio::time::timeout(LIMIT, client.devices_long()).await {
+                Ok(Ok(devices)) => return online(&devices, serial).map(|id| id.to_string()),
+                Err(_) => return Err(TIMEOUT.into()),
+                // The SDK client can start the server on first use.
+                Ok(Err(_)) => (),
+            }
+        }
+        transport_identity(&self.boot_adb(&["devices", "-l"]).await?, serial)
+    }
+
+    pub(crate) async fn boot_shell(
+        &self,
+        transport: &str,
+        command: &str,
+    ) -> Result<String, String> {
+        if let Some(client) = client() {
+            let id = transport.parse().map_err(|_| FAILED)?;
+            return tokio::time::timeout(LIMIT, read_shell(&client, id, command))
+                .await
+                .map_err(|_| TIMEOUT.to_owned())?;
+        }
+        self.boot_adb(&["-t", transport, "shell", command]).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::{TcpListener, TcpStream},
+    };
+
+    const SERIAL: &str = "emulator-5584";
+    const ONLINE: &str = "emulator-5584 device transport_id:4294967297\n";
+
+    async fn server() -> (AdbClient, TcpListener) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        (AdbClient::new(listener.local_addr().unwrap()), listener)
+    }
+
+    async fn accept_command(socket: &mut TcpStream, expected: &str) {
+        let mut command = vec![0; expected.len() + 4];
+        socket.read_exact(&mut command).await.unwrap();
+        assert_eq!(
+            command,
+            format!("{:04x}{expected}", expected.len()).as_bytes()
+        );
+        socket.write_all(b"OKAY").await.unwrap();
+    }
+
+    async fn snapshot(socket: &mut TcpStream, text: &str) {
+        socket
+            .write_all(format!("{:04x}{text}", text.len()).as_bytes())
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn list_requires_one_online_device_with_positive_transport() {
+        for (entries, expected) in [
+            (
+                format!("emulator-5554 device transport_id:1\n{ONLINE}"),
+                Some(4294967297),
+            ),
+            (format!("{ONLINE}{ONLINE}"), None),
+            ("emulator-5584 offline transport_id:1\n".into(), None),
+            ("emulator-5584 device transport_id:0\n".into(), None),
+            ("emulator-5584 device\n".into(), None),
+        ] {
+            let (client, listener) = server().await;
+            let serve = async {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                accept_command(&mut socket, "host:devices-l").await;
+                snapshot(&mut socket, &entries).await;
+            };
+            let (_, devices) = tokio::join!(serve, client.devices_long());
+            assert_eq!(online(&devices.unwrap(), SERIAL).ok(), expected);
+        }
+    }
+
+    #[tokio::test]
+    async fn monitor_requires_transition_and_handles_disconnect() {
+        let offline = "emulator-5584 offline transport_id:2\n";
+        for (first, second, wake) in [
+            (offline, ONLINE, true),
+            (ONLINE, "", false),
+            (offline, "", false),
+        ] {
+            let (client, listener) = server().await;
+            let serve = async {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                accept_command(&mut socket, "host:track-devices-l").await;
+                snapshot(&mut socket, first).await;
+                if !second.is_empty() {
+                    snapshot(&mut socket, second).await;
+                }
+            };
+            let (_, result) = tokio::join!(serve, became_online(&client, SERIAL));
+            assert_eq!(result.is_some(), wake);
+        }
+    }
+
+    async fn shell_request(listener: TcpListener) -> TcpStream {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        accept_command(&mut socket, "host:transport-id:4294967297").await;
+        accept_command(&mut socket, "shell,v2,raw:getprop sys.boot_completed").await;
+        socket
+    }
+
+    #[tokio::test]
+    async fn shell_is_pinned_bounded_and_requires_successful_exit() {
+        for (size, code, success) in [
+            (2, Some(0), true),
+            (8193, Some(0), false),
+            (2, Some(1), false),
+            (2, None, false),
+        ] {
+            let (client, listener) = server().await;
+            let serve = async {
+                let mut socket = shell_request(listener).await;
+                let mut frames = vec![1];
+                frames.extend((size as u32).to_le_bytes());
+                frames.extend(vec![b'1'; size]);
+                if let Some(code) = code {
+                    frames.extend([3, 1, 0, 0, 0, code]);
+                }
+                socket.write_all(&frames).await.unwrap();
+            };
+            let (_, result) = tokio::join!(
+                serve,
+                read_shell(&client, 4294967297, "getprop sys.boot_completed")
+            );
+            assert_eq!(result.is_ok(), success);
+        }
+    }
+
+    #[tokio::test]
+    async fn cancelling_shell_closes_socket() {
+        let (client, listener) = server().await;
+        let task = tokio::spawn(async move {
+            read_shell(&client, 4294967297, "getprop sys.boot_completed").await
+        });
+        let mut socket = tokio::time::timeout(LIMIT, shell_request(listener))
+            .await
+            .unwrap();
+        task.abort();
+        assert!(task.await.unwrap_err().is_cancelled());
+        // macOS can reset instead of sending FIN if OKAY is still unread.
+        let closed = tokio::time::timeout(LIMIT, socket.read(&mut [0]))
+            .await
+            .unwrap();
+        match closed {
+            Ok(n) => assert_eq!(n, 0),
+            Err(error) => assert_eq!(error.kind(), std::io::ErrorKind::ConnectionReset),
+        }
+    }
+}

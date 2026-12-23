@@ -7,6 +7,7 @@ pub use sdk::{
     SdkSetupControl, SdkSetupStage, SdkToolProbe, VerifiedSdkPackage, verify_sdk_package,
     verify_sdk_package_set,
 };
+mod adb;
 mod android_usage;
 pub use android_usage::AndroidUsage;
 mod apk;
