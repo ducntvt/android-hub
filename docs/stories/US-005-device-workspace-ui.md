@@ -23,12 +23,7 @@ Desktop `main.rs`, `ui.rs`; không đổi layer boundary.
 
 ## Verify
 
-```bash
-cargo fmt --all -- --check
-cargo test --workspace --locked
-cargo clippy --workspace --all-targets --locked -- -D warnings
-bash scripts/build-android-hub.sh
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 UI: xem stopped state, tìm kiếm, toggle panel/split, zoom; kiểm tra màn hình nhúng nếu có engine chạy.
 
@@ -44,12 +39,12 @@ UI: xem stopped state, tìm kiếm, toggle panel/split, zoom; kiểm tra màn h�
 
 ### 2026-11-16 native follow-up
 
-CUA hoạt động trở lại; smoke một phần và sửa scrollbar clipping được ghi tại [UI evidence](../reports/ui-user-validation.md). Không suy ra các thao tác chưa thực hiện là đạt; story vẫn in_progress theo phần kiểm chứng còn thiếu.
+CUA hoạt động trở lại; smoke một phần và sửa scrollbar clipping được ghi tại [UI evidence](../reports/ui/ui-refresh/ui-user-validation.md). Không suy ra các thao tác chưa thực hiện là đạt; story vẫn in_progress theo phần kiểm chứng còn thiếu.
 
 ### Settings hints follow-up
 
-Native QA phát hiện stopped/busy/stale dùng chung lời nhắc dừng máy. Sửa nhãn cấu hình và khôi phục theo trạng thái thực; không thay gate hoặc thao tác backend. `cargo fmt --all -- --check`, 22 desktop tests, build bundle và codesign verification pass. Logs: [build](../reports/restore/settings-hint-build.log), [tests](../reports/restore/settings-hint-tests.log). Bản QA đang mở chưa reload binary mới; chưa nhận là native verify nhãn mới.
+Native QA phát hiện stopped/busy/stale dùng chung lời nhắc dừng máy. Sửa nhãn cấu hình và khôi phục theo trạng thái thực; không thay gate hoặc thao tác backend. `cargo fmt --all -- --check`, 22 desktop tests, build bundle và codesign verification pass. Logs: [build](../reports/infrastructure/restore/settings-hint-build.log), [tests](../reports/infrastructure/restore/settings-hint-tests.log). Bản QA đang mở chưa reload binary mới; chưa nhận là native verify nhãn mới.
 
 ### Final native acceptance — 2026-11-16
 
-Zoom 100% → 80% → 110% → reset 100% and scaled tap verified on embedded QA Android. Stopped the guest through confirmation afterward. Search/create/stopped/live/split/settings/error coverage and all-Verify audit are consolidated in [UI acceptance report](../reports/ui-user-validation.md#zoom-and-final-workspace-acceptance--2026-11-16). Earlier pending notes above are historical; this story is now implemented. Input interruption and game performance remain separate unfinished stories.
+Zoom 100% → 80% → 110% → reset 100% and scaled tap verified on embedded QA Android. Stopped the guest through confirmation afterward. Search/create/stopped/live/split/settings/error coverage and all-Verify audit are consolidated in [UI acceptance report](../reports/ui/ui-refresh/ui-user-validation.md#zoom-and-final-workspace-acceptance--2026-11-16). Earlier pending notes above are historical; this story is now implemented. Input interruption and game performance remain separate unfinished stories.

@@ -26,11 +26,10 @@ Historical ADRs, evidence, SDK license/protocol inputs and real device data are 
 
 ## Verify
 
+[Standard checks and isolated desktop QA](README.md#verification).
+
 ```bash
-bash scripts/check.sh
 cargo metadata --offline --locked --no-deps --format-version 1
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
 ```
 
 ## Evidence
@@ -40,4 +39,4 @@ metrics: 2 passed; Python: 26 passed. Formatting/Clippy/shell checks passed.
 Cargo metadata confirms the expected workspace/targets. Main bundle rebuilt and
 `codesign --verify --deep --strict` passed. Task targets/temp logs and source
 Finder metadata were removed after packaging; main app/runtime retained.
-See [audit report](../reports/rust-source-audit-20261118.md) for changes and limits.
+See [audit report](../reports/infrastructure/maintenance/rust-source-audit-20261118.md) for changes and limits.

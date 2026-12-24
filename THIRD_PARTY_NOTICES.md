@@ -31,6 +31,21 @@ It retains packaged/upstream notices, authors, repository locations and embedded
 font attribution. The release packager rejects a snapshot with a different
 Cargo.lock hash. Re-review it when dependencies or embedded assets change.
 
+### Local Metal callback patch
+
+Both `metal` and `wgpu-hal` use [block 0.1.6](https://docs.rs/crate/block/0.1.6).
+The workspace patches it with [vendor/block](vendor/block/) under the
+[MIT license](vendor/block/LICENSE). The original crates.io archive SHA-256 is
+`0d8c1fef690941d3e7788d328517591fecc684c084084702d6ff1641e993699a`.
+
+The local library uses the [Apple Blocks runtime](https://github.com/apple-oss-distributions/libclosure/blob/main/Block_private.h)
+stack class symbol by address, declares its storage as 32 pointers, and spells
+out the C ABI. This avoids Rust's `uninhabited_static` diagnostic. The reduced
+manifest omits the original Objective-C test helper, which was absent from the
+published archive. Run `cargo test --locked -p block` on macOS for the upstream
+examples and the local callback lifetime test. Remove the patch once both
+consumers resolve to compatible upstream code, then refresh the lock and notices.
+
 ## Android tools and system images
 
 Android Emulator, Android SDK components, Google Play system images and Java are

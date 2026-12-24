@@ -14,14 +14,20 @@ pub struct CreateRequest {
 
 impl CreateRequest {
     pub fn suggested(profiles: &[Profile]) -> Self {
-        let number = (1..)
-            .find(|n| {
-                let candidate = format!("Android {n}");
-                !profiles
-                    .iter()
-                    .any(|p| p.name.trim().eq_ignore_ascii_case(&candidate))
-            })
-            .expect("finite profile list");
+        // With n profiles the first free number is at most n + 1.
+        let mut used = vec![false; profiles.len() + 1];
+        used[0] = true;
+        for profile in profiles {
+            if let Some((prefix, suffix)) = profile.name.trim().split_once(' ')
+                && prefix.eq_ignore_ascii_case("Android")
+                && !suffix.starts_with(['0', '+'])
+                && let Ok(number) = suffix.parse::<usize>()
+                && let Some(slot) = used.get_mut(number)
+            {
+                *slot = true;
+            }
+        }
+        let number = used.iter().position(|taken| !taken).unwrap_or(used.len());
         Self {
             name: format!("Android {number}"),
             ram_mb: 3072,
@@ -38,6 +44,9 @@ impl CreateRequest {
     }
 
     pub fn profile(&self, id: String, port: u16) -> Result<Profile, String> {
+        if !id.starts_with(Profile::ID_PREFIX) {
+            return Err("Tên kỹ thuật không thuộc Hub".into());
+        }
         // Validate the original name before trimming: controls must not disappear
         // during normalization, and the editor and mutation use identical limits.
         let mut profile = Profile {
@@ -62,6 +71,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn legacy_ids_are_valid_for_existing_profiles_only() {
+        let id = "p0-google-a";
+        let existing = Profile::standard(id.into(), "Android".into(), 5580);
+        assert!(existing.validate().is_ok());
+        let request = CreateRequest::suggested(&[]);
+        assert!(request.profile(id.into(), 5584).is_err());
+        assert!(request.profile("hub-created".into(), 5584).is_ok());
+    }
+
+    #[test]
     fn suggestion_fills_gaps_without_reusing_an_existing_display_name() {
         let profiles = vec![
             Profile::standard("hub-a".into(), " android 1 ".into(), 5584),
@@ -70,6 +89,30 @@ mod tests {
         let request = CreateRequest::suggested(&profiles);
         assert_eq!(request.name, "Android 2");
         assert!(request.validate().is_ok());
+    }
+
+    #[test]
+    fn suggestion_counts_only_canonical_numbers() {
+        let mut profiles = Vec::new();
+        for name in [
+            "Android 0",
+            "Android +1",
+            "Android 01",
+            "Android  1",
+            "Android 999999999999999999999999",
+        ] {
+            profiles.push(Profile::standard("hub-test".into(), name.into(), 5584));
+        }
+        assert_eq!(CreateRequest::suggested(&profiles).name, "Android 1");
+        profiles.clear();
+        for i in (1..=100).rev() {
+            profiles.push(Profile::standard(
+                format!("hub-{i}"),
+                format!("ANDROID {i}"),
+                5584,
+            ));
+        }
+        assert_eq!(CreateRequest::suggested(&profiles).name, "Android 101");
     }
 
     #[test]

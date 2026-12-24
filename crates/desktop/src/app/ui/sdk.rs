@@ -431,7 +431,7 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     ]
     .spacing(10);
     if java_overridden {
-        java = java.push(muted(lang.tr("Biến môi trường Java đang ưu tiên. Bỏ ANDROID_HUB_JAVA_HOME/P0_JAVA_HOME rồi mở lại Hub để đổi Java tại đây.")));
+        java = java.push(muted(lang.tr("Biến môi trường Java đang ưu tiên. Bỏ ANDROID_HUB_JAVA_HOME rồi mở lại Hub để đổi Java tại đây.")));
     }
     content = content
         .push(horizontal_rule(1))

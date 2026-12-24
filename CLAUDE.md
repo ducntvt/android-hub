@@ -3,16 +3,16 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 Android Hub: Rust (edition 2024, toolchain pinned to 1.96.1 in `rust-toolchain.toml`) + Iced 0.13.1
-desktop app that manages Android Emulator devices (and, on `feature/physical-devices`, USB phones
-via ADB/scrcpy) on macOS Apple Silicon only. Many docs are written in Vietnamese.
+desktop app that manages Android Emulator devices and USB phones
+via ADB/scrcpy on macOS Apple Silicon only. Many docs are written in Vietnamese.
 
 ## Commands
 
 - Full local check, same as CI (fmt, tests, `clippy -D warnings` for the workspace and `tools/metrics`, Python script tests, docs link check, shell syntax): `bash scripts/check.sh`
 - Single crate / single test: `cargo test --locked -p android-hub-infrastructure <test_name>`. Packages: `android-hub` (desktop), `android-hub-domain`, `android-hub-infrastructure`. `tools/metrics` is excluded from the workspace: `cargo test --manifest-path tools/metrics/Cargo.toml --locked`.
 - Python script tests: `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts -p 'test_*.py'`
-- Build the app bundle (optimized dev profile): `bash scripts/build-android-hub.sh`, then `codesign --verify --deep --strict 'Android Hub.app'`. Add `--release` for the release profile; `bash scripts/package-release.sh` builds the ZIP/DMG under `dist/`.
-- Isolated QA bundle: `PYTHONDONTWRITEBYTECODE=1 python3 scripts/build-android-hub-qa.py /tmp/android-hub-<task> [--window-size 1000x640]`. The destination must be new; its data lives in `data/` beside the bundle.
+- Build a branch with `cargo build --locked -p android-hub`. Follow [Desktop QA](docs/development/DEVELOPMENT.md#desktop-qa) to package that debug executable in a fresh directory with isolated data. The default QA CLI copies the root main bundle.
+- Reserve `bash scripts/build-android-hub.sh` for a requested main build. It replaces the root `Android Hub.app`. See [bundle retention](AGENTS.md) and [release packaging](docs/development/RELEASING.md).
 - Always pass `--locked`; do not upgrade dependencies incidentally.
 - Do NOT run `#[ignore]` tests as a group: some create AVDs, use SDK tools, boot guests or inspect host processes/ports. Run them one at a time with a disposable `ANDROID_HUB_ROOT` after reading their prerequisites. `check.sh` never opens Hub, boots Android or installs SDK packages.
 
@@ -20,18 +20,18 @@ via ADB/scrcpy) on macOS Apple Silicon only. Many docs are written in Vietnamese
 
 - Dependencies flow `desktop → infrastructure → domain`.
   - `domain`: pure Profile/Runtime/validation, no I/O.
-  - `infrastructure`: `Backend` facade (`src/lib.rs`) over the JSON registry (`hub-profiles.json`, written via atomic rename), the `hub.lock` cross-process mutation lock, SDK/ADB/avdmanager, engine process spawn/stop, backup/restore/removal with journals and startup recovery, the gRPC display/input transport (`display.rs`, tonic; port = ADB console port + 3000), and `physical/` (ADB smart-socket discovery, scrcpy stream). SDK internals under `sdk/` stay private behind the facade.
+  - `infrastructure`: `Backend` facade (`src/lib.rs`) over the JSON registry (`hub-profiles.json`, written via atomic rename), the `hub.lock` cross-process mutation lock, SDK/ADB/avdmanager, engine process spawn/stop, backup/restore/removal with journals and startup recovery, the gRPC display/input transport (`display.rs`, tonic; port = ADB console port + 3000), and `mirror.rs` (ADB smart-socket discovery, scrcpy stream). SDK internals under `sdk/` stay private behind the facade.
   - `desktop`: Iced app. `app.rs` state, `app/message.rs` events, `app/update.rs` transitions and async dispatch, `app/runtime.rs` subscriptions, `app/ui*.rs` views, `app/screen.rs` Android canvas and input mapping, `i18n.rs` EN/VI catalog. Never run shell commands/subprocesses from widgets or view code.
 - Recurring patterns:
   - Async work binds to identity tokens (device ID, PID, boot ID, ADB transport, epoch/generation), and stale results are dropped.
   - Mutations require "engine stopped + port free" under the lock.
   - Multi-step disk changes go journal → rename → receipt, with recovery on lock/initialize.
-  - Device-type operations go through `Backend::device` with `DeviceCapabilities` checks.
+  - USB actions target the selected phone and ADB transport. Keep them separate from emulator lifecycle and registry mutations.
 - Required source inputs (not cache): `crates/infrastructure/resources/sdk-install-plan.json`, the embedded DEX files in `crates/infrastructure/android/`, `crates/infrastructure/assets/scrcpy`, `crates/infrastructure/proto/`, and the desktop logo. Regenerate them only with their scripts.
 
 ## Conventions
 
-- User-facing Hub text needs both English and Vietnamese (`i18n.rs`). Reuse the controls, icons and tooltips described in `docs/UI-STYLE.md`.
+- User-facing Hub text needs both English and Vietnamese (`i18n.rs`). Reuse the controls, icons and tooltips described in `docs/design/UI-STYLE.md`.
 - Naming: kebab-case for packages and scripts, snake_case for modules; use `module.rs` + `module/` rather than `mod.rs`.
 - Branches: `feature/*` and `fix/*` branch from `develop`; PRs target `develop`.
 - Leave changes uncommitted unless the user asks for a commit. Commit style: `fix: …` / `feat: …` / `docs: …`. Do not add AI `Co-Authored-By` trailers (see CONTRIBUTING.md).
@@ -41,7 +41,7 @@ via ADB/scrcpy) on macOS Apple Silicon only. Many docs are written in Vietnamese
 
 When making non-trivial changes, consult:
 
-- @docs/ARCHITECTURE.md — boundary rules, layers, patterns to follow / avoid
+- @docs/development/ARCHITECTURE.md — boundary rules, layers, patterns to follow / avoid
 - @docs/decisions/ — Architecture Decision Records (ADRs); see `README.md` for index
 - @docs/stories/ — bounded work packets with verify-all commands; see `README.md` for workflow
 

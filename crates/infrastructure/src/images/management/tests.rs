@@ -81,7 +81,7 @@ fn references_and_unknown_metadata_block_stale_preview() {
             .contains("tham chiếu")
     );
     assert!(
-        b.image_usage(v)
+        b.image_usage(v, b.image_references(v))
             .references
             .iter()
             .any(|r| r.contains("Device:"))
@@ -140,7 +140,7 @@ fn interrupted_removal_is_not_ready_and_explicit_retry_reclaims_partial_payload(
         assert!(b.installed_image_revision(v).is_err());
         assert!(b.available_image_revision(v).is_err());
         assert!(b.ensure_no_image_removal(v).is_err());
-        assert!(b.image_usage(v).removal_pending);
+        assert!(b.image_usage(v, b.image_references(v)).removal_pending);
         let retry = b.prepare_image_removal(v).unwrap();
         b.remove_android_image(&retry).unwrap();
         assert!(b.ensure_no_image_removal(v).is_ok());
@@ -210,4 +210,48 @@ fn unpublished_removal_stage_is_discarded_without_touching_image() {
     assert!(!stage.exists());
     assert!(b.sdk.join(v.directory()).join("system.img").is_file());
     b.remove_android_image(&plan).unwrap();
+}
+
+#[test]
+fn image_listing_groups_versions_and_rechecks_invalid_backup_metadata() {
+    let f = managed();
+    let b = &f.0;
+    let mut profile =
+        android_hub_domain::Profile::standard("hub-list".into(), "Fixture".into(), 5664);
+    for v in [AndroidVersion::Android13, AndroidVersion::Android15] {
+        own(&f, v);
+        profile.image = Some(b.installed_image_identity(v).unwrap());
+        profile.name = format!("Fixture {}", v.release());
+        let backup = b.runtime().join("backups").join(v.release().to_string());
+        fs::create_dir_all(&backup).unwrap();
+        fs::write(
+            backup.join("manifest.json"),
+            json!({"profile":profile}).to_string(),
+        )
+        .unwrap();
+    }
+    let entries = b.android_images().unwrap();
+    assert_eq!(entries.len(), 5);
+    for entry in entries {
+        let v = entry.version;
+        let expected = if matches!(v, AndroidVersion::Android13 | AndroidVersion::Android15) {
+            vec![format!("Backup: Fixture {}", v.release())]
+        } else {
+            vec![]
+        };
+        assert_eq!(entry.usage.references, expected);
+    }
+    profile.image = None;
+    fs::write(
+        b.runtime().join("backups/13/manifest.json"),
+        json!({"profile":profile,"image":{"directory":123}}).to_string(),
+    )
+    .unwrap();
+    assert!(
+        b.android_images()
+            .unwrap()
+            .iter()
+            .all(|entry| entry.usage.blocked.is_some())
+    );
+    assert!(b.prepare_image_removal(AndroidVersion::Android15).is_err());
 }

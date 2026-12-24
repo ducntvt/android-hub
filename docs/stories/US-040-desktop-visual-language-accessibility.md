@@ -4,7 +4,7 @@
 - **Owner**: Desktop
 - **Created**: 2026-11-17
 - **Risk lane**: normal
-- **Related**: [UX roadmap](../UX-ROADMAP.md), [US-027](US-027-ui-language-polish.md), [US-036](US-036-feedback-and-confirmations.md)
+- **Related**: [UX roadmap](../archive/UX-ROADMAP.md), [US-027](US-027-ui-language-polish.md), [US-036](US-036-feedback-and-confirmations.md)
 
 ## Context
 
@@ -35,16 +35,12 @@ Chốt semantics US-033/034/036 trước visual polish. Hệ thống theme phả
 
 ## Verify
 
-```bash
-bash scripts/check.sh
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 Test preference round-trip/fallback và shortcut routing trong/ngoài input/modal. Native checklist VI/EN, sáng/tối, resize, keyboard focus và VoiceOver; ghi limitation nếu có. Chỉ mở QA riêng và đóng/dọn sau kiểm tra.
 
 ## Evidence
 
-- [Báo cáo triển khai và QA](../reports/ux-appearance-20261117.md): theme/token/vector icons, Cài đặt Hub, Command shortcuts, Tab/Shift-Tab, Enter/Space/↑↓ và tự cuộn theo focus; 176 Rust + 26 Python, build/codesign đạt.
+- [Báo cáo triển khai và QA](../reports/ui/ux/ux-appearance-20261117.md): theme/token/vector icons, Cài đặt Hub, Command shortcuts, Tab/Shift-Tab, Enter/Space/↑↓ và tự cuộn theo focus; 176 Rust + 26 Python, build/codesign đạt.
 - Native System/light ban đầu, Dark, VI/EN, tên dài, ⌘F/⌘,/⌘N, chọn máy bằng bàn phím và form đã kiểm tra. Cửa sổ 1000×640, màu sidebar cuối cùng, autofocus/checkbox/placeholder đều quan sát trên QA riêng.
 - [US-043](US-043-native-hub-accessibility.md) giữ gap native accessibility. Không tuyên bố VoiceOver đã đạt, live-drag resize hay đổi appearance macOS trong lúc game chạy đã được kiểm chứng; xem giới hạn trong report.

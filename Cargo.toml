@@ -1,7 +1,11 @@
 [workspace]
 members = ["crates/domain", "crates/infrastructure", "crates/desktop"]
-exclude = ["tools/metrics"]
+exclude = ["tools/metrics", "vendor/block"]
 resolver = "2"
+
+# Keep the Metal callback ABI compatible with Rust's uninhabited_static lint.
+[patch.crates-io]
+block = { path = "vendor/block" }
 
 [workspace.package]
 version = "0.10.0"

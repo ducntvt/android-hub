@@ -38,11 +38,7 @@ Kế thừa các cơ chế transaction, consent, checksum, cancel và recovery h
 
 Các lệnh sau dành cho lúc triển khai story, chạy từ repo root; không chạy khi chỉ viết tài liệu:
 
-```bash
-bash scripts/check.sh
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](../../README.md#verification).
 
 Test bằng fixture download: cache hit, checksum sai, hủy/retry, mất mạng, thiếu dung lượng, hai request cùng image, crash trước publish và image cũ đang được dùng. Smoke một image thật vào SDK QA riêng, xác nhận image cài lần hai không tải lại và guest khác vẫn dùng được. Không chạy bulk download bằng shared check/CI.
 
@@ -50,7 +46,7 @@ Chỉ đánh dấu `implemented` khi các lệnh và ca kiểm chứng bắt bu�
 
 ## Evidence
 
-[On-demand installation report](../../../reports/android-image-installation-20261118.md):
+[On-demand installation report](../../../reports/android/versions/android-image-installation-20261118.md):
 full checks, bundle build/strict codesign, cached fixtures, explicit crash/cancel/
 interrupted-transfer retry, actual API 33 installation/reuse while API 31 remained
 operational, and native EN/VI review at minimum window size. QA app and guest were

@@ -4,7 +4,7 @@
 - **Owner**: Desktop
 - **Created**: 2026-11-17
 - **Risk lane**: normal
-- **Related**: [UX roadmap](../UX-ROADMAP.md), [US-007](US-007-install-apk.md), [US-015](US-015-android-clipboard.md), [US-036](US-036-feedback-and-confirmations.md)
+- **Related**: [UX roadmap](../archive/UX-ROADMAP.md), [US-007](US-007-install-apk.md), [US-015](US-015-android-clipboard.md), [US-036](US-036-feedback-and-confirmations.md)
 
 ## Context
 
@@ -35,15 +35,11 @@ Phụ thuộc chọn máy rõ ràng của US-034. Đánh giá API file picker/dr
 
 ## Verify
 
-```bash
-bash scripts/check.sh
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 Test stale picker/drop/clipboard ACK, target restart, unsupported file và cancel. Native smoke với APK QA có sẵn và clipboard văn bản thử, hai guest QA nếu cần xác minh đích; xác nhận không gửi nhầm và dọn QA. Không đọc clipboard cá nhân khi chỉ thử layout.
 
 ## Evidence
 
-- [Báo cáo APK/clipboard](../reports/ux-apk-clipboard-20261117.md): 166 Rust + 25 Python, build/codesign và native picker/cancel/install/clipboard trên guest QA riêng đã đạt.
+- [Báo cáo APK/clipboard](../reports/ui/ux/ux-apk-clipboard-20261117.md): 166 Rust + 25 Python, build/codesign và native picker/cancel/install/clipboard trên guest QA riêng đã đạt.
 - [ADR 0048](../decisions/0048-native-apk-picker-and-explicit-drop-target.md): picker AppKit, drop hỏi đích; stale target được kiểm chứng bằng regression tests. Native kéo file giữa hai cửa sổ chưa tái kiểm chứng trong lượt này, không tuyên bố drop theo tọa độ.

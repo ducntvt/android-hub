@@ -139,6 +139,7 @@ pub(super) enum Message {
     StorageLoaded(u64, Result<DiskUsage, String>),
     HostWindowChanged,
     DeviceInput(String, u64, Option<u64>, Input),
+    HostKey(String, u64, u64, String),
     SendClipboard(String),
     ClipboardRead(String, u32, u64, u64, Option<String>),
     Loaded(Result<Snapshot, String>, Work),

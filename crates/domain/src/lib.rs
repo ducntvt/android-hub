@@ -22,6 +22,8 @@ pub struct Profile {
     pub image: Option<ImageIdentity>,
 }
 impl Profile {
+    pub const ID_PREFIX: &'static str = "hub-";
+
     pub fn validate_name(name: &str) -> Result<(), String> {
         if name.trim().is_empty() || name.chars().count() > 48 || name.chars().any(char::is_control)
         {
@@ -31,7 +33,8 @@ impl Profile {
     }
 
     pub fn validate_id(id: &str) -> Result<(), String> {
-        if !id.starts_with("p0-google-") && !id.starts_with("hub-") {
+        // Existing AVD paths, backup manifests and recovery journals embed the original ID.
+        if !id.starts_with(Self::ID_PREFIX) && !id.starts_with("p0-google-") {
             return Err("Tên kỹ thuật không thuộc Hub".into());
         }
         if id.len() > 48

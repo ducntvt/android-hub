@@ -4,7 +4,7 @@
 - **Owner**: Desktop
 - **Created**: 2026-11-17
 - **Risk lane**: normal
-- **Related**: [UX roadmap](../UX-ROADMAP.md), [US-007](US-007-install-apk.md), [US-009](US-009-restore-recovery.md), [US-016](US-016-remove-device.md)
+- **Related**: [UX roadmap](../archive/UX-ROADMAP.md), [US-007](US-007-install-apk.md), [US-009](US-009-restore-recovery.md), [US-016](US-016-remove-device.md)
 
 ## Context
 
@@ -37,22 +37,18 @@ Dùng typed notification có severity, subject và ID để timer dismiss không
 
 ## Verify
 
-```bash
-bash scripts/check.sh
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 Test late dismiss, confirmation invalidation, modal input gate và kết quả lỗi. Native smoke trên data QA: confirm/cancel/Esc và đổi ngôn ngữ, kiểm tra stage không đổi kích thước; không thực hiện restore dữ liệu thật. Đóng/dọn QA sau thử.
 
 ## Evidence
 
-- [Final acceptance audit](../reports/ux-feedback-followup-20261117.md) maps all
+- [Final acceptance audit](../reports/ui/ux/ux-feedback-followup-20261117.md) maps all
   seven contract items to current source, regression tests and native evidence.
-- [Initial implementation](../reports/ux-feedback-20261117.md): shared overlay,
+- [Initial implementation](../reports/ui/ux/ux-feedback-20261117.md): shared overlay,
   typed feedback, history panel, expected-PID stop, VI/EN, Tab/Enter/Esc and
   persistent errors. Its remaining-check list is superseded by the follow-ups.
-- [Running-guest follow-up](../reports/ux-workspace-followup-20261117.md): fixed
+- [Running-guest follow-up](../reports/ui/ux/ux-workspace-followup-20261117.md): fixed
   and verified keyboard focus after cancel; background mouse/key input blocked.
 - Final native checks verified success-toast expiry, actual privacy-preserving
   clipboard output, compact Details, and startup rollback with persistent unread

@@ -47,8 +47,8 @@ supported; no system-wide security changes are required by this package.
 The app contains no Android SDK, engine, images, devices or Google accounts.
 If Hub asks you to set up Android, review the licenses and choose Set up Android
 to install missing tools. Android Studio is optional. Choose the Google Play
-image separately during device creation. For manual setup, see docs/SETUP.md
-or docs/SETUP.vi.md in the repository.
+image separately during device creation. For manual setup, see docs/guides/SETUP.md
+or docs/guides/SETUP.vi.md in the repository.
 The complete fresh-machine SDK installation flow is not yet qualified.
 
 Existing device data stays in ~/Library/Application Support/Android Hub.

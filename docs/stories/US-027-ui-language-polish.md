@@ -14,14 +14,10 @@
 
 ## Verify
 
-cargo fmt --all -- --check
-cargo test --workspace --locked
-cargo clippy --workspace --all-targets --locked -- -D warnings
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
+[Standard checks and isolated desktop QA](README.md#verification).
 
 Native QA: switch both languages, inspect sidebar/settings and plus alignment; verify saved preference with the load/save regression, then close QA and remove temporary artifacts. Native relaunch was not repeated due tool latency; see evidence.
 
 ## Evidence
 
-[Verification and limits](../reports/ui-refresh/verification.md): 116 tests passed / 20 opt-in ignored; fmt, clippy, build, strict signing and native EN/VI settings smoke passed. Original external diagnostics/license text remain unchanged.
+[Verification and limits](../reports/ui/ui-refresh/verification.md): 116 tests passed / 20 opt-in ignored; fmt, clippy, build, strict signing and native EN/VI settings smoke passed. Original external diagnostics/license text remain unchanged.

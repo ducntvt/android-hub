@@ -32,7 +32,7 @@ trong suốt vòng đời; muốn dùng Android khác thì tạo máy mới vớ
 Khảo sát ngày 2026-11-18 đã đọc [catalog Google](https://dl.google.com/android/repository/sys-img/google_apis_playstore/sys-img2-3.xml)
 và thấy package tương ứng; đây là bằng chứng có image, chưa phải kết quả chạy Hub.
 Revision/checksum đã được kiểm chứng và cố định trong catalog; kết quả chạy thực tế
-xem [matrix US-053](../../../reports/android-versions-qualification-20261118.md). Android 12L/API 32,
+xem [matrix US-053](../../../reports/android/versions/android-versions-qualification-20261118.md). Android 12L/API 32,
 Android 17+, preview, x86 và các biến thể page size không thuộc đợt này.
 
 ## Luồng người dùng
@@ -76,7 +76,7 @@ khi tạo và quản lý/gỡ image đã có bằng chứng trong từng story. 
 cả năm bản, chạy cặp 12/16, dừng riêng và Quit cleanup. SDK bên ngoài có thể bị
 công cụ khác sửa; Hub báo mismatch và không tự đổi binding.
 
-Xem [báo cáo nghiệm thu](../../../reports/android-versions-qualification-20261118.md)
+Xem [báo cáo nghiệm thu](../../../reports/android/versions/android-versions-qualification-20261118.md)
 cho revision đã thử, các lần thử chưa đạt, giới hạn native automation và phạm vi
 không kiểm thử. Không suy luận game compatibility hoặc FPS từ kết quả chức năng Hub.
 Dữ liệu QA/cache build đã dọn; app chính và dữ liệu cá nhân được giữ nguyên.

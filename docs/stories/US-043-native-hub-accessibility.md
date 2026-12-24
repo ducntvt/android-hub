@@ -21,7 +21,6 @@ Audit native US-040 thấy AX chỉ có cửa sổ, title/menu và nút quản l
 ## Out of scope
 
 - Cây accessibility của ứng dụng bên trong Android; viết lại engine; tự bật VoiceOver cho máy người dùng.
-- Story này là backlog tách từ gap được US-040 cho phép, không tự mở rộng đợt US-033–042 thành framework rewrite.
 
 ## Affected areas
 
@@ -29,14 +28,12 @@ Audit native US-040 thấy AX chỉ có cửa sổ, title/menu và nút quản l
 
 ## Verify
 
-```bash
-bash scripts/check.sh
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 Native QA riêng: AX tree và VoiceOver spoken output cho danh sách máy, tìm kiếm, cấu hình, tạo máy, xác nhận/hủy. Kiểm tra VI/EN, focus order và stale target. Đóng QA và dọn artifact sau kiểm tra.
 
 ## Evidence
 
-- [US-040 audit](../reports/ux-appearance-20261117.md): AX không có control Hub ở shell, preferences hoặc form tạo máy. Chưa có bằng chứng VoiceOver đọc được chúng.
+- [Đánh giá giao diện ngày 17/11/2026](../reports/ui/ux/ux-appearance-20261117.md) chỉ thấy thành phần cửa sổ hệ thống trong cây trợ năng. Chưa kiểm tra nội dung VoiceOver đọc.
+- [Cargo.toml](../../Cargo.toml) dùng Iced 0.13.1. Các test trong [focus.rs](../../crates/desktop/src/app/ui/focus.rs) kiểm tra điều hướng bằng phím, trạng thái bật/tắt và hủy thao tác khi đổi đích. Chưa thấy mã công bố nhóm điều khiển của Hub cho macOS AX.
+- Giữ trạng thái `planned`. Bước tiếp theo là đánh giá cách tích hợp với backend hiện tại, thử một biểu mẫu có nhãn và nút xác nhận bằng cả hai ngôn ngữ rồi ghi quyết định trước khi thay thư viện. Các tiêu chí VoiceOver vẫn mở.

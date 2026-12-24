@@ -1,5 +1,5 @@
 Android Hub third-party notices
-Cargo.lock SHA-256: a1cebf54572726affa96199cf9fc84b144f72e60b7ca19b8a65c518e78a216fa
+Cargo.lock SHA-256: ce1105fb5af97aa815468aa6b18882c8da6a487407df4729c02062a8f687e026
 
 Dependency notice snapshot for the resolved macOS ARM64 Cargo graph, including
 build/test dependencies conservatively. License text retains its original wording.
@@ -3929,11 +3929,11 @@ block 0.1.6
 Declared license: MIT
 Repository: http://github.com/SSheldon/rust-block
 Authors: Steven Sheldon
-SPDX MIT text; package authors listed above (package has no standalone license file)
+Local patch: vendor/block (Apple stack block class declaration and explicit C ABI).
 
 MIT License
 
-Copyright (c) <year> <copyright holders>
+Copyright (c) Steven Sheldon
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
 associated documentation files (the "Software"), to deal in the Software without restriction, including

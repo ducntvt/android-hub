@@ -20,23 +20,17 @@ Xóa vĩnh viễn, dọn cache, đo SDK bên ngoài runtime, quét định kỳ.
 
 ## Verify
 
-```bash
-cargo fmt --all -- --check
-cargo test --workspace --locked
-cargo clippy --workspace --all-targets --locked -- -D warnings
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 Native smoke: mở panel, đo lại, đóng panel, đổi thiết bị; kiểm tra không chồng chữ và UI vẫn phản hồi. Đã đạt trong lượt kiểm tra completion bên dưới.
 
 ## Evidence
 
-Fixture kiểm tra allocated blocks, hardlink, symlink và giới hạn mục. Logs: [tests](../reports/storage/tests.log), [clippy](../reports/storage/clippy.log), [build](../reports/storage/build.log). Xác nhận bố cục từ người dùng trước đó không bao gồm panel mới này.
+Fixture kiểm tra allocated blocks, hardlink, symlink và giới hạn mục. Logs: [tests](../reports/infrastructure/storage/tests.log), [clippy](../reports/infrastructure/storage/clippy.log), [build](../reports/infrastructure/storage/build.log). Xác nhận bố cục từ người dùng trước đó không bao gồm panel mới này.
 
 ### 2026-11-16 native follow-up
 
-CUA hoạt động trở lại; smoke một phần và sửa scrollbar clipping được ghi tại [UI evidence](../reports/ui-user-validation.md). Không suy ra các thao tác chưa thực hiện là đạt; story vẫn in_progress theo phần kiểm chứng còn thiếu.
+CUA hoạt động trở lại; smoke một phần và sửa scrollbar clipping được ghi tại [UI evidence](../reports/ui/ui-refresh/ui-user-validation.md). Không suy ra các thao tác chưa thực hiện là đạt; story vẫn in_progress theo phần kiểm chứng còn thiếu.
 
 
 ## Completion evidence
@@ -47,6 +41,6 @@ Số đo hiển thị tại thời điểm kiểm tra: available 41.09 GiB; AVD/
 
 Đối chiếu contract: main.rs chỉ gọi disk_usage trong MeasureStorage qua spawn_blocking, có loading guard và command_epoch; Tick không gọi scan. usage.rs chỉ đọc metadata, chặn symlink/special/cross-device, deduplicate dev/inode và kiểm tra giới hạn entry/time. Fixture xác nhận hardlink/symlink và limit. UI xác nhận luồng thao tác; không khẳng định syscall timeout cứng hay APFS reclaimability.
 
-Toàn bộ lệnh Verify vừa chạy đạt: [fmt](../reports/storage/native-completion/fmt.log), [100 tests](../reports/storage/native-completion/tests.log), [clippy](../reports/storage/native-completion/clippy.log), [build](../reports/storage/native-completion/build.log), [codesign](../reports/storage/native-completion/codesign.log). 20 tests ignored mặc định thuộc integration/helper khác. block 0.1.6 có future-incompatibility warning đã biết.
+Toàn bộ lệnh Verify vừa chạy đạt: [fmt](../reports/infrastructure/storage/native-completion/fmt.log), [100 tests](../reports/infrastructure/storage/native-completion/tests.log), [clippy](../reports/infrastructure/storage/native-completion/clippy.log), [build](../reports/infrastructure/storage/native-completion/build.log), [codesign](../reports/infrastructure/storage/native-completion/codesign.log). 20 tests ignored mặc định thuộc integration/helper khác. block 0.1.6 có future-incompatibility warning đã biết.
 
 Chỉ US-018 hoàn tất; các luồng SDK/Java, live input, backup/restore UI và benchmark của goal vẫn giữ trạng thái riêng.

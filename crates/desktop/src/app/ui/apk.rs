@@ -40,7 +40,11 @@ pub(super) fn dialog(hub: &Hub) -> Element<'_, Message> {
                         .wrapping(text::Wrapping::WordOrGlyph),
                 );
             let mut targets = column![].spacing(8);
-            for (index, target) in hub.apk_targets().into_iter().enumerate() {
+            let available = hub.apk_targets();
+            if available.is_empty() {
+                fields = fields.push(text(lang.tr("Khởi động một máy trước khi cài APK")));
+            }
+            for (index, target) in available.into_iter().enumerate() {
                 targets = targets.push(
                     button(text(target.name).size(BODY))
                         .style(move |theme, status| {
@@ -50,9 +54,6 @@ pub(super) fn dialog(hub: &Hub) -> Element<'_, Message> {
                         .width(Length::Fill)
                         .on_press(Message::ChooseApkTarget(target.id)),
                 );
-            }
-            if hub.apk_targets().is_empty() {
-                fields = fields.push(text(lang.tr("Khởi động một máy trước khi cài APK")));
             }
             fields = fields.push(container(scroll::vertical(targets)).max_height(280));
         }

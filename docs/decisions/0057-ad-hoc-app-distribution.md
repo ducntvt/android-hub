@@ -38,6 +38,6 @@ Uploading local binaries manually would not provide repeatable tag automation.
 
 ## References
 
-- [Release process](../RELEASING.md)
+- [Release process](../development/RELEASING.md)
 - [Rust LINKEDIT issue](https://github.com/rust-lang/rust/issues/157750)
 - [Developer ID distribution](https://developer.apple.com/developer-id/)

@@ -17,7 +17,7 @@ Resume dùng strong ETag từ headers gốc và If-Range. Headers gốc giữ ng
 
 Không cài đặt SDK hoặc ghi vào SDK hiện tại. HTTP override chỉ chấp nhận loopback trong test build; production không cho URL override. Test payload 6 byte không phải package hoặc license thật.
 
-ETag fixture thêm ba case: resume đúng, server bỏ Range, server đổi ETag. 63 unit tests và HTTP fixture pass; logs etag-* trong reports/sdk-download. Không tải SDK thật.
+ETag fixture thêm ba case: resume đúng, server bỏ Range, server đổi ETag. 63 unit tests và HTTP fixture pass; logs etag-* trong [sdk-download](../reports/sdk/sdk-download/). Không tải SDK thật.
 
 ## Điều khiển một lượt tải
 

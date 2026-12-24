@@ -19,13 +19,7 @@ Xóa file tạo dở, phục hồi thủ công conflict, thay đổi journal ho�
 
 ## Verify
 
-```bash
-cargo fmt --all -- --check
-cargo test --workspace --locked
-cargo clippy --workspace --all-targets --locked -- -D warnings
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 Native smoke: receipt incomplete/registered hiển thị đúng, scroll/Ẩn hoạt động, workspace còn dùng được ở chiều cao nhỏ. Giữ in_progress khi native smoke chưa có.
 
@@ -33,14 +27,14 @@ Native smoke: receipt incomplete/registered hiển thị đúng, scroll/Ẩn ho�
 
 - Fixture xác nhận receipt vẫn đọc được khi guest thay đổi bình thường; sai state/tên và symlink bị bỏ qua có cảnh báo.
 - Desktop regression xác nhận callback cũ và callback tới sau Ẩn không đưa lịch sử tạo máy cũ trở lại.
-- [Tests](../reports/creation-history/tests.log), [clippy](../reports/creation-history/clippy.log), [build](../reports/creation-history/build.log).
+- [Tests](../reports/infrastructure/creation-history/tests.log), [clippy](../reports/infrastructure/creation-history/clippy.log), [build](../reports/infrastructure/creation-history/build.log).
 
 ### Native follow-up — 2026-11-16
 
-Registered/incomplete labels with names/IDs, malformed receipt warning, scrolling and Hide passed in a synthetic QA history fixture. Workspace Settings remained usable after Hide. [Report](../reports/creation-history/native-20261116.md). Minimum-height native coverage remains missing because resize attempts did not change the window; retain in_progress.
+Registered/incomplete labels with names/IDs, malformed receipt warning, scrolling and Hide passed in a synthetic QA history fixture. Workspace Settings remained usable after Hide. [Report](../reports/infrastructure/creation-history/native-20261116.md). Minimum-height native coverage remains missing because resize attempts did not change the window; retain in_progress.
 
 ## Completion audit — 2026-11-16
 
-All required native cases now passed, including minimum size via a QA-only initial-window-size substitution with unchanged UI logic ([report](../reports/creation-history/native-20261116.md)). Registered/incomplete names and IDs, malformed-receipt count, scroll, Hide and usable workspace were observed. Receipt fixture preparation does not claim a real guest was created in this run.
+All required native cases now passed, including minimum size via a QA-only initial-window-size substitution with unchanged UI logic ([report](../reports/infrastructure/creation-history/native-20261116.md)). Registered/incomplete names and IDs, malformed-receipt count, scroll, Hide and usable workspace were observed. Receipt fixture preparation does not claim a real guest was created in this run.
 
-All Verify commands passed on the restored product source: shared fmt, 111 tests / 20 opt-in ignored and clippy from the preceding label fix remain applicable ([tests](../reports/removal/label-tests-20261116.log), [clippy](../reports/removal/label-clippy-20261116.log)); a fresh normal app build and strict codesign verification completed after QA ([build](../reports/creation-history/final-build-20261116.log)). Tests include receipt schema/state/fingerprint checks and stale/dismissed history callbacks. UI code retains background history reads and a 110-point scroll region. Earlier incomplete notes are historical.
+All Verify commands passed on the restored product source: shared fmt, 111 tests / 20 opt-in ignored and clippy from the preceding label fix remain applicable ([tests](../reports/infrastructure/removal/label-tests-20261116.log), [clippy](../reports/infrastructure/removal/label-clippy-20261116.log)); a fresh normal app build and strict codesign verification completed after QA ([build](../reports/infrastructure/creation-history/final-build-20261116.log)). Tests include receipt schema/state/fingerprint checks and stale/dismissed history callbacks. UI code retains background history reads and a 110-point scroll region. Earlier incomplete notes are historical.

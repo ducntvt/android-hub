@@ -10,10 +10,9 @@ cargo build --locked --manifest-path tools/metrics/Cargo.toml
 tools/metrics/target/debug/engine-metrics PID 361 10 /path/to/new-run.jsonl
 ```
 
-Use [the concurrent collector](../../docs/METRICS.md) for one/two engines and
+Use [the concurrent collector](../../docs/development/METRICS.md) for one/two engines and
 validated overlap. CPU is macOS `ps %cpu` (100% = one core); RSS is KiB for the
 selected process, not total VM/GPU memory. This tool does not measure game FPS.
 
 `scripts/check.sh` includes formatting, tests and Clippy for this package.
-`target/` is disposable; preserve Cargo.lock. Historical evidence may refer to
-its former path `experiments/p0/control`.
+`target/` is disposable; preserve Cargo.lock.

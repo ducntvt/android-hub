@@ -4,7 +4,7 @@
 - **Owner**: Desktop / infrastructure
 - **Created**: 2026-11-17
 - **Risk lane**: high-risk
-- **Related**: [UX roadmap](../UX-ROADMAP.md), [US-019](US-019-creation-recovery.md), [US-021](US-021-create-space-preflight.md), [US-036](US-036-feedback-and-confirmations.md)
+- **Related**: [UX roadmap](../archive/UX-ROADMAP.md), [US-019](US-019-creation-recovery.md), [US-021](US-021-create-space-preflight.md), [US-036](US-036-feedback-and-confirmations.md)
 
 ## Context
 
@@ -35,15 +35,11 @@ ADR cho create request/result contract mới. Result trả ID rõ ràng, không 
 
 ## Verify
 
-```bash
-bash scripts/check.sh
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 Test cancel/no write, custom-profile validation, double-submit, interrupted create và created-but-start-failed. Native QA tạo một máy độc lập không tài khoản; kiểm tra registry và tùy chọn start, dừng đúng guest rồi dọn app/test data do ca này tạo. Không dùng runtime cá nhân để fault injection.
 
 ## Evidence
 
-- [Verification report](../reports/ux-creation-20261117.md): 162 Rust tests, 25 Python tests, fmt/clippy/shell checks, build và codesign đạt.
+- [Verification report](../reports/ui/ux/ux-creation-20261117.md): 162 Rust tests, 25 Python tests, fmt/clippy/shell checks, build và codesign đạt.
 - Native QA: tên rỗng bị chặn, Hủy không ghi dữ liệu, tạo đúng một máy 4096 MiB, tự khởi động đúng ID và hiển thị Android Home. Dừng máy và thoát QA được xác nhận qua UI/process.

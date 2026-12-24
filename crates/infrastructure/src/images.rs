@@ -120,7 +120,9 @@ impl Backend {
     /// Presence and validated layout/dependencies, not a repeated full image checksum.
     pub fn android_images(&self) -> Result<Vec<ImageAvailability>, String> {
         let _guard = self.lock()?;
-        android_image_catalog()?
+        let catalog = android_image_catalog()?;
+        let mut references = self.scan_image_references();
+        catalog
             .into_iter()
             .map(|image| {
                 let (revision, error) = match self.available_image_revision(image.version) {
@@ -132,7 +134,17 @@ impl Backend {
                     revision,
                     error,
                     download_bytes: image.archive.bytes,
-                    usage: self.image_usage(image.version),
+                    usage: self.image_usage(
+                        image.version,
+                        match &mut references {
+                            Ok(map) => Ok(map
+                                .remove(&image.version)
+                                .unwrap_or_default()
+                                .into_iter()
+                                .collect()),
+                            Err(error) => Err(error.clone()),
+                        },
+                    ),
                 })
             })
             .collect()

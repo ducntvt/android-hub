@@ -24,7 +24,7 @@ Là người dùng, tôi muốn mỗi phiên bản được ghi hỗ trợ đề
 
 ## Out of scope
 
-Android 12L/17+, nâng/hạ OS tại chỗ, bảo đảm FPS/game compatibility mọi bản và benchmark hai game 60 phút.
+Android 12L/17+, nâng/hạ OS tại chỗ, bảo đảm FPS/game compatibility mọi bản.
 
 ## Affected areas
 
@@ -38,11 +38,7 @@ Có thể triển khai phần helper tương thích sớm ngay sau US-048 để 
 
 Các lệnh sau dành cho lúc triển khai story, chạy từ repo root; không chạy khi chỉ viết tài liệu:
 
-```bash
-bash scripts/check.sh
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](../../README.md#verification).
 
 Chạy matrix native nêu trong acceptance criteria trên dữ liệu QA, từng version theo lượt và riêng cặp 12/16. Ghi pass/fail/not-run cùng log đã loại thông tin nhạy cảm. Xác minh sau cleanup không còn app/guest QA; shared checks đạt không thay thế bằng chứng native.
 
@@ -50,7 +46,7 @@ Chỉ đánh dấu `implemented` khi các lệnh và ca kiểm chứng bắt bu�
 
 ## Evidence
 
-[Five-version qualification report](../../../reports/android-versions-qualification-20261118.md)
+[Five-version qualification report](../../../reports/android/versions/android-versions-qualification-20261118.md)
 records the exact host/engine/image revisions, per-version backend matrix, native
 creation/reopen and Android 12/16 isolation/stop/Quit results. Shared checks passed
 (237 workspace tests, 2 metrics tests, 32 Python tests); both DEX helpers reproduced,

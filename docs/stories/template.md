@@ -26,31 +26,19 @@ Things that look related but are NOT part of this story. Prevents scope creep.
 
 ## Affected areas
 
-Files or folders expected to change. Agents use this to bound their reading.
-
-- `lib/...`
-- `test/...`
-
-## Implementation notes
-
-Optional. Hints about the approach, libraries to prefer, gotchas. Skip if obvious.
+List the affected crates, scripts and documentation. Include any persisted
+data or compatibility boundary that needs testing.
 
 ## Verify
 
-Run all commands below; all must exit 0 before the story is considered `implemented`.
+Select the relevant [verification steps](README.md#verification). Add exact
+commands for focused tests and state the prerequisites for native QA.
 
 ```bash
-# 1. Static analysis / typecheck
-# (e.g., flutter analyze | npm run typecheck | cargo check)
-
-# 2. Related tests
-# (e.g., flutter test test/path/related_test.dart)
-
-# 3. Format check
-# (e.g., dart format --output=none --set-exit-if-changed lib/path)
-
-# 4. Smoke / E2E (if applicable)
+bash scripts/check.sh
 ```
+
+Record expected behavior, failure cases and cleanup for each opt-in check.
 
 ## Evidence
 

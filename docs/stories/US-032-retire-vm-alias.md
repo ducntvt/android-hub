@@ -12,14 +12,10 @@ Update current and removed AVD metadata and historical generated launchers, pres
 
 ## Verify
 
-```bash
-bash scripts/check.sh
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 Additional migration checks: old absolute root absent from app/current metadata, relative QCOW backing paths resolve, removed catalog has no newly unavailable devices, exact-PID boot/stop drill with VM absent, no remaining QA/test engine, disposable build/temp cleanup.
 
 ## Evidence
 
-Verify commands passed: 123 Rust tests, 25 Python tests, clippy, format and signed build. Headless Android 1 boot/stop passed with VM absent; no engine/probe remains. Metadata migration receipts retained, temporary probe/build outputs cleaned. See [report](../reports/vm-alias-retirement-20261117.md).
+Verify commands passed: 123 Rust tests, 25 Python tests, clippy, format and signed build. Headless Android 1 boot/stop passed with VM absent; no engine/probe remains. Metadata migration receipts retained, temporary probe/build outputs cleaned. See [report](../reports/infrastructure/maintenance/vm-alias-retirement-20261117.md).

@@ -33,11 +33,11 @@ localized error text and tests.
 
 ## Verify
 
+Use the serial check below for this story, then follow [isolated desktop QA](../development/DEVELOPMENT.md#desktop-qa).
+
 ```bash
 RUST_TEST_THREADS=1 bash scripts/check.sh
 cargo test --locked -p android-hub-infrastructure compact_display::smoke::applies_smallest_steps_to_disposable_guest -- --ignored --exact --nocapture
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
 git diff --check
 ```
 

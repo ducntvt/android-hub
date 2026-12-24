@@ -33,9 +33,10 @@ billing changes, remote branch protection and runtime data changes.
 
 ```bash
 bash scripts/check.sh
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-python3 scripts/release.py verify-bundle 'Android Hub.app/Contents/Info.plist'
+app="$(mktemp -d)/Android Hub.app"
+bash scripts/build-android-hub.sh --output "$app"
+codesign --verify --deep --strict "$app"
+python3 scripts/release.py verify-bundle "$app/Contents/Info.plist"
 git diff --check
 ```
 

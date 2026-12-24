@@ -50,5 +50,5 @@ two-guest isolation, outside-canvas routing, normal reconnect and helper teardow
 passed. The user confirmed horizontal two-finger trackpad movement changes the H
 counter in the fixture. This supports selecting this transport for the API 36 personal
 build. It does not claim exhaustive Android widget compatibility, forced in-flight
-failure recovery, all natural-scroll preferences, or two-game performance. These
+failure recovery, or all natural-scroll preferences. These
 remaining checks stay tracked in US-011/US-012 and the native report.

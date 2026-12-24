@@ -8,7 +8,7 @@ highlight when exporting the 1024 × 1024 sidebar image.
 rsvg-convert -w 1024 -h 1024 -o crates/desktop/assets/android-hub.png crates/desktop/assets/android-hub.svg
 ```
 
-The desktop embeds the checked-in PNG. Main, Develop and QA P2 use
+The desktop embeds the checked-in PNG. Main, Develop and Performance QA use
 `scripts/build-android-hub-icon.sh` to generate macOS icon sizes from this same
 PNG and package `AndroidHub.icns`. Normal builds need no SVG renderer.
 
