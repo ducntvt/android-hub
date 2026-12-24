@@ -2,7 +2,46 @@
 use super::{Hub, Message, Profile, Work};
 use crate::i18n::Language;
 use iced::keyboard::key::Named;
-use std::collections::VecDeque;
+use std::collections::{HashMap, HashSet, VecDeque};
+
+/// Borrow IDs from the current snapshot. Count all profiles before filtering
+/// search results or APK destinations so labels stay consistent across lists.
+#[derive(Default)]
+pub(super) struct DeviceLabels<'a> {
+    duplicates: HashSet<&'a str>,
+}
+
+impl<'a> DeviceLabels<'a> {
+    pub(super) fn new(profiles: &'a [Profile]) -> Self {
+        let mut labels = Self::default();
+        // The common two-device layout needs just one comparison and no map.
+        if let [a, b] = profiles {
+            if a.name.trim().eq_ignore_ascii_case(b.name.trim()) {
+                labels.duplicates.extend([a.id.as_str(), b.id.as_str()]);
+            }
+            return labels;
+        }
+        if profiles.len() > 1 {
+            let mut names = HashMap::with_capacity(profiles.len());
+            for profile in profiles {
+                let name = profile.name.trim().to_ascii_lowercase();
+                if let Some(previous) = names.insert(name, profile.id.as_str()) {
+                    labels.duplicates.insert(previous);
+                    labels.duplicates.insert(&profile.id);
+                }
+            }
+        }
+        labels
+    }
+
+    pub(super) fn label(&self, profile: &Profile) -> String {
+        if self.duplicates.contains(profile.id.as_str()) {
+            format!("{} · {}", profile.port, profile.name)
+        } else {
+            profile.name.clone()
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Kind {

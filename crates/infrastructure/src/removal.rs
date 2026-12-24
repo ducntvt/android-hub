@@ -459,13 +459,14 @@ impl Backend {
                     ))
                 })();
                 match read {
-                    Ok(record) => history.push(record),
+                    Ok(record) => crate::catalog::keep_recent(&mut history, record, |a, b| {
+                        (a.0, &a.1) >= (b.0, &b.1)
+                    }),
                     Err(_) => skipped += 1,
                 }
             }
         }
-        history.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
-        let mut result: Vec<_> = history.into_iter().take(3).map(|v| v.2).collect();
+        let mut result: Vec<_> = history.into_iter().map(|v| v.2).collect();
         if skipped > 0 {
             result.push(format!("{skipped} biên nhận/archive không đọc được; cần kiểm tra trước khi kết luận lịch sử đầy đủ."));
         }

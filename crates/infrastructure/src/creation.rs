@@ -284,12 +284,13 @@ impl Backend {
                 ))
             })();
             match read {
-                Ok(event) => events.push(event),
+                Ok(event) => crate::catalog::keep_recent(&mut events, event, |a, b| {
+                    (a.0, &a.1) >= (b.0, &b.1)
+                }),
                 Err(_) => skipped += 1,
             }
         }
-        events.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
-        let mut result: Vec<_> = events.into_iter().take(3).map(|e| e.2).collect();
+        let mut result: Vec<_> = events.into_iter().map(|e| e.2).collect();
         if skipped > 0 {
             result.push(format!(
                 "{skipped} biên nhận tạo máy không đọc được; lịch sử có thể chưa đầy đủ."
@@ -443,7 +444,7 @@ fn allocate_profile(request: &CreateRequest, all: &[Profile]) -> Result<Profile,
         .map_err(err)?
         .as_millis();
     let sequence = crate::SEQUENCE.fetch_add(1, Ordering::Relaxed);
-    let profile = request.profile(format!("hub-{stamp}-{sequence}"), port)?;
+    let profile = request.profile(format!("{}{stamp}-{sequence}", Profile::ID_PREFIX), port)?;
     if all.iter().any(|p| p.id == profile.id) {
         return Err("ID máy đã tồn tại; không ghi đè".into());
     }

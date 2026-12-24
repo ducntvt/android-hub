@@ -25,12 +25,12 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
 }
 
 fn decode(bytes: &[u8]) -> Result<(bool, Vec<Profile>), String> {
-    let value: Value = serde_json::from_slice(bytes).map_err(err)?;
+    let mut value: Value = serde_json::from_slice(bytes).map_err(err)?;
     let legacy = value.is_array();
     let profiles = if legacy {
         value
     } else if value["schema"] == 1 && value.as_object().is_some_and(|v| v.len() == 2) {
-        value["profiles"].clone()
+        value["profiles"].take()
     } else {
         return Err("Schema registry chưa được hỗ trợ; không ghi đè dữ liệu".into());
     };
@@ -40,21 +40,29 @@ fn decode(bytes: &[u8]) -> Result<(bool, Vec<Profile>), String> {
 }
 
 impl Backend {
-    pub(crate) fn read_profiles(&self) -> Result<Vec<Profile>, String> {
-        let meta = fs::symlink_metadata(self.registry()).map_err(err)?;
-        if !meta.is_file() || meta.len() > 4 * 1024 * 1024 {
-            return Err("Registry không phải file thường hoặc quá lớn".into());
+    fn registry_bytes(&self) -> Result<Option<Vec<u8>>, String> {
+        let path = self.registry();
+        match fs::symlink_metadata(&path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(err(e)),
+            Ok(meta) if !meta.is_file() || meta.len() > 4 * 1024 * 1024 => {
+                Err("Registry không phải file thường hoặc quá lớn".into())
+            }
+            Ok(_) => fs::read(path).map(Some).map_err(err),
         }
-        decode(&fs::read(self.registry()).map_err(err)?).map(|(_, profiles)| profiles)
+    }
+
+    pub(crate) fn read_profiles(&self) -> Result<Vec<Profile>, String> {
+        let bytes = self.registry_bytes()?.ok_or("Thiếu registry")?;
+        decode(&bytes).map(|(_, profiles)| profiles)
     }
 
     pub(crate) fn write_profiles(&self, profiles: &[Profile]) -> Result<(), String> {
         validate_registry(profiles)?;
-        if self.registry().exists() {
-            let original = fs::read(self.registry()).map_err(err)?;
-            if decode(&original)?.0 {
-                self.preserve_legacy_registry(&original)?;
-            }
+        if let Some(original) = self.registry_bytes()?
+            && decode(&original)?.0
+        {
+            self.preserve_legacy_registry(&original)?;
         }
         atomic_write(
             &self.registry(),
@@ -65,7 +73,13 @@ impl Backend {
     fn preserve_legacy_registry(&self, original: &[u8]) -> Result<(), String> {
         let backup = self.runtime().join("hub-profiles.pre-image-schema.json");
         match fs::symlink_metadata(&backup) {
-            Ok(meta) if meta.is_file() && fs::read(&backup).map_err(err)? == original => Ok(()),
+            Ok(meta)
+                if meta.is_file()
+                    && meta.len() == original.len() as u64
+                    && fs::read(&backup).map_err(err)? == original =>
+            {
+                Ok(())
+            }
             Ok(_) => Err(
                 "Bản sao registry trước migration không khớp; giữ nguyên dữ liệu để kiểm tra"
                     .into(),
@@ -76,7 +90,7 @@ impl Backend {
     }
 
     pub(crate) fn migrate_profile_images(&self) -> Result<(), String> {
-        let original = fs::read(self.registry()).map_err(err)?;
+        let original = self.registry_bytes()?.ok_or("Thiếu registry")?;
         let (legacy, mut profiles) = decode(&original)?;
         // Preserve the byte-exact original before any metadata is published.
         if legacy {
@@ -112,6 +126,32 @@ mod tests {
     use super::*;
     use crate::images::tests::Fixture;
     use android_hub_domain::{AndroidVersion, ImageIdentity};
+
+    #[test]
+    fn migration_and_write_reject_linked_and_oversized_registry() {
+        let fixture = Fixture::new();
+        let b = &fixture.0;
+        let target = b.root.join("external-registry.json");
+        fs::remove_file(b.registry()).unwrap();
+        fs::write(&target, b"[]").unwrap();
+        std::os::unix::fs::symlink(&target, b.registry()).unwrap();
+        assert!(b.migrate_profile_images().is_err());
+        assert!(b.write_profiles(&[]).is_err());
+        assert!(b.registry().is_symlink());
+        assert_eq!(fs::read(&target).unwrap(), b"[]");
+        fs::remove_file(b.registry()).unwrap();
+        let mut bytes = b"[]".to_vec();
+        bytes.resize(4 * 1024 * 1024 + 1, b' ');
+        fs::write(b.registry(), &bytes).unwrap();
+        assert!(b.migrate_profile_images().is_err());
+        assert!(b.write_profiles(&[]).is_err());
+        assert_eq!(fs::read(b.registry()).unwrap(), bytes);
+        assert!(
+            !b.runtime()
+                .join("hub-profiles.pre-image-schema.json")
+                .exists()
+        );
+    }
 
     #[test]
     fn migration_is_local_idempotent_and_keeps_original_registry_and_guest_bytes() {

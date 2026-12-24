@@ -25,8 +25,8 @@ pub(super) fn timestamp(seconds: u64) -> String {
     )
 }
 #[derive(Clone, PartialEq)]
-struct BackupChoice(BackupInfo);
-impl std::fmt::Display for BackupChoice {
+struct BackupChoice<'a>(&'a BackupInfo);
+impl std::fmt::Display for BackupChoice<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&timestamp(self.0.created_seconds))
     }
@@ -186,16 +186,10 @@ pub(super) fn device_data(hub: &Hub, editable: bool, dirty: bool) -> Element<'_,
         ));
     }
     if !hub.backups.entries.is_empty() {
-        let choices: Vec<_> = hub
-            .backups
-            .entries
-            .iter()
-            .cloned()
-            .map(BackupChoice)
-            .collect();
+        let choices: Vec<_> = hub.backups.entries.iter().map(BackupChoice).collect();
         fields = fields.push(
-            pick_list(choices, hub.chosen_backup.clone().map(BackupChoice), |v| {
-                Message::PickBackup(v.0)
+            pick_list(choices, hub.chosen_backup.as_ref().map(BackupChoice), |v| {
+                Message::PickBackup(v.0.clone())
             })
             .placeholder(lang.tr("Chọn bản sao…"))
             .text_size(LABEL)

@@ -7,7 +7,7 @@ use android_hub_infrastructure::mirror::{Action, Phone, VideoOptions};
 use android_hub_infrastructure::mirror::{Failure, Status};
 use iced::widget::column;
 
-pub(super) fn section(hub: &Hub) -> Element<'_, Message> {
+pub(super) fn section<'a>(hub: &'a Hub, query: &str) -> Element<'a, Message> {
     let lang = hub.language;
     let state = &hub.mirror;
     let mut body = column![
@@ -46,13 +46,9 @@ pub(super) fn section(hub: &Hub) -> Element<'_, Message> {
                 } else {
                     p.name().to_owned()
                 };
-                if !name
-                    .to_lowercase()
-                    .contains(&hub.search.trim().to_lowercase())
-                    && !p
-                        .label
-                        .to_lowercase()
-                        .contains(&hub.search.trim().to_lowercase())
+                if !query.is_empty()
+                    && !name.to_lowercase().contains(query)
+                    && !p.label.to_lowercase().contains(query)
                 {
                     continue;
                 }
