@@ -106,9 +106,9 @@ impl Program<Message> for Screen<'_> {
                 ..Default::default()
             };
         }
-        if self.generation.is_none() {
+        let Some(generation) = self.generation else {
             return (canvas::event::Status::Ignored, None);
-        }
+        };
         let inside = cursor.is_over(bounds);
         let input = match event {
             canvas::Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
@@ -159,14 +159,23 @@ impl Program<Message> for Screen<'_> {
                 text,
                 modifiers,
                 ..
-            }) if self.focused && s.focused && !modifiers.command() && !modifiers.control() => {
+            }) if s.focused && !modifiers.command() && !modifiers.control() => {
                 let key = match key {
                     keyboard::Key::Character(_) | keyboard::Key::Unidentified => {
                         // Iced's base key ignores Shift and the active layout.
-                        let value = text.as_deref().or_else(|| match &modified_key {
-                            keyboard::Key::Character(v) => Some(v.as_str()),
-                            _ => None,
-                        });
+                        let value =
+                            text.as_deref().filter(|v| !v.is_empty()).or_else(
+                                || match &modified_key {
+                                    keyboard::Key::Character(v) => Some(v.as_str()),
+                                    keyboard::Key::Unidentified if modifiers.is_empty() => {
+                                        match &key {
+                                            keyboard::Key::Character(v) => Some(v.as_str()),
+                                            _ => None,
+                                        }
+                                    }
+                                    _ => None,
+                                },
+                            );
                         let Some(value) = value.filter(|v| matches!(v.as_bytes(), [32..=126]))
                         else {
                             return (canvas::event::Status::Ignored, None);
@@ -187,7 +196,15 @@ impl Program<Message> for Screen<'_> {
                     keyboard::Key::Named(keyboard::key::Named::ArrowRight) => "ArrowRight".into(),
                     _ => return (canvas::event::Status::Ignored, None),
                 };
-                Some(Input::Key(key))
+                return (
+                    canvas::event::Status::Captured,
+                    Some(Message::HostKey(
+                        self.id.into(),
+                        self.epoch,
+                        generation,
+                        key,
+                    )),
+                );
             }
             _ => None,
         };
@@ -293,6 +310,18 @@ mod tests {
                 Some("@"),
             ),
             (
+                Key::Character("7".into()),
+                Some(""),
+                Modifiers::empty(),
+                Some("7"),
+            ),
+            (
+                Key::Character("a".into()),
+                Some("á"),
+                Modifiers::empty(),
+                None,
+            ),
+            (
                 Key::Named(Named::Space),
                 None,
                 Modifiers::empty(),
@@ -320,7 +349,7 @@ mod tests {
                 )
                 .1;
             match result {
-                Some(Message::DeviceInput(id, 3, Some(8), Input::Key(k))) => {
+                Some(Message::HostKey(id, 3, 8, k)) => {
                     assert_eq!(id, "tablet");
                     assert_eq!(Some(k.as_str()), expected);
                 }
@@ -380,7 +409,7 @@ mod tests {
             screen
                 .update(&mut state, key.clone(), bounds, mouse::Cursor::Unavailable)
                 .1,
-            Some(Message::DeviceInput(_, 3, Some(8), Input::Key(_)))
+            Some(Message::HostKey(_, 3, 8, _))
         ));
         assert!(!state.down);
         let unfocused = Screen {
@@ -431,6 +460,22 @@ mod tests {
                 Input::Mouse { down: true, .. }
             ))
         ));
+        // Iced can deliver a key in the same event batch before rebuilding the
+        // view with focused=true. The Hub validates the press before forwarding.
+        for c in ["a", "7"] {
+            let key = canvas::Event::Keyboard(keyboard::Event::KeyPressed {
+                key: keyboard::Key::Character(c.into()),
+                modified_key: keyboard::Key::Character(c.into()),
+                physical_key: keyboard::key::Physical::Code(keyboard::key::Code::KeyA),
+                location: keyboard::Location::Standard,
+                modifiers: keyboard::Modifiers::empty(),
+                text: Some(c.into()),
+            });
+            assert!(
+                matches!(screen.update(&mut state, key, bounds, mouse::Cursor::Unavailable).1,
+                Some(Message::HostKey(id, 0, 0, k)) if id == "hub-test" && k == c)
+            );
+        }
         let movement = screen.update(
             &mut state,
             canvas::Event::Mouse(mouse::Event::CursorMoved {

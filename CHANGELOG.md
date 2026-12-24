@@ -5,6 +5,8 @@ see [Releasing](docs/RELEASING.md).
 
 ## Unreleased
 
+- Fixed dropped keystrokes when typing immediately after clicking an emulator screen or when macOS sends empty text with a printable key.
+
 ## [0.10.0] - 2026-12-23
 
 - Mirror and control one Android phone over USB directly in Hub. Enable USB debugging and authorize the Mac on the phone. Video supports up to 60 fps. Audio streaming is not included.
