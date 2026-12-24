@@ -15,20 +15,14 @@
 
 ## Verify
 
-```bash
-cargo fmt --all -- --check
-cargo test --workspace --locked
-cargo clippy --workspace --all-targets --locked -- -D warnings
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 Unit kiểm tra 0, thiếu một byte, đủ chính xác, u64::MAX và filesystem không đọc được. Guest disposable xác nhận create vẫn hoạt động trên filesystem đủ chỗ. Không giả lập disk đầy bằng cách lấp ổ đĩa thật.
 
 ## Evidence
 
-- [Unit suite](../reports/create-space/tests.log): 52 tests pass; boundary tests cho admission policy và lỗi filesystem.
-- [Clippy](../reports/create-space/clippy.log), [build](../reports/create-space/build.log), fmt/codesign pass.
+- [Unit suite](../reports/infrastructure/create-space/tests.log): 52 tests pass; boundary tests cho admission policy và lỗi filesystem.
+- [Clippy](../reports/infrastructure/create-space/clippy.log), [build](../reports/infrastructure/create-space/build.log), fmt/codesign pass.
 - Không chạy thử nghiệm lấp đầy ổ đĩa; nhánh thiếu dung lượng được kiểm tra bằng unit tests. Không suy ra reservation hay quota từ kiểm tra này.
 
-- [Guest smoke](../reports/create-space/guest-smoke.log) pass: tạo qua preflight trên filesystem đủ chỗ, boot/cài APK/backup/restore/gỡ/undo/boot lại và package còn nguyên; fixture đã được dọn. Không thao tác A/B.
+- [Guest smoke](../reports/infrastructure/create-space/guest-smoke.log) pass: tạo qua preflight trên filesystem đủ chỗ, boot/cài APK/backup/restore/gỡ/undo/boot lại và package còn nguyên; fixture đã được dọn. Không thao tác A/B.

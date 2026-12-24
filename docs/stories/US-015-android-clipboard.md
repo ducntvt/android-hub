@@ -14,13 +14,7 @@
 
 ## Verify
 
-```bash
-cargo fmt --all -- --check
-cargo test --workspace --locked
-cargo clippy --workspace --all-targets --locked -- -D warnings
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 Smoke native với văn bản thử không nhạy cảm: tiếng Việt/emoji, A/B, đổi máy khi clipboard read pending. Chưa smoke thì giữ in_progress.
 
@@ -29,13 +23,13 @@ Smoke native với văn bản thử không nhạy cảm: tiếng Việt/emoji, A
 - 33 unit tests pass, 4 integration opt-in ignored. Kiểm tra giới hạn UTF-8/trống và callback cũ không thay notice khi không còn session hợp lệ. Đây chưa phải kiểm thử clipboard thật A/B.
 - Đã cập nhật example display_probe cho feedback mailbox mới.
 - [ADR 0015](../decisions/0015-explicit-clipboard.md) ghi thời điểm đọc/gửi và giới hạn. Không đọc clipboard thật của người dùng trong quá trình triển khai.
-- fmt/clippy -D warnings/build/codesign pass. [Clippy](../reports/clipboard/clippy.log), [build](../reports/clipboard/build.log). Giữ in_progress do chưa smoke clipboard/paste bằng UI thật.
+- fmt/clippy -D warnings/build/codesign pass. [Clippy](../reports/ui/clipboard/clippy.log), [build](../reports/ui/clipboard/build.log). Giữ in_progress do chưa smoke clipboard/paste bằng UI thật.
 
 ## Native Unicode follow-up — 2026-11-16
 
 Known Vietnamese/emoji test text copied in Hub, explicitly sent to QA Lifecycle,
 then long-press/Paste in Android Settings displayed the exact text. No automatic
-paste; feedback identified the correct target. [Native evidence](../reports/clipboard/native-qa-20261116.md).
+paste; feedback identified the correct target. [Native evidence](../reports/ui/clipboard/native-qa-20261116.md).
 This is one-guest smoke, not peer clipboard isolation or delayed native callback
 validation; status stays in_progress.
 
@@ -44,7 +38,7 @@ validation; status stays in_progress.
 Right Android3 received and pasted a different Vietnamese/emoji string while
 sidebar selected left QA Lifecycle. Clearing and pasting again in the left
 guest yielded its original string, proving clipboard isolation in this smoke.
-See the two-guest section of the [native report](../reports/clipboard/native-qa-20261116.md).
+See the two-guest section of the [native report](../reports/ui/clipboard/native-qa-20261116.md).
 The delayed-read/selection-change native case is still pending; no status change.
 
 ## Same-process reconnect guard — 2026-11-16
@@ -59,10 +53,10 @@ injection remains pending; this test proves the infrastructure enqueue invariant
 Final verification: 109 workspace tests pass, 20 opt-in ignored; fmt, clippy
 -D warnings, app build and codesign verification pass. Main bundle updated on
 disk; QA/running app processes are not restarted for this change. Evidence:
-`docs/reports/clipboard/generation-*-20261116.log`. Initial test run had an SDK
+`docs/reports/ui/clipboard/generation-*-20261116.log`. Initial test run had an SDK
 assembly lock failure; full retry and final run passed. Original failure retained
 in `generation-tests-initial-failure-20261116.log`, cause not yet established.
 
 ## Delayed native callback acceptance — 2026-11-16
 
-Controlled QA-only 30-second callback delay allowed native selection change while pending. Observed stale-epoch result rejection through a diagnostic notice at the unchanged production guard; no RPC passed that guard. [Method, limits and verification audit](../reports/clipboard/delayed-native-20261116.md). Together with earlier two-guest Unicode paste, validation and generation regressions, this completes the story contract. Production build has no artificial delay.
+Controlled QA-only 30-second callback delay allowed native selection change while pending. Observed stale-epoch result rejection through a diagnostic notice at the unchanged production guard; no RPC passed that guard. [Method, limits and verification audit](../reports/ui/clipboard/delayed-native-20261116.md). Together with earlier two-guest Unicode paste, validation and generation regressions, this completes the story contract. Production build has no artificial delay.

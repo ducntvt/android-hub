@@ -1,12 +1,8 @@
 # Stories
 
-A **story packet** is a bounded unit of work. It declares:
-
-- The user-visible behavior to implement
-- The verification commands that prove it works
-- The files / areas expected to change
-
-Stories make work reviewable, resumable, and AI-friendly: an agent can read one file and know what "done" looks like.
+A story records an observable contract, affected files and evidence for a specific
+revision. Consult [current scope](../product/PLAN.md) and [roadmap](../product/ROADMAP.md) before
+reusing older instructions. Completed stories can describe behavior later replaced.
 
 ## When to write a story
 
@@ -25,7 +21,7 @@ docs/stories/US-NNN-short-kebab-title.md
 For larger initiatives, group under an epic folder:
 
 ```
-docs/stories/epics/E01-domain-name/US-001-...md
+docs/stories/epics/E01-domain-name/US-NNN-short-kebab-title.md
 ```
 
 ## Status lifecycle
@@ -38,71 +34,53 @@ planned  →  in_progress  →  implemented
 
 Update the `Status:` field at the top of the story file as work moves.
 
-## Verify-all convention
+## Verification
 
-Every story has a `## Verify` section containing a numbered list of shell commands. To "verify-all", run each command in order; all must exit 0.
+For a new story, list the applicable checks in **Verify** and record their actual
+results under **Evidence**. Keep any missing acceptance checks visible. A passing
+build alone does not establish native behavior.
 
-Agents (human or AI) can:
-- Read the story file
-- Execute each command under `## Verify`
-- Report which passed/failed
+- **Standard checks** — from the repository root, run `bash scripts/check.sh` and
+  `cargo build --locked -p android-hub`. See [Development](../development/DEVELOPMENT.md#commands)
+  for coverage and requirements.
+- **Desktop QA** — use the [isolated packaging procedure](../development/DEVELOPMENT.md#desktop-qa)
+  for branch builds and signature verification. The default app builder overwrites
+  the main bundle. Test only with the intended binary and data root.
+- **Opt-in checks** — read prerequisites before running a specific ignored test.
+  Use disposable fixtures for SDK, guest, crash and recovery tests. Never run the
+  whole ignored suite or replay evidence blocks as a script. Old commands and
+  paths in reports belong to the cited revision.
 
-If you want automation, a 10-line bash script can parse and run them — but the convention works fine manually.
+For APK smoke tests, run `bash scripts/build-test-apk.sh "$NEW_FIXTURE_DIR"`
+with a new output directory. Set `ANDROID_HUB_TEST_APK` to the printed APK path.
+Use a disposable guest and verify the target before installing anything.
 
 ## Index
 
-<!-- Optional: list active stories here if useful. Otherwise rely on directory listing. -->
-
-- [US-001 — Kiểm chứng engine Android và hai game trên Mac M2](US-001-validate-android-engine.md) — in_progress, P0 của [kế hoạch tổng thể](../PLAN.md).
-
 - [US-002 — Rust Device Hub](US-002-rust-device-hub.md) — implemented
-
 - [US-003 — Android nằm trong Hub](US-003-embedded-android.md) — implemented
-
 - [US-004 — Tối ưu Hub](US-004-hub-performance.md) — implemented
-
 - [US-005 — Device workspace UI](US-005-device-workspace-ui.md) — implemented
-
 - [US-006 — Ignore stale polls](US-006-ignore-stale-polls.md) — implemented
-
 - [US-007 — Install APK](US-007-install-apk.md) — implemented
-
 - [US-008 — Offline backups](US-008-offline-backups.md) — implemented
-
 - [US-009 — Restore/recovery](US-009-restore-recovery.md) — implemented
-
 - [US-010 — Copy space preflight](US-010-copy-space-preflight.md) — implemented
-
-- [US-011 — Device scroll](US-011-device-scroll.md) — in_progress
-
-- [US-012 — Input release order](US-012-input-release-order.md) — in_progress
-
+- [US-011 — Device scroll](US-011-device-scroll.md) — implemented · đã thử cuộn trên hai máy ảo và trackpad. Chưa thử ngắt kết nối giữa lúc cuộn.
+- [US-012 — Input release order](US-012-input-release-order.md) — implemented · đã kiểm tra hàng đợi đầy tự động và chuyển bố cục trên bản QA. Thử tải trực tiếp đã hoãn.
 - [US-013 — SDK preflight](US-013-sdk-preflight.md) — implemented
-
 - [US-014 — Display orientation](US-014-display-orientation.md) — implemented
-
 - [US-015 — Android clipboard](US-015-android-clipboard.md) — implemented
-
 - [US-016 — Remove device](US-016-remove-device.md) — implemented
-
 - [US-017 — Data root fallback](US-017-data-root.md) — implemented
-
 - [US-018 — Disk usage](US-018-disk-usage.md) — implemented
-
 - [US-019 — Creation recovery](US-019-creation-recovery.md) — implemented
-
 - [US-020 — Creation history UI](US-020-creation-history-ui.md) — implemented
-
 - [US-021 — Create space preflight](US-021-create-space-preflight.md) — implemented
-
 - [US-022 — Concurrent metrics](US-022-concurrent-metrics.md) — implemented
-
 - [US-023 — Engine log rotation](US-023-engine-log-rotation.md) — implemented
-
 - [US-024 — SDK selection](US-024-sdk-selection.md) — implemented
-
-- [US-025 — Managed SDK installer](US-025-managed-sdk-installer.md) — in_progress
-
+- [US-025 — Managed SDK installer](US-025-managed-sdk-installer.md) — in_progress · đã có trình thiết lập. Còn thiếu I5 từ môi trường trống đến lần mở máy đầu tiên.
 - [US-026 — Java selection](US-026-java-selection.md) — implemented
 
 ## App lifecycle and scaffold
@@ -116,7 +94,7 @@ If you want automation, a 10-line bash script can parse and run them — but the
 
 ## UX improvements — 2026-11-17
 
-[Roadmap and review mapping](../UX-ROADMAP.md).
+[Roadmap and review mapping](../archive/UX-ROADMAP.md).
 
 - [US-033 — Adaptive Android workspace](US-033-adaptive-workspace.md) — implemented
 - [US-034 — Explicit device pair and visible input target](US-034-explicit-device-pair.md) — implemented
@@ -129,24 +107,20 @@ If you want automation, a 10-line bash script can parse and run them — but the
 - [US-041 — Kiểm tra kết nối theo yêu cầu, không tự sửa Android](US-041-on-demand-connectivity-check.md) — implemented
 - [US-042 — Sao lưu, lưu trữ máy và dung lượng dễ hiểu](US-042-device-data-management-presentation.md) — implemented
 
-## Follow-up từ accessibility audit
+## Accessibility follow-up
 
-- [US-043 — Native accessibility cho control Hub](US-043-native-hub-accessibility.md) — planned; gap framework tách từ US-040, ngoài đợt US-033–042.
+- [US-043 — Native accessibility cho control Hub](US-043-native-hub-accessibility.md) — planned · chưa có cây trợ năng cho các điều khiển của Hub và chưa kiểm chứng VoiceOver.
 
 ## Source maintenance — 2026-11-18
 
 - [US-044 — Rust source consistency](US-044-rust-source-consistency.md) — implemented
-
 - [US-045 — App-owned data and experiments cleanup](US-045-retire-experiments-runtime.md) — implemented
-
 - [US-046 — Private source repository documentation](US-046-private-repository-documentation.md) — implemented
-
 - [US-047 — CI and source releases](US-047-ci-and-source-releases.md) — implemented
 
 ## Android 12–16 — implemented
 
 [Epic E01: phạm vi, luồng sử dụng và thứ tự triển khai](epics/E01-multiple-android-versions/README.md).
-
 - [US-048 — Kiểm chứng Android 12 và 16 trên cùng engine](epics/E01-multiple-android-versions/US-048-android-version-compatibility-spike.md) — implemented
 - [US-049 — Lưu cố định image Android theo từng máy](epics/E01-multiple-android-versions/US-049-immutable-device-image-identity.md) — implemented
 - [US-050 — Cài image Android theo nhu cầu](epics/E01-multiple-android-versions/US-050-on-demand-android-image-installation.md) — implemented
@@ -157,19 +131,15 @@ If you want automation, a 10-line bash script can parse and run them — but the
 ## Distribution
 
 - [US-054 — App ZIP and DMG releases](US-054-app-and-dmg-release.md) — implemented
-
 - [US-055 — Uninstall Android Hub and owned data](US-055-uninstall-android-hub.md) — implemented
 
+## Workspace, display and everyday use
+
 - [US-056 — Simplify workspace, settings and feedback](US-056-simplify-workspace-and-feedback.md) — implemented
-
 - [US-057 — Smallest Android display on Start](US-057-smallest-android-display-on-start.md) — implemented
-
 - [US-070 — Tablet preset preview](US-070-tablet-preview.md) — implemented
 - [US-071 — Preserve native display detail](US-071-native-display-resolution.md) — implemented
 - [US-072 — HiDPI tablet preview](US-072-hidpi-tablet-preview.md) — implemented
 - [US-073 — Automatic host display fit](US-073-automatic-display-fit.md) — implemented
-
-## Everyday use
-
 - [US-074 — Simpler controls and product guidance](US-074-general-audience.md) — implemented
 - [US-075 — Compact workspace and setup](US-075-minimal-ui.md) — implemented

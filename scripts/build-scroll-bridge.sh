@@ -3,7 +3,7 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 sdk="${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}"
-java="${ANDROID_HUB_JAVA_HOME:-${P0_JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}}"
+java="${ANDROID_HUB_JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}"
 out="$(mktemp -d "${TMPDIR:-/tmp}/hub-scroll-build.XXXXXX")"
 trap 'rm -rf "$out"' EXIT
 mkdir -p "$out/classes" "$out/dex"

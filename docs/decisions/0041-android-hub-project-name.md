@@ -12,7 +12,7 @@ The user requests Android Hub as the project name and related identifiers. The v
 
 Use Android Hub as the display/directory name and android-hub as its machine-readable stem. Crates become android-hub, android-hub-domain and android-hub-infrastructure. The isolated metrics package becomes android-hub-metrics; its diagnostic engine-metrics binary retains its task name. Main bundle identity becomes local.androidhub.desktop; QA/engine/Java identities already use local.androidhub. Rename product build/QA/metrics commands and their Python tests, and update source imports and active documentation.
 
-ANDROID_HUB_JAVA_HOME takes priority over the legacy P0_JAVA_HOME alias. Both override saved settings and disable in-app Java changes. QA clears both variables. Research-specific P0 names and existing device IDs/data filenames remain stable identifiers, not product branding.
+**Java override update (2026-12-24).** Only `ANDROID_HUB_JAVA_HOME` overrides the saved Java setting and disables in-app Java changes. QA clears the override. Replace the former `P0_JAVA_HOME` alias in local launch settings. New profiles use `hub-` IDs. Existing device IDs and paths remain stable for backups and recovery.
 
 Rename the physical project directory to Android Hub and leave VM as a relative compatibility symlink to it. Perform after checks/build, with no Hub/guest processes and under the runtime lock; refuse an occupied destination. Retain inode and metadata hashes and verify both paths resolve to the same data. Roll back the directory rename if alias creation or immediate verification fails.
 

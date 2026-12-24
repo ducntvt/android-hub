@@ -11,7 +11,7 @@ import subprocess
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location('hub_metrics', ROOT / 'scripts/p0-metrics-summary.py')
+spec = importlib.util.spec_from_file_location('hub_metrics', ROOT / 'scripts/metrics-summary.py')
 metrics = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(metrics)
 

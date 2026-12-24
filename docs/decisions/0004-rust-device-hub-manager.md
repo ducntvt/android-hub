@@ -6,11 +6,11 @@
 
 ## Context
 
-Người dùng đã chơi được trên A, mở được A/B và chọn triển khai Hub quản lý trước. Gate gameplay/benchmark P0 vẫn chưa hoàn tất; lựa chọn mới cho phép làm manager song song thay vì chờ toàn P0.
+Người dùng đã chơi được trên A, mở được A/B và chọn triển khai Hub quản lý trước.
 
 ## Decision
 
-Iced cho desktop Rust, engine Android Emulator đã có trên máy, tiếp tục cửa sổ riêng. Tạo/list/start/stop/config/metrics local. Adopt hai AVD P0 có sẵn qua registry riêng; không clone tài khoản hoặc thay disk của A/B. Profile mới có tên kỹ thuật và port riêng. Cấu hình chỉ lưu khi VM dừng. Không cần backend mạng.
+Iced cho desktop Rust, engine Android Emulator đã có trên máy, tiếp tục cửa sổ riêng. Tạo/list/start/stop/config/metrics local. Adopt hai AVD thử nghiệm có sẵn qua registry riêng; không clone tài khoản hoặc thay disk của A/B. Profile mới có tên kỹ thuật và port riêng. Cấu hình chỉ lưu khi VM dừng. Không cần backend mạng.
 
 Domain giữ validation/models; infrastructure quản lý registry/process/AVD/ADB; desktop điều phối async, không chạy subprocess trong render/update. Dùng thư mục project cho bản cá nhân đầu, gói .app tạo đường dẫn tuyệt đối. Đóng Hub giữ các engine đang chạy; stop là hành động rõ ràng trên từng máy, để tránh đóng game đang dùng.
 

@@ -26,4 +26,4 @@ Using source.properties alone failed with the installed avdmanager. Copying meta
 
 The ignored real-avdmanager regression clones installed tool libraries into a temporary SDK, first reproduces missing-emulator rejection, then creates disposable AVD metadata with production-generated XML and the empty-data marker. Fake image payloads and absence of an emulator executable ensure this is not a boot test. Original SDK metadata fingerprints remain unchanged. No SDK archive download or license acceptance occurs.
 
-Evidence: [real tool run](../reports/sdk-registration/real-avdmanager.log), [assembly crash boundaries](../reports/sdk-registration/crash.log).
+Evidence: [real tool run](../reports/sdk/sdk-registration/real-avdmanager.log), [assembly crash boundaries](../reports/sdk/sdk-registration/crash.log).

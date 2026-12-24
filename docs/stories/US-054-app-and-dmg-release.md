@@ -4,7 +4,7 @@
 - **Owner**: Android Hub maintainer
 - **Created**: 2026-11-19
 - **Risk lane**: normal
-- **Related**: [ADR 0057](../decisions/0057-ad-hoc-app-distribution.md), [Releasing](../RELEASING.md)
+- **Related**: [ADR 0057](../decisions/0057-ad-hoc-app-distribution.md), [Releasing](../development/RELEASING.md)
 
 ## Context
 

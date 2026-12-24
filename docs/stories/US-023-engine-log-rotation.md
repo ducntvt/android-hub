@@ -20,18 +20,12 @@ Giới hạn bytes trong phiên chạy dài, nén log, upload log, dọn log má
 
 ## Verify
 
-```bash
-cargo fmt --all -- --check
-cargo test --workspace --locked
-cargo clippy --workspace --all-targets --locked -- -D warnings
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 Fixture: không có log, log nhỏ, ngưỡng đúng, retention ba bản, guest khác giữ nguyên, symlink/hardlink từ chối trước xóa. Không chạy xoay trên log người dùng trong phiên này.
 
 ## Evidence
 
-[Tests](../reports/log-rotation/tests.log), [clippy](../reports/log-rotation/clippy.log), [build](../reports/log-rotation/build.log).
+[Tests](../reports/infrastructure/log-rotation/tests.log), [clippy](../reports/infrastructure/log-rotation/clippy.log), [build](../reports/infrastructure/log-rotation/build.log).
 
 54 unit tests, fmt/clippy/build/codesign pass. Kiểm chứng thao tác xoay trên fixture; chưa thực hiện rotation trên log runtime người dùng. Không suy ra giới hạn dung lượng trong một phiên chạy từ retention theo số file.

@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-16
+- Amended by [ADR 0042](0042-retire-vm-path-alias.md). Hub now runs the generated script as a child process. [ADR 0039](0039-stop-engines-on-quit.md) defines shutdown behavior.
 
 Per-device engine processes remain independent of Hub. Retain the existing Launch Services launch mechanism, but generate `runtime/launchers/Android-{port}.app` with `LSUIElement=true` and launch using `open -g` so the helper does not request foreground focus. Apple documents LSUIElement as an agent app that does not appear in the Dock: https://developer.apple.com/documentation/bundleresources/information-property-list/lsuielement
 

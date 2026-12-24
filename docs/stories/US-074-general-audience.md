@@ -3,7 +3,7 @@
 - **Status**: implemented
 - **Created**: 2026-12-15
 - **Risk lane**: normal
-- **Related**: [Scope](../PLAN.md), [Roadmap](../ROADMAP.md)
+- **Related**: [Scope](../product/PLAN.md), [Roadmap](../product/ROADMAP.md)
 
 ## Context
 

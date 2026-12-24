@@ -1,2 +1,3 @@
 # Historical logs/fixtures retain their exact captured whitespace as evidence.
 docs/reports/** -whitespace
+docs/archive/engine-research/evidence/** -whitespace

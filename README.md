@@ -6,7 +6,7 @@
 
 **Run two Android devices side by side on an Apple Silicon Mac.**
 
-**English** · [Tiếng Việt](README.vi.md) &nbsp; | &nbsp; [Download the latest release](https://github.com/ducntvt/android-hub/releases/latest) · [Setup guide](docs/SETUP.md) · [Changelog](CHANGELOG.md)
+**English** · [Tiếng Việt](README.vi.md) &nbsp; | &nbsp; [Download the latest release](https://github.com/ducntvt/android-hub/releases/latest) · [Setup guide](docs/guides/SETUP.md) · [Changelog](CHANGELOG.md)
 
 Use Android apps on your Mac in one window. Create a phone or tablet, then open
 one device or use two side by side. Each keeps its own apps, accounts and settings
@@ -15,6 +15,8 @@ between sessions.
 > **After v0.5.0** · In source builds, expand **Advanced settings** to tune
 > performance and **SDK setup → Paths and details** to edit SDK or Java paths.
 > In v0.5.0 these fields appear directly in device settings and SDK setup.
+
+![Android Hub overview](docs/assets/screenshots/overview.png)
 
 ## Install on macOS
 
@@ -62,14 +64,14 @@ authorization, Samsung USB policy and the default local ADB server.
 
 Starting with v0.7.0, Hub checks for Android tools and Java before you create your first
 device. Android Studio is optional. The v0.6.0 release still requires
-[manual setup](docs/SETUP.md).
+[manual setup](docs/guides/SETUP.md).
 
-| Component | What you need |
-| --- | --- |
-| Android SDK | Android Emulator, Platform-Tools and Command-line Tools (latest) |
-| Java | Java 17 or later for ARM64. Hub uses Android Studio’s bundled JBR by default. |
-| System image | Google Play ARM64 for your chosen Android version. You can download it during device creation. |
-| Free space | At least 12 GiB at device creation. Allow extra space for image downloads and extraction, apps and backups. |
+| Component    | What you need                                                                                               |
+| ------------ | ----------------------------------------------------------------------------------------------------------- |
+| Android SDK  | Android Emulator, Platform-Tools and Command-line Tools (latest)                                            |
+| Java         | Java 17 or later for ARM64. Hub uses Android Studio’s bundled JBR by default.                               |
+| System image | Google Play ARM64 for your chosen Android version. You can download it during device creation.              |
+| Free space   | At least 12 GiB at device creation. Allow extra space for image downloads and extraction, apps and backups. |
 
 1. **Prepare the environment.** Choose **Review** for each license and accept it if you agree.
    Choose **Set up Android** to see download progress. Hub verifies the tools and opens device creation.
@@ -82,14 +84,14 @@ device. Android Studio is optional. The v0.6.0 release still requires
 
 ## Everyday controls
 
-| Task | How to do it |
-| --- | --- |
-| Find and control a device | Press **⌘F** to search. Click the screen you want to control before typing, dragging, swiping or scrolling. |
-| Enter Unicode text | Copy text on your Mac, send the clipboard to the selected device, then long-press the Android text field to paste. Direct typing supports ASCII only. |
-| Adjust volume | Use the speaker buttons below each device to lower, raise or toggle sound. Drag the volume slider in Android for larger adjustments. |
-| Install an app | Choose **Install APK…** and open a single `.apk` file. XAPK, split APKs and APK updates to installed apps are unsupported. |
-| Tune performance | Stop the device before changing CPU, RAM, resolution, orientation or the FPS limit. Tablets default to 2560 × 1600. |
-| Manage storage | Open **SDK setup** to inspect installed Android versions and remove unused Hub-managed images once all references are cleared. |
+| Task                      | How to do it                                                                                                                                          |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Find and control a device | Press **⌘F** to search. Click the screen you want to control before typing, dragging, swiping or scrolling.                                           |
+| Enter Unicode text        | Copy text on your Mac, send the clipboard to the selected device, then long-press the Android text field to paste. Direct typing supports ASCII only. |
+| Adjust volume             | Use the speaker buttons below each device to lower, raise or toggle sound. Drag the volume slider in Android for larger adjustments.                  |
+| Install an app            | Choose **Install APK…** and open a single `.apk` file. XAPK, split APKs and APK updates to installed apps are unsupported.                            |
+| Tune performance          | Stop the device before changing CPU, RAM, resolution, orientation or the FPS limit. Tablets default to 2560 × 1600.                                   |
+| Manage storage            | Open **SDK setup** to inspect installed Android versions and remove unused Hub-managed images once all references are cleared.                        |
 
 Each screen fits the window automatically. Hub supports English and Vietnamese with light, dark and system themes.
 App compatibility, Google Play availability and actual frame rates depend on the app, system image and Mac.
@@ -104,7 +106,7 @@ Hub stores device disks, the device registry, preferences, backups and logs in
 - **Restore a backup.** The destination device must still be registered and stopped, with a compatible SDK and system image. **Deleting a device is permanent.** Choosing **Back up first…** only creates a backup.
 - **Quit normally.** Hub stops its registered engines before exiting. Force Quit or a crash may leave Android running.
 
-For connection checks, logs and recovery steps, see [troubleshooting](docs/SETUP.md).
+For connection checks, logs and recovery steps, see [troubleshooting](docs/guides/SETUP.md).
 Keep the data directory intact when resolving SDK or build errors.
 
 ## For developers
@@ -112,7 +114,7 @@ Keep the data directory intact when resolving SDK or build errors.
 <details>
 <summary>Build from source on Apple Silicon</summary>
 
-[Configure GitHub access](docs/GITHUB.md) and install Xcode Command Line Tools
+[Configure GitHub access](docs/development/GITHUB.md) and install Xcode Command Line Tools
 (`xcode-select --install`), [Rust via rustup](https://www.rust-lang.org/tools/install) and Python 3.11 or later.
 You can compile Hub without the Android SDK or Java.
 
@@ -127,7 +129,7 @@ open 'Android Hub.app'
 
 The default build uses an optimized development profile. For a release build,
 run `bash scripts/package-release.sh`. The script writes the app, ZIP and DMG to `dist/v<version>-macos-arm64/`.
-Use `ANDROID_HUB_ROOT` to isolate test data as described in the [setup guide](docs/SETUP.md).
+Use `ANDROID_HUB_ROOT` to isolate test data as described in the [setup guide](docs/guides/SETUP.md).
 
 Hub uses radb with the local Google ADB server for boot checks, diagnostics, display
 settings, scrolling and APK uploads. You can cancel an upload before installation
@@ -144,16 +146,16 @@ On Apple Silicon, run `bash scripts/install-mac-ci.sh` once per clone to check
 and package feature and develop commits before pushing. GitHub runs the Android
 helper checks for develop and keeps macOS checks for main PRs. Rust is pinned in `rust-toolchain.toml`. Pushing a regular `v*` tag
 validates its version, main ancestry and changelog, reruns CI, then publishes a
-release with verified app ZIP, DMG, install notes and checksums. See [release preparation](docs/RELEASING.md) before tagging.
+release with verified app ZIP, DMG, install notes and checksums. See [release preparation](docs/development/RELEASING.md) before tagging.
 
-For local packaging alongside main CI, see [local release instructions](docs/RELEASING.md).
+For local packaging alongside main CI, see [local release instructions](docs/development/RELEASING.md).
 Preview with `./scripts/release.sh 0.5.0`. Adding `--ship` on develop commits release
 metadata, pushes, opens and merges the checked PR, then publishes from the Mac.
 Tags created this way only run tag validation on GitHub.
 
 </details>
 
-[Development](docs/DEVELOPMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)
+[Documentation](docs/README.md) · [Development](docs/development/DEVELOPMENT.md) · [Architecture](docs/development/ARCHITECTURE.md) · [Roadmap](docs/product/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)
 
 The repository owner controls access and redistribution. This project grants no general open-source license.
 [Third-party components](THIRD_PARTY_NOTICES.md) retain their own licenses.

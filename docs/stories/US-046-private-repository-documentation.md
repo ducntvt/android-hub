@@ -2,7 +2,7 @@
 
 - **Status**: implemented
 - **Created**: 2026-11-18
-- **Related**: [Repository setup](../GITHUB.md), [Releasing](../RELEASING.md)
+- **Related**: [Repository setup](../development/GITHUB.md), [Releasing](../development/RELEASING.md)
 
 ## Context
 

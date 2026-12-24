@@ -47,7 +47,7 @@ Chỉ đánh dấu `implemented` khi các lệnh và ca kiểm chứng bắt bu�
 
 ## Evidence
 
-[Image identity verification](../../../reports/android-image-identity-20261118.md)
+[Image identity verification](../../../reports/android/versions/android-image-identity-20261118.md)
 records the complete check suite, migration/immutability/backup/archive fixtures,
 and native reopen of API 31/36 QA profiles without config/userdata changes.
 Schema, cache invalidation and legacy behavior are specified in ADR 0056.

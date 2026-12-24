@@ -19,17 +19,11 @@ Desktop native quit hook, update/view/i18n; infrastructure stop orchestration.
 
 ## Verify
 
-```bash
-cargo fmt --all -- --check
-cargo test --workspace --locked
-cargo clippy --workspace --all-targets --locked -- -D warnings
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 ## Evidence
 
-All Verify commands passed: 121 tests passed, 20 existing opt-in integration tests ignored; workspace/all-target clippy with -D warnings, format check, build and strict codesign verification succeeded. Logs: [test](../reports/stop-on-quit/test.log), [clippy](../reports/stop-on-quit/clippy.log), [build](../reports/stop-on-quit/build.log).
+All Verify commands passed: 121 tests passed, 20 existing opt-in integration tests ignored; workspace/all-target clippy with -D warnings, format check, build and strict codesign verification succeeded. Logs: [test](../reports/android/stop-on-quit/test.log), [clippy](../reports/android/stop-on-quit/clippy.log), [build](../reports/android/stop-on-quit/build.log).
 
 State regressions cover in-flight initialization/backup/SDK changes, duplicate close, blocked new work, failed shutdown retry/return. Backend orchestration regression confirms only registered running IDs are attempted and a failed first stop does not skip the second.
 

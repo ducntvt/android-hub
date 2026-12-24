@@ -38,11 +38,7 @@ Cần một nguồn kiểm kê tham chiếu dùng chung giữa preflight và mut
 
 Các lệnh sau dành cho lúc triển khai story, chạy từ repo root; không chạy khi chỉ viết tài liệu:
 
-```bash
-bash scripts/check.sh
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](../../README.md#verification).
 
 Fixture kiểm tra image không dùng, máy đang chạy/đã dừng, backup/archive, pending journal, tham chiếu hỏng, SDK bên ngoài, path escape và race create-versus-remove. Native QA tải/gỡ một image không dùng và xác nhận gỡ bị chặn khi tạo máy tham chiếu; không thao tác SDK thật.
 
@@ -50,7 +46,7 @@ Chỉ đánh dấu `implemented` khi các lệnh và ca kiểm chứng bắt bu�
 
 ## Evidence
 
-[Image management QA](../../../reports/android-image-management-20261118.md): full
+[Image management QA](../../../reports/android/versions/android-image-management-20261118.md): full
 checks, bundle build and strict codesign passed. Native EN/VI verified installing,
 canceling removal, confirmed removal and protecting an image used by a stopped
 new device. QA app exited; the secondary SDK, AVD and cloned cache were removed.

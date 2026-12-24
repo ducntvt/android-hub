@@ -19,7 +19,7 @@ Hub đánh thức UI mỗi 33 ms ngay cả khi không có thiết bị/frame. M�
 
 ## Out of scope
 
-Engine Android, launcher B cũ, benchmark game P0, xóa dữ liệu/thí nghiệm lịch sử.
+Engine Android, launcher B cũ, xóa dữ liệu/thí nghiệm lịch sử.
 
 ## Affected areas
 
@@ -27,23 +27,18 @@ Engine Android, launcher B cũ, benchmark game P0, xóa dữ liệu/thí nghiệ
 
 ## Verify
 
-```bash
-cargo fmt --all -- --check
-cargo test --workspace --locked
-cargo clippy --workspace --all-targets --locked -- -D warnings
-bash scripts/build-android-hub.sh
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 UI: mở Hub mới, kiểm tra frame và input, chuyển single/split. Đo CPU idle bằng chênh lệch CPU time/wall time.
 
 ## Evidence
 
-Xem [báo cáo](../reports/hub-performance.md).
+Xem [báo cáo](../reports/performance/embedded/hub-performance.md).
 
 ### Idle measurement follow-up
 
-Đã đo Hub thật 60 giây: 0.664% CPU theo delta CPU time, không engine Android. Xem [báo cáo](../reports/hub-performance.md). Native storage/search/stopped UI đã phản hồi; live frame/input/split vẫn thiếu, giữ in_progress.
+Đã đo Hub thật 60 giây: 0.664% CPU theo delta CPU time, không engine Android. Xem [báo cáo](../reports/performance/embedded/hub-performance.md). Native storage/search/stopped UI đã phản hồi; live frame/input/split vẫn thiếu, giữ in_progress.
 
 ### Final acceptance audit — 2026-11-16
 
-Native live single/split input and workspace zoom now complete the previously missing smoke. Raw idle trace, current bounded-frame implementation, notification regression and all Verify results were rechecked in the [final audit](../reports/hub-performance.md#final-us-004-acceptance-audit--2026-11-16). Earlier pending notes are historical. This closes idle Hub optimization only; game/P0 performance remains open.
+Native live single/split input and workspace zoom now complete the previously missing smoke. Raw idle trace, current bounded-frame implementation, notification regression and all Verify results were rechecked in the [final audit](../reports/performance/embedded/hub-performance.md#final-us-004-acceptance-audit--2026-11-16).

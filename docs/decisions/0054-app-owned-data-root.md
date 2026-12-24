@@ -16,11 +16,11 @@ Default to `~/Library/Application Support/Android Hub` regardless of the build
 checkout. `ANDROID_HUB_ROOT` continues to override the data root for QA, but now
 means that directory directly, with no `experiments/p0/runtime` suffix. Backend,
 preferences, diagnostics and QA use the same root. New initialization writes an
-empty registry and never imports P0 guest IDs. Do not copy/relocate old AVDs or
+empty registry and never imports legacy guest IDs. Do not copy/relocate old AVDs or
 backup fingerprints. Preserve valid external SDK/Java settings and UI preferences.
 
 Move the dependency-free metrics package to `tools/metrics`, retaining its own
-manifest/lockfile and explicit shared checks. Remove the retired P0 emulator
+manifest/lockfile and explicit shared checks. Remove the retired emulator
 setup/boot/probe/launcher scripts and one-time VM path migration script/tests.
 Keep metrics collectors, historical evidence/verifiers and required build inputs.
 

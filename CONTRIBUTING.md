@@ -1,7 +1,7 @@
 # Contributing
 
 Android Hub is a private, source-distributed project. Access is granted by the
-owner. Read [development](docs/DEVELOPMENT.md) and [setup](docs/SETUP.md) before
+owner. Read [development](docs/development/DEVELOPMENT.md) and [setup](docs/guides/SETUP.md) before
 running device operations. Repository access does not authorize public redistribution.
 
 ## Branches and pull requests
@@ -94,7 +94,7 @@ a commit; a completed edit is not permission to commit automatically.
 
 ## Release and reporting
 
-Follow [Releasing](docs/RELEASING.md) for version/tag promotion. Record visible
+Follow [Releasing](docs/development/RELEASING.md) for version/tag promotion. Record visible
 changes under [Unreleased](CHANGELOG.md); do not invent publication dates.
 For sensitive reports, use [Security](SECURITY.md). Regular issues should include
 a reproduction and redacted diagnostics, never account credentials or device disks.
