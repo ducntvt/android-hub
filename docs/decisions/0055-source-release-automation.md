@@ -36,6 +36,6 @@ this personal source-only project. Separate release checks duplicate maintenance
 
 ## References
 
-- [Release process](../RELEASING.md)
+- [Release process](../development/RELEASING.md)
 - [Reusable workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)
 - [Hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)

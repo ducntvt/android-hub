@@ -28,7 +28,7 @@ use icons::{Icon, icon};
 pub(super) use style::BODY;
 use style::*;
 
-use super::{Hub, Message, Orientation, Resolution};
+use super::{Hub, Message, Orientation, Resolution, feedback::DeviceLabels};
 use crate::i18n::{Language, localized_format};
 use android_hub_domain::FPS_OPTIONS;
 use iced::widget::button as button_style;
@@ -189,88 +189,24 @@ fn device_button(
     .on_press_maybe(msg)
 }
 
-pub fn view(hub: &Hub) -> Element<'_, Message> {
+fn sidebar<'a>(hub: &'a Hub, labels: &DeviceLabels<'_>, mirroring: bool) -> Element<'a, Message> {
     let lang = hub.language;
-    #[cfg(target_os = "macos")]
-    let mirroring = hub.usb_phone().is_some();
-    #[cfg(not(target_os = "macos"))]
-    let mirroring = false;
-    #[cfg(target_os = "macos")]
-    if mirroring && (hub.modal_open() || hub.quit_requested) {
-        // AppKit subviews would otherwise cover Iced dialogs.
-        hub.mirror.hide();
-    }
-    if hub.quit_requested {
-        let uninstalling = hub.uninstall.as_ref().is_some_and(|u| u.confirmed);
-        let title = if uninstalling {
-            "Đang chuẩn bị gỡ cài đặt Android Hub…"
-        } else if hub.quit_error.is_some() {
-            "Chưa thể đóng Hub"
-        } else if hub.busy {
-            "Đang chờ thao tác hiện tại hoàn tất…"
-        } else {
-            "Đang dừng các máy Android…"
-        };
-        let mut content = column![
-            heading_text(lang.tr(title), DIALOG_TITLE),
-            muted(lang.tr(if uninstalling {
-                "Đang dừng máy và chuẩn bị gỡ. Hub sẽ tự đóng trước khi xóa."
-            } else {
-                "Hub sẽ đóng sau khi các máy đã dừng."
-            })),
-        ]
-        .spacing(18)
-        .max_width(640);
-        let mut progress = column![].spacing(10);
-        for event in &hub.shutdown_progress {
-            use android_hub_infrastructure::ShutdownStatus;
-            let status = match &event.status {
-                ShutdownStatus::Waiting => lang.tr("Đang chờ dừng"),
-                ShutdownStatus::Stopping => lang.tr("Đang dừng máy…"),
-                ShutdownStatus::Stopped => lang.tr("Đã dừng"),
-                ShutdownStatus::Failed(_) => lang.tr("Chưa dừng được"),
-            };
-            progress = progress.push(text(format!("{} · {status}", event.name)).size(BODY));
-            if let ShutdownStatus::Failed(error) = &event.status {
-                progress = progress.push(text(lang.diagnostic(error)).size(CAPTION));
-            }
-        }
-        if !hub.shutdown_progress.is_empty() {
-            content = content.push(scroll::vertical(progress).height(180));
-        }
-        if let Some(error) = &hub.quit_error {
-            content = content
-                .push(scroll::vertical(text(lang.diagnostic(error))).height(180))
-                .push(
-                    row![
-                        tool(lang.tr("Thử lại"), Message::RequestQuit).style(primary),
-                        tool(lang.tr("Quay lại Hub"), Message::CancelQuit),
-                    ]
-                    .spacing(GAP),
-                );
-        }
-        return container(content)
-            .padding(32)
-            .center_x(Length::Fill)
-            .center_y(Length::Fill)
-            .into();
-    }
     let available = !hub.busy && !hub.stale;
+    let query = hub.search.trim().to_lowercase();
     let mut devices = column![].spacing(3);
     #[cfg(target_os = "macos")]
     {
         devices = devices
-            .push(phones::section(hub))
+            .push(phones::section(hub, &query))
             .push(horizontal_rule(1))
             .push(container(text(lang.tr("Máy ảo")).size(LABEL)).padding([8, 4]));
     }
     let mut found = false;
-    let query = hub.search.trim().to_lowercase();
     if let Some(state) = &hub.state {
         for p in state
             .profiles
             .iter()
-            .filter(|p| p.name.to_lowercase().contains(&query))
+            .filter(|p| query.is_empty() || p.name.to_lowercase().contains(&query))
         {
             found = true;
             let selected = (!mirroring || hub.split) && hub.selected.as_ref() == Some(&p.id);
@@ -285,7 +221,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             let stopped = state.runtime.get(&p.id).is_none_or(|r| r.pid.is_none());
             let selection = device_button(
                 hub,
-                hub.device_label(p),
+                labels.label(p),
                 summary,
                 &hub.device_phase(&p.id),
                 ready || selected,
@@ -398,7 +334,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
                 .size(BODY),
         );
     }
-    let sidebar = container(
+    container(
         sidebar_content
             .push(scroll::vertical(devices).height(Length::Fill))
             .push(
@@ -419,8 +355,86 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
     .padding(16)
     .width(250)
     .height(Length::Fill)
-    .style(|theme| surface(theme, Surface::Panel, 0.));
+    .style(|theme| surface(theme, Surface::Panel, 0.))
+    .into()
+}
 
+pub fn view(hub: &Hub) -> Element<'_, Message> {
+    let lang = hub.language;
+    #[cfg(target_os = "macos")]
+    let mirroring = hub.usb_phone().is_some();
+    #[cfg(not(target_os = "macos"))]
+    let mirroring = false;
+    #[cfg(target_os = "macos")]
+    if mirroring && (hub.modal_open() || hub.quit_requested) {
+        // AppKit subviews would otherwise cover Iced dialogs.
+        hub.mirror.hide();
+    }
+    if hub.quit_requested {
+        let uninstalling = hub.uninstall.as_ref().is_some_and(|u| u.confirmed);
+        let title = if uninstalling {
+            "Đang chuẩn bị gỡ cài đặt Android Hub…"
+        } else if hub.quit_error.is_some() {
+            "Chưa thể đóng Hub"
+        } else if hub.busy {
+            "Đang chờ thao tác hiện tại hoàn tất…"
+        } else {
+            "Đang dừng các máy Android…"
+        };
+        let mut content = column![
+            heading_text(lang.tr(title), DIALOG_TITLE),
+            muted(lang.tr(if uninstalling {
+                "Đang dừng máy và chuẩn bị gỡ. Hub sẽ tự đóng trước khi xóa."
+            } else {
+                "Hub sẽ đóng sau khi các máy đã dừng."
+            })),
+        ]
+        .spacing(18)
+        .max_width(640);
+        let mut progress = column![].spacing(10);
+        for event in &hub.shutdown_progress {
+            use android_hub_infrastructure::ShutdownStatus;
+            let status = match &event.status {
+                ShutdownStatus::Waiting => lang.tr("Đang chờ dừng"),
+                ShutdownStatus::Stopping => lang.tr("Đang dừng máy…"),
+                ShutdownStatus::Stopped => lang.tr("Đã dừng"),
+                ShutdownStatus::Failed(_) => lang.tr("Chưa dừng được"),
+            };
+            progress = progress.push(text(format!("{} · {status}", event.name)).size(BODY));
+            if let ShutdownStatus::Failed(error) = &event.status {
+                progress = progress.push(text(lang.diagnostic(error)).size(CAPTION));
+            }
+        }
+        if !hub.shutdown_progress.is_empty() {
+            content = content.push(scroll::vertical(progress).height(180));
+        }
+        if let Some(error) = &hub.quit_error {
+            content = content
+                .push(scroll::vertical(text(lang.diagnostic(error))).height(180))
+                .push(
+                    row![
+                        tool(lang.tr("Thử lại"), Message::RequestQuit).style(primary),
+                        tool(lang.tr("Quay lại Hub"), Message::CancelQuit),
+                    ]
+                    .spacing(GAP),
+                );
+        }
+        return container(content)
+            .padding(32)
+            .center_x(Length::Fill)
+            .center_y(Length::Fill)
+            .into();
+    }
+    let available = !hub.busy && !hub.stale;
+    let show_sidebar = !hub.sidebar_collapsed && !hub.workspace_focus;
+    let labels = if (show_sidebar || hub.split)
+        && let Some(state) = &hub.state
+    {
+        DeviceLabels::new(&state.profiles)
+    } else {
+        DeviceLabels::default()
+    };
+    let sidebar = show_sidebar.then(|| sidebar(hub, &labels, mirroring));
     let title = hub
         .state
         .as_ref()
@@ -429,7 +443,13 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
                 .iter()
                 .find(|p| Some(&p.id) == hub.selected.as_ref())
         })
-        .map(|p| hub.device_label(p))
+        .map(|p| {
+            if show_sidebar || hub.split {
+                labels.label(p)
+            } else {
+                hub.device_label(p)
+            }
+        })
         .unwrap_or_else(|| lang.tr("Thiết bị của bạn").to_owned());
     #[cfg(target_os = "macos")]
     let title = hub
@@ -552,7 +572,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
     ));
     let toolbar = container(toolbar_controls).padding([10, 16]);
 
-    let stage = workspace::view(hub);
+    let stage = workspace::view(hub, labels);
     let stage = if gundam::enabled(hub) && !hub.workspace_focus {
         gundam::deck(stage)
     } else {
@@ -630,7 +650,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         content = content.push(horizontal_rule(1)).push(logs::view(hub));
     }
     let mut layout = row![];
-    if !hub.sidebar_collapsed && !hub.workspace_focus {
+    if let Some(sidebar) = sidebar {
         layout = if gundam::enabled(hub) {
             layout.push(iced::widget::themer(gundam::navy(), sidebar))
         } else {

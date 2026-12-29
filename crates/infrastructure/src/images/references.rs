@@ -3,7 +3,7 @@ use crate::{Backend, err};
 use android_hub_domain::{AndroidVersion, Profile};
 use serde_json::Value;
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
 };
@@ -35,15 +35,27 @@ fn read(path: &Path) -> Result<Value, String> {
     serde_json::from_slice(&fs::read(path).map_err(err)?).map_err(err)
 }
 
+type References = BTreeMap<AndroidVersion, BTreeSet<String>>;
+
 impl Backend {
     pub(crate) fn image_references(&self, version: AndroidVersion) -> Result<Vec<String>, String> {
-        let mut result = BTreeSet::new();
+        Ok(self
+            .scan_image_references()?
+            .remove(&version)
+            .unwrap_or_default()
+            .into_iter()
+            .collect())
+    }
+
+    // Only share a scan within one locked catalog read. Install and removal always rescan.
+    pub(super) fn scan_image_references(&self) -> Result<References, String> {
+        let mut result = References::new();
         let mut named_avds = BTreeSet::new();
         if self.registry().exists() {
             for p in self.read_profiles()? {
-                self.profile_reference(&p, version, &format!("Device: {}", p.name), &mut result)?;
-                if p.image.as_ref().is_some_and(|i| i.version == version) {
-                    named_avds.insert(self.data(&p));
+                self.profile_reference(&p, &format!("Device: {}", p.name), &mut result)?;
+                if let Some(image) = &p.image {
+                    named_avds.insert((image.version, self.data(&p)));
                 }
             }
         }
@@ -64,13 +76,14 @@ impl Backend {
                         let profile: Profile =
                             serde_json::from_value(value["profile"].clone()).map_err(err)?;
                         profile.validate()?;
-                        if let Some(image) = profile.image {
-                            if image.version == version {
-                                result.insert(format!("Archive: {}", profile.name));
-                            }
-                        } else if self.image_version_at(&path.join("data.avd"))? == version {
-                            result.insert(format!("Archive: {}", profile.name));
-                        }
+                        let version = match profile.image {
+                            Some(image) => image.version,
+                            None => self.image_version_at(&path.join("data.avd"))?,
+                        };
+                        result
+                            .entry(version)
+                            .or_default()
+                            .insert(format!("Archive: {}", profile.name));
                     }
                 }
             }
@@ -92,8 +105,12 @@ impl Backend {
                     }
                     _ => (),
                 }
-                if self.image_version_at(&data)? == version && !named_avds.contains(&data) {
-                    result.insert(format!("AVD: {name}"));
+                let version = self.image_version_at(&data)?;
+                if !named_avds.contains(&(version, data)) {
+                    result
+                        .entry(version)
+                        .or_default()
+                        .insert(format!("AVD: {name}"));
                 }
             }
         }
@@ -104,27 +121,16 @@ impl Backend {
                 serde_json::from_value(manifest["profile"].clone()).map_err(err)?;
             profile.validate()?;
             let label = format!("Backup: {}", profile.name);
-            if profile.image.is_none()
-                && let Some(directory) = manifest["image"]["directory"].as_str()
-                && !AndroidVersion::ALL
-                    .iter()
-                    .any(|v| v.directory() == directory.trim_end_matches('/'))
-            {
-                return Err("Backup có image chưa xác định; không gỡ".into());
-            }
-            if let Some(image) = &profile.image {
-                if image.version == version {
-                    result.insert(label);
-                }
-            } else if manifest["image"]["directory"]
-                .as_str()
-                .map(|p| p.trim_end_matches('/'))
-                == Some(version.directory())
-                || (manifest["image"]["directory"].is_null()
-                    && self.image_version_at(&backup.join("payload"))? == version)
-            {
-                result.insert(label);
-            }
+            let version = match (&profile.image, &manifest["image"]["directory"]) {
+                (Some(image), _) => image.version,
+                (None, Value::Null) => self.image_version_at(&backup.join("payload"))?,
+                (None, Value::String(directory)) => AndroidVersion::ALL
+                    .into_iter()
+                    .find(|v| v.directory() == directory.trim_end_matches('/'))
+                    .ok_or("Backup có image chưa xác định; không gỡ")?,
+                _ => return Err("Backup có image chưa xác định; không gỡ".into()),
+            };
+            result.entry(version).or_default().insert(label);
         }
         for path in entries(&self.runtime())? {
             let name = path.file_name().and_then(|p| p.to_str()).unwrap_or("");
@@ -132,57 +138,50 @@ impl Backend {
                 .iter()
                 .any(|prefix| name.starts_with(prefix))
                 && (name.ends_with(".json") || name.ends_with(".json.new"))
-                && self.journal_references(&read(&path)?, version, name, &mut result)? == 0
+                && self.journal_references(&read(&path)?, name, &mut result)? == 0
             {
                 return Err("Transaction có image chưa xác định; không gỡ".into());
             }
         }
-        Ok(result.into_iter().collect())
+        Ok(result)
     }
 
     fn profile_reference(
         &self,
         p: &Profile,
-        version: AndroidVersion,
         label: &str,
-        result: &mut BTreeSet<String>,
+        result: &mut References,
     ) -> Result<(), String> {
         p.validate()?;
-        if let Some(image) = &p.image {
-            if image.version == version {
-                result.insert(label.into());
-            }
-        } else {
-            // Unresolved or missing legacy metadata must not allow destructive inference.
-            if self.image_version_at(&self.data(p))? == version {
-                result.insert(label.into());
-            }
-        }
+        let version = match &p.image {
+            Some(image) => image.version,
+            None => self.image_version_at(&self.data(p))?,
+        };
+        result.entry(version).or_default().insert(label.into());
         Ok(())
     }
 
     fn journal_references(
         &self,
         value: &Value,
-        version: AndroidVersion,
         label: &str,
-        result: &mut BTreeSet<String>,
+        result: &mut References,
     ) -> Result<usize, String> {
         let mut count = 0;
         match value {
             Value::Object(values) if values.contains_key("id") && values.contains_key("port") => {
                 let profile: Profile = serde_json::from_value(value.clone()).map_err(err)?;
-                self.profile_reference(&profile, version, label, result)?;
+                self.profile_reference(&profile, label, result)?;
                 count += 1;
             }
             Value::Object(values) => {
                 for value in values.values() {
-                    count += self.journal_references(value, version, label, result)?;
+                    count += self.journal_references(value, label, result)?;
                 }
             }
             Value::Array(values) => {
                 for value in values {
-                    count += self.journal_references(value, version, label, result)?;
+                    count += self.journal_references(value, label, result)?;
                 }
             }
             _ => (),

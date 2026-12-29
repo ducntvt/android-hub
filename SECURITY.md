@@ -14,4 +14,4 @@ passwords, access tokens, Android userdata images or unredacted personal logs.
 
 The app controls local Android processes and disks. Use a separate QA root when
 investigating destructive behavior. Do not test against another person's devices,
-accounts or data without their permission. See [Setup](docs/SETUP.md) for data paths.
+accounts or data without their permission. See [Setup](docs/guides/SETUP.md) for data paths.

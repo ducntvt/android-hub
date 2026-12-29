@@ -20,12 +20,7 @@ Desktop state/UI, infrastructure APK adapter và tạo AVD_HOME cho first-run. K
 
 ## Verify
 
-```bash
-cargo fmt --all -- --check
-cargo test --workspace --locked
-cargo clippy --workspace --all-targets --locked -- -D warnings
-bash scripts/build-android-hub.sh
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 UI/device smoke: kéo một APK thử nghiệm vào máy riêng, hủy rồi xác nhận; kiểm tra package có ở đúng guest và guest còn lại không đổi. Chưa thực hiện thì giữ in_progress.
 
@@ -35,7 +30,7 @@ UI/device smoke: kéo một APK thử nghiệm vào máy riêng, hủy rồi xá
 - Smoke opt-in đã chạy riêng và pass: `ANDROID_HUB_TEST_APK=/tmp/hub-apk-fixture-20261113/test.apk cargo test --locked -p android-hub-infrastructure installs_on_disposable_guest -- --ignored --nocapture`.
 - APK `local.androidhub.installsmoke` tự tạo bằng SDK tools, không code/permission/activity. Guest riêng 1 GiB RAM; wrong PID bị từ chối; install trả Success; `pm path` xác nhận package; guest dừng sạch và root tạm được xóa.
 - Lượt đầu phát hiện AVD_HOME chưa tồn tại làm avdmanager ghi .ini vào USER_HOME/avd. Đã sửa tạo thư mục trước create; lượt hai boot/install/stop pass trong 29.41 giây. Cả hai root thử đã dọn; fixture còn ở /tmp để có thể thử UI.
-- fmt, shell syntax script fixture, clippy -D warnings, build bundle và codesign verify pass. Logs tại [tests](../reports/apk/tests.log), [clippy](../reports/apk/clippy.log), [build](../reports/apk/build.log).
+- fmt, shell syntax script fixture, clippy -D warnings, build bundle và codesign verify pass. Logs tại [tests](../reports/android/apk/tests.log), [clippy](../reports/android/apk/clippy.log), [build](../reports/android/apk/build.log).
 - Không gửi install/input/stop tới A/B. Lần đọc ADB B không trả tên; kiểm tra process lúc đó không còn engine B. Không tự restart B để thử.
 - Chưa smoke kéo thả/xác nhận trên UI do CUA native pipe lỗi; giữ in_progress. Test backend không thay cho xác minh UI thực tế.
 
@@ -43,17 +38,17 @@ UI/device smoke: kéo một APK thử nghiệm vào máy riêng, hủy rồi xá
 
 Review found successive FileDropped events silently replaced the APK awaiting confirmation. Desktop now preserves the first pending path/ID/PID and reports that the user must cancel before choosing another file. Additional APK and unsupported XAPK drops leave the original confirmation untouched; cancel then drop accepts the replacement. This is a one-pending-file policy, not batch install support. Regression exercises this sequence without launching an engine or installing a package.
 
-Native Finder-to-Hub drop/cancel/install coverage remains outstanding; story stays in progress. Verification logs: [workspace tests](../reports/apk/pending-drop-tests-20261116.log), [clippy](../reports/apk/pending-drop-clippy-20261116.log), [build](../reports/apk/pending-drop-build-20261116.log).
+Native Finder-to-Hub drop/cancel/install coverage remains outstanding; story stays in progress. Verification logs: [workspace tests](../reports/android/apk/pending-drop-tests-20261116.log), [clippy](../reports/android/apk/pending-drop-clippy-20261116.log), [build](../reports/android/apk/pending-drop-build-20261116.log).
 
 ### User-assisted native install — 2026-11-16
 
-User dragged test.apk into Android Hub QA, saw “Cài APK” and clicked it, then reported no visible effect. Agent observed the native footer “Đã cài APK vào máy đã chọn”; read-only ADB confirmed AVD hub-1794811158106 and pm path local.androidhub.installsmoke returned a base.apk path (exit 0), versus absent package before (exit 1). Fixture manifest intentionally has no code/activity/launcher icon, explaining why no app appeared or opened. This is successful user-assisted native installation evidence, not an observed cancel test or peer-isolation proof. [Before/after record](../reports/apk/native-baseline-20261116.json). Story remains in progress for those cases.
+User dragged test.apk into Android Hub QA, saw “Cài APK” and clicked it, then reported no visible effect. Agent observed the native footer “Đã cài APK vào máy đã chọn”; read-only ADB confirmed AVD hub-1794811158106 and pm path local.androidhub.installsmoke returned a base.apk path (exit 0), versus absent package before (exit 1). Fixture manifest intentionally has no code/activity/launcher icon, explaining why no app appeared or opened. This is successful user-assisted native installation evidence, not an observed cancel test or peer-isolation proof. [Before/after record](../reports/android/apk/native-baseline-20261116.json). Story remains in progress for those cases.
 
 ### Visible install result — 2026-11-16
 
 User-assisted installation succeeded but the footer was easy to miss and the no-activity fixture looked inert. Added a dismissible result panel in the main content, showing target name, APK path and success/failure text. Success explains that Hub does not automatically launch apps and APKs without launcher entries have no app-drawer icon. Errors retain the backend explanation and do not claim rollback. Result remains visible across state polling; a new drop clears it. No install/backend behavior changed.
 
-Fmt, 113 workspace tests (20 opt-in ignored), clippy -D warnings, bundle build and strict codesign passed. Logs: [tests](../reports/apk/result-panel-tests-20261116.log), [clippy](../reports/apk/result-panel-clippy-20261116.log), [build](../reports/apk/result-panel-build-20261116.log). Main bundle updated on disk; running QA still has the prior binary. The new panel's native layout is not yet verified. Cancel and peer isolation coverage still outstanding.
+Fmt, 113 workspace tests (20 opt-in ignored), clippy -D warnings, bundle build and strict codesign passed. Logs: [tests](../reports/android/apk/result-panel-tests-20261116.log), [clippy](../reports/android/apk/result-panel-clippy-20261116.log), [build](../reports/android/apk/result-panel-build-20261116.log). Main bundle updated on disk; running QA still has the prior binary. The new panel's native layout is not yet verified. Cancel and peer isolation coverage still outstanding.
 
 ### Peer package check — 2026-11-16
 
@@ -69,7 +64,7 @@ On the updated QA build with Android 3 selected, user reports: “Đã bấm H�
 
 Built a separate checkout under /tmp/android-hub-apk-panel-20261116 with two QA-only changes: initial apk_result seeded with the observed success message, initial window 1000×640. Main source and bundle were not changed by those substitutions. Native screenshot showed target, full fixture path, explanation wrapping and visible Close button without clipping. No guest exists in the preview root; this is presentation evidence only, not a second installation. Two attempts to click Close were rejected by the tool as concurrent user changes; dismissal is not verified. Stopped native actions at that point.
 
-Rebuilt normal main bundle and strict-verified signing afterward ([build](../reports/apk/panel-final-build-20261116.log)); binary inspection confirms real manifest path, not preview checkout path. Preview remains open and must not be mistaken for the guest-running QA window.
+Rebuilt normal main bundle and strict-verified signing afterward ([build](../reports/android/apk/panel-final-build-20261116.log)); binary inspection confirms real manifest path, not preview checkout path. Preview remains open and must not be mistaken for the guest-running QA window.
 
 ### Final acceptance audit — 2026-11-16
 

@@ -232,8 +232,8 @@ fn engine_launcher_is_a_background_agent_with_isolated_identity() {
 
 #[test]
 fn isolates_known_avd_and_checks_port() {
-    let p = Profile::standard("p0-google-a".into(), "A".into(), 5580);
-    let text = "11 240.5 2048 /Android SDK/qemu-system-aarch64 -avd p0-google-a -port 5580\n12 3 100 /sdk/qemu-system-aarch64 -avd personal -port 5554";
+    let p = Profile::standard("hub-a".into(), "A".into(), 5580);
+    let text = "11 240.5 2048 /Android SDK/qemu-system-aarch64 -avd hub-a -port 5580\n12 3 100 /sdk/qemu-system-aarch64 -avd personal -port 5554";
     let result = parse_processes(text, std::slice::from_ref(&p)).unwrap();
     assert_eq!(result.len(), 1);
     assert_eq!(result[&p.id].pid, Some(11));
@@ -252,7 +252,7 @@ fn shell_quote_retains_literals() {
 }
 
 #[test]
-fn fresh_data_root_starts_empty_without_importing_p0_devices() {
+fn fresh_data_root_starts_empty_without_importing_unregistered_devices() {
     let root = std::env::temp_dir().join(format!(
         "hub-root-reset-{}-{}",
         std::process::id(),
@@ -264,7 +264,7 @@ fn fresh_data_root_starts_empty_without_importing_p0_devices() {
     };
     fs::create_dir_all(backend.avds()).unwrap();
     // Unregistered files never become devices implicitly in a fresh registry.
-    fs::write(backend.avds().join("p0-google-a.ini"), b"legacy fixture").unwrap();
+    fs::write(backend.avds().join("hub-a.ini"), b"legacy fixture").unwrap();
     backend.initialize_registry().unwrap();
     assert_eq!(backend.registry(), root.join("hub-profiles.json"));
     assert!(backend.read_profiles().unwrap().is_empty());

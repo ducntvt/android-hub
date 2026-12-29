@@ -1106,6 +1106,18 @@ impl Hub {
                     }
                 }
             }
+            // Keyboard events may follow the mouse press in the same Iced batch.
+            // Only a successful press grants focus, even if the view is still stale.
+            Message::HostKey(id, epoch, generation, key) => {
+                if self.input_focus.as_ref() == Some(&id) {
+                    return self.update_normal(Message::DeviceInput(
+                        id,
+                        epoch,
+                        Some(generation),
+                        Input::Key(key),
+                    ));
+                }
+            }
             Message::DeviceInput(id, epoch, generation, input) => {
                 if epoch != self.input_epoch || generation.is_none() {
                     return Task::none();

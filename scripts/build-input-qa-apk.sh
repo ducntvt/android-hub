@@ -8,7 +8,7 @@ out="$(cd "$out" && pwd)"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 sdk="${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}"
 build="$sdk/build-tools/35.0.1"
-java="${ANDROID_HUB_JAVA_HOME:-${P0_JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}}"
+java="${ANDROID_HUB_JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}"
 "$java/bin/javac" --release 8 -classpath "$sdk/platforms/android-35/android.jar" -d "$out/classes" "$root/tests/android-input/InputActivity.java"
 JAVA_HOME="$java" "$build/d8" --release --min-api 31 --lib "$sdk/platforms/android-35/android.jar" --output "$out/dex" "$out/classes/local/androidhub/inputqa/"*.class
 "$build/aapt2" link -o "$out/unsigned.apk" --manifest "$root/tests/android-input/AndroidManifest.xml" -I "$sdk/platforms/android-35/android.jar"

@@ -36,7 +36,7 @@ fn launch_button(hub: &Hub, label: &str, action: Message, width: f32) -> Element
     }
 }
 
-pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
+pub(super) fn view<'a>(hub: &'a Hub, labels: DeviceLabels<'a>) -> Element<'a, Message> {
     responsive(move |size| {
         let lang = hub.language;
         let columns = if hub.split { 2. } else { 1. };
@@ -71,6 +71,7 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
                 } else {
                     cards = cards.push(card(
                         hub,
+                        &labels,
                         hub.slots.active,
                         hub.selected.as_deref(),
                         slot_size,
@@ -103,11 +104,12 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
         let mut cards = row![].spacing(SLOT_GAP).align_y(Alignment::Center);
         if hub.split {
             for (slot, id) in hub.slots.ids.iter().enumerate() {
-                cards = cards.push(card(hub, slot, id.as_deref(), slot_size));
+                cards = cards.push(card(hub, &labels, slot, id.as_deref(), slot_size));
             }
         } else {
             cards = cards.push(card(
                 hub,
+                &labels,
                 hub.slots.active,
                 hub.selected.as_deref(),
                 slot_size,
@@ -118,31 +120,19 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     .into()
 }
 
-fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<'a, Message> {
+fn card<'a>(
+    hub: &'a Hub,
+    labels: &DeviceLabels<'_>,
+    slot: usize,
+    id: Option<&str>,
+    size: Size,
+) -> Element<'a, Message> {
     let lang = hub.language;
     let available = !hub.busy && !hub.stale;
     let profile = hub
         .state
         .as_ref()
         .and_then(|s| s.profiles.iter().find(|p| Some(p.id.as_str()) == id));
-    let choices = hub
-        .state
-        .as_ref()
-        .map(|s| {
-            s.profiles
-                .iter()
-                .map(|p| DeviceChoice {
-                    id: p.id.clone(),
-                    label: if Some(p.id.as_str()) == id {
-                        format!("✓ {}", hub.device_label(p))
-                    } else {
-                        hub.device_label(p)
-                    },
-                })
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
-    let picked = choices.iter().find(|p| Some(p.id.as_str()) == id).cloned();
     let running = id.is_some_and(|id| {
         hub.state
             .as_ref()
@@ -194,13 +184,31 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
         let selector: Element<'_, Message> = if hub.busy {
             text(
                 profile
-                    .map(|p| hub.device_label(p))
+                    .map(|p| labels.label(p))
                     .unwrap_or_else(|| lang.tr("Chọn máy").to_owned()),
             )
             .size(BODY)
             .width(picker_width)
             .into()
         } else {
+            let choices = hub
+                .state
+                .as_ref()
+                .map(|s| {
+                    s.profiles
+                        .iter()
+                        .map(|p| DeviceChoice {
+                            id: p.id.clone(),
+                            label: if Some(p.id.as_str()) == id {
+                                format!("✓ {}", labels.label(p))
+                            } else {
+                                labels.label(p)
+                            },
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            let picked = choices.iter().find(|p| Some(p.id.as_str()) == id).cloned();
             pick_list(choices, picked, move |choice| {
                 Message::PickSlot(slot, choice.id)
             })
@@ -364,7 +372,6 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
         .filter(|d| d.image.is_some() && d.error.is_none())
         .filter(|_| !hub.modal_open() && !stopping)
         .and_then(|d| d.session.input_generation());
-    let can_install = available && hub.apk_targets().iter().any(|target| target.id == p.id);
     if running {
         let control = |input| {
             generation.map(|g| Message::DeviceInput(p.id.clone(), hub.input_epoch, Some(g), input))
@@ -385,7 +392,7 @@ fn card<'a>(hub: &'a Hub, slot: usize, id: Option<&str>, size: Size) -> Element<
                 rotate: control(Input::Rotate),
                 clipboard: (available && generation.is_some())
                     .then(|| Message::SendClipboard(p.id.clone())),
-                install: can_install.then(|| Message::PickApk(p.id.clone())),
+                install: available.then(|| Message::PickApk(p.id.clone())),
                 quieter: control(Input::Volume(VolumeKey::Down)),
                 louder: control(Input::Volume(VolumeKey::Up)),
                 mute: control(Input::Volume(VolumeKey::ToggleMute)),

@@ -23,12 +23,12 @@ fn ps(pid: u32, fields: &[&str]) -> Result<String, Box<dyn Error>> {
 }
 
 fn values(text: &str) -> Result<(u64, f64), Box<dyn Error>> {
-    let words: Vec<_> = text.split_whitespace().collect();
-    if words.len() != 2 {
+    let mut words = text.split_whitespace();
+    let (Some(rss), Some(cpu), None) = (words.next(), words.next(), words.next()) else {
         return Err("unexpected ps metric columns".into());
-    }
-    let rss = words[0].parse()?;
-    let cpu: f64 = words[1].parse()?;
+    };
+    let rss = rss.parse()?;
+    let cpu: f64 = cpu.parse()?;
     if !cpu.is_finite() || cpu < 0.0 {
         return Err("invalid CPU value".into());
     }

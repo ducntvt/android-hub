@@ -1,4 +1,4 @@
-//! USB display and input. No host forwards, no TCP listener or default-device selection.
+//! USB display/input and opt-in emulator audio. No host forwards or default device.
 mod control;
 use crate::{Backend, adb};
 pub use control::{Action, Controller, Point};
@@ -277,7 +277,48 @@ fn server_command(id: u32, options: VideoOptions) -> String {
     )
 }
 
-async fn start(device: &AdbDevice, options: VideoOptions) -> Result<Stream, Failure> {
+// Audio-only raw mode has one socket, no dummy byte and no codec header.
+fn audio_command(id: u32) -> String {
+    format!(
+        "app_process / com.genymobile.scrcpy.Server 5.2 scid={id:08x} tunnel_forward=true video=false audio=true audio_codec=raw audio_source=output control=false raw_stream=true power_on=false cleanup=true"
+    )
+}
+
+pub struct EmulatorAudio {
+    pub pcm: TcpStream,
+    _shell: TcpStream,
+}
+
+impl Backend {
+    /// Open raw stereo signed 16-bit little-endian PCM at 48 kHz for a running Hub guest.
+    pub async fn emulator_audio(&self, port: u16) -> Result<EmulatorAudio, String> {
+        let state = self.snapshot()?;
+        let profile = state
+            .profiles
+            .iter()
+            .find(|p| p.port == port)
+            .ok_or("No registered Hub emulator on that port")?;
+        let pid = state
+            .runtime
+            .get(&profile.id)
+            .and_then(|r| r.pid)
+            .ok_or("Hub emulator is not running")?;
+        let client = adb::client().ok_or("Audio requires the local ADB server")?;
+        let transport = self.boot_transport(profile, pid).await?;
+        let device =
+            client.device_by_transport_id(transport.parse().map_err(|_| "Invalid ADB transport")?);
+        let (pcm, shell, _) = timeout(Duration::from_secs(12), open_server(&device, audio_command))
+            .await
+            .map_err(|_| "Audio server timed out")?
+            .map_err(|e| format!("Cannot open emulator audio: {e:?}"))?;
+        Ok(EmulatorAudio { pcm, _shell: shell })
+    }
+}
+
+async fn open_server(
+    device: &AdbDevice,
+    command: impl FnOnce(u32) -> String,
+) -> Result<(TcpStream, TcpStream, String), Failure> {
     let random = std::collections::hash_map::RandomState::new();
     let id = random.hash_one(std::process::id()) & 0x7fff_ffff;
     let path = format!("/data/local/tmp/hub-{id:08x}.jar");
@@ -288,16 +329,13 @@ async fn start(device: &AdbDevice, options: VideoOptions) -> Result<Stream, Fail
     if count != SERVER.len() {
         return Err(Failure::Server);
     }
-    let script = format!(
-        "CLASSPATH={path} exec {}",
-        server_command(id as u32, options)
-    );
+    let script = format!("CLASSPATH={path} exec {}", command(id as u32));
     let mut shell = device
         .shell_stream(script)
         .await
         .map_err(|_| Failure::Server)?;
     let service = format!("localabstract:scrcpy_{id:08x}");
-    let mut video = loop {
+    let stream = loop {
         let mut socket = device
             .open_transport(None)
             .await
@@ -313,6 +351,11 @@ async fn start(device: &AdbDevice, options: VideoOptions) -> Result<Stream, Fail
             }
         }
     };
+    Ok((stream, shell, service))
+}
+
+async fn start(device: &AdbDevice, options: VideoOptions) -> Result<Stream, Failure> {
+    let (mut video, shell, service) = open_server(device, |id| server_command(id, options)).await?;
     // In forward mode the server sends a dummy byte, then blocks until the
     // second socket connects. Waiting for the codec before control deadlocks.
     if video.read_u8().await.map_err(|_| Failure::Server)? != 0 {
@@ -389,6 +432,23 @@ async fn read_packet<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn emulator_uses_output_only_with_no_packet_headers() {
+        let command = audio_command(42);
+        for option in [
+            "scid=0000002a",
+            "video=false",
+            "audio=true",
+            "audio_codec=raw",
+            "audio_source=output",
+            "control=false",
+            "raw_stream=true",
+            "cleanup=true",
+        ] {
+            assert!(command.split_ascii_whitespace().any(|arg| arg == option));
+        }
+    }
 
     #[test]
     fn samsung_encoder_uses_short_command_for_both_resolutions() {

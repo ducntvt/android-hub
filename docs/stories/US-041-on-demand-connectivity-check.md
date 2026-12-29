@@ -4,7 +4,7 @@
 - **Owner**: Infrastructure / desktop
 - **Created**: 2026-11-17
 - **Risk lane**: normal
-- **Related**: [UX roadmap](../UX-ROADMAP.md), [US-035](US-035-device-lifecycle-feedback.md), [US-036](US-036-feedback-and-confirmations.md)
+- **Related**: [UX roadmap](../archive/UX-ROADMAP.md), [US-035](US-035-device-lifecycle-feedback.md), [US-036](US-036-feedback-and-confirmations.md)
 
 ## Context
 
@@ -35,16 +35,12 @@ ADR cho probe contract, guest transport và endpoint. Image không mặc định
 
 ## Verify
 
-```bash
-bash scripts/check.sh
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 Test DNS/TLS timeout, unavailable tool, stale result và output redaction bằng fixture. Native/read-only guest smoke cho đường đạt; lỗi được inject ở harness QA, không đổi mạng macOS hay guest cá nhân. Ghi rõ probe nào đã chạy thật, dọn helper/temp do test tạo.
 
 ## Evidence
 
-- Implemented 2026-11-17. [Automated/native evidence and limitations](../reports/ux-connectivity-20261117.md), [ADR 0052](../decisions/0052-guest-connectivity-probe.md).
+- Implemented 2026-11-17. [Automated/native evidence and limitations](../reports/ui/ux/ux-connectivity-20261117.md), [ADR 0052](../decisions/0052-guest-connectivity-probe.md).
 - 188 Rust + 26 Python tests, Java helper harness, fmt/clippy/shell, app build and strict codesign passed. Guest UI returned Interface/DNS/HTTPS Passed, VI/EN and copy details verified, panel cancellation discarded the pending result and left no helper process/file. QA and guest were closed and disposable artifacts removed.
 - TLS/DNS/timeout error cases use fixtures; native Cancel click raced a completed probe and is not counted as native Cancel evidence. No personal guest networking was changed.

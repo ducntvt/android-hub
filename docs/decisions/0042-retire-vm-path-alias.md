@@ -14,6 +14,6 @@ A post-migration startup check exposed LaunchServices denying a new helper's Des
 
 ## Scope and limits
 
-This is the inspected local project's path migration, not arbitrary AVD relocation or a generic backup migration. P0/removed-device IDs, persisted registry and SDK choice remain unchanged. Keep migration originals as recovery data, not disposable test cache. Existing alias support in data-root/backup logic remains useful for other installations; it is no longer required on this machine.
+This is the inspected local project's path migration, not arbitrary AVD relocation or a generic backup migration. Legacy device IDs, persisted registry and SDK choice remain unchanged. Keep migration originals as recovery data, not disposable test cache. Existing alias support in data-root/backup logic remains useful for other installations; it is no longer required on this machine.
 
 A headless backend boot/stop verifies this machine's migrated AVD without VM. It does not substitute for native UI/gameplay regression or claim Android account/app state beyond a successful normal boot.

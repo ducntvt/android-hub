@@ -35,11 +35,7 @@ UI chọn version, migration registry thật, benchmark game dài hạn, tải s
 
 Các lệnh sau dành cho lúc triển khai story, chạy từ repo root; không chạy khi chỉ viết tài liệu:
 
-```bash
-bash scripts/check.sh
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](../../README.md#verification).
 
 Native QA: tạo đúng hai guest thử API 31/36, chạy các ca trong acceptance criteria và ghi matrix kết quả cùng engine/image revision. Trường hợp bị chặn cũng phải có bằng chứng và bước tiếp theo; story phụ thuộc chưa bắt đầu cho đến khi có phương án khả thi. Không chạy toàn bộ ignored integration tests.
 
@@ -47,7 +43,7 @@ Chỉ đánh dấu `implemented` khi các lệnh và ca kiểm chứng bắt bu�
 
 ## Evidence
 
-[Compatibility report](../../../reports/android-version-spike-20261118.md): two real
+[Compatibility report](../../../reports/android/versions/android-version-spike-20261118.md): two real
 API 31/36 guests on Emulator 37.2.12, helper fallback/min-api changes, selected-SDK
 launcher regression and full checks/build/signature passed. Native horizontal
 gesture generation remains a tool limitation; both axes passed through the real

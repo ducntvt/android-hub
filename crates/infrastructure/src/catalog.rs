@@ -27,17 +27,27 @@ pub struct RestoreReceipt {
     pub rolled_back: bool,
     pub token: u128,
 }
-fn manifest(path: &Path) -> Result<Value, String> {
+// Keep stable descending order, including the original traversal order for equal keys.
+pub(super) fn keep_recent<T>(items: &mut Vec<T>, item: T, precedes: impl Fn(&T, &T) -> bool) {
+    let pos = items.partition_point(|prev| precedes(prev, &item));
+    if pos < 3 {
+        items.insert(pos, item);
+        items.truncate(3);
+    }
+}
+
+fn manifest_bytes(path: &Path) -> Result<Vec<u8>, String> {
     let meta = fs::symlink_metadata(path).map_err(err)?;
     if !meta.is_file() || meta.len() > 2 * 1024 * 1024 {
         return Err("Manifest không phải file thường hoặc quá lớn".into());
     }
-    serde_json::from_slice(&fs::read(path).map_err(err)?).map_err(err)
+    fs::read(path).map_err(err)
 }
 impl Backend {
     pub fn backup_manifest_digest(&self, path: &Path) -> Result<String, String> {
-        manifest(&path.join("manifest.json"))?;
-        self.file_digest(&path.join("manifest.json"))
+        let bytes = manifest_bytes(&path.join("manifest.json"))?;
+        serde_json::from_slice::<Value>(&bytes).map_err(err)?;
+        Ok(crate::images::digest(&bytes))
     }
     pub fn list_backups(&self, id: &str) -> Result<BackupCatalog, String> {
         let profile = self.existing(id)?;
@@ -51,6 +61,7 @@ impl Backend {
         if metadata.file_type().is_symlink() {
             return Err("Không đọc backup qua symlink".into());
         }
+        let prefix = format!("{id}-");
         for entry in fs::read_dir(base).map_err(err)? {
             let entry = entry.map_err(err)?;
             let path = entry.path();
@@ -58,15 +69,16 @@ impl Backend {
             let Some(name) = name.to_str() else {
                 continue;
             };
-            if !name.starts_with(&format!("{id}-")) {
+            if !name.starts_with(&prefix) {
                 continue;
             }
             let read = (|| -> Result<BackupInfo, String> {
                 if !entry.file_type().map_err(err)?.is_dir() {
                     return Err("Không phải thư mục backup".into());
                 }
-                let digest = self.backup_manifest_digest(&path)?;
-                let value = manifest(&path.join("manifest.json"))?;
+                let manifest = path.join("manifest.json");
+                let original = manifest_bytes(&manifest)?;
+                let value: Value = serde_json::from_slice(&original).map_err(err)?;
                 let saved: Profile =
                     serde_json::from_value(value["profile"].clone()).map_err(err)?;
                 saved.validate()?;
@@ -96,7 +108,7 @@ impl Backend {
                         )
                         .ok_or("Backup quá lớn")?;
                 }
-                if self.backup_manifest_digest(&path)? != digest {
+                if manifest_bytes(&manifest)? != original {
                     return Err("Backup thay đổi trong khi đọc danh sách".into());
                 }
                 Ok(BackupInfo {
@@ -105,7 +117,7 @@ impl Backend {
                     path: path.clone(),
                     created_seconds,
                     bytes,
-                    manifest_sha256: digest,
+                    manifest_sha256: crate::images::digest(&original),
                 })
             })();
             match read {
@@ -135,7 +147,7 @@ impl Backend {
         }
         for entry in fs::read_dir(base).map_err(err)? {
             let path = entry.map_err(err)?.path();
-            let value = manifest(&path)?;
+            let value: Value = serde_json::from_slice(&manifest_bytes(&path)?).map_err(err)?;
             let profile: Profile = serde_json::from_value(value["before"].clone()).map_err(err)?;
             profile.validate()?;
             let token = value["token"]
@@ -150,15 +162,17 @@ impl Backend {
             if value["schema"] != 1 || (name != committed && name != rollback) {
                 continue;
             }
-            result.push(RestoreReceipt {
-                profile_name: profile.name,
-                rolled_back: name == rollback,
-                token,
-                path,
-            });
+            keep_recent(
+                &mut result,
+                RestoreReceipt {
+                    profile_name: profile.name,
+                    rolled_back: name == rollback,
+                    token,
+                    path,
+                },
+                |a, b| a.token >= b.token,
+            );
         }
-        result.sort_by_key(|r| std::cmp::Reverse(r.token));
-        result.truncate(3);
         Ok(result)
     }
 }
@@ -166,6 +180,16 @@ impl Backend {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn history_retains_three_newest_and_preserves_equal_key_order() {
+        let mut items = Vec::new();
+        for item in [(2, 'a'), (1, 'b'), (2, 'c'), (3, 'd'), (2, 'e'), (0, 'f')] {
+            keep_recent(&mut items, item, |a, b| a.0 >= b.0);
+            assert!(items.len() <= 3);
+        }
+        assert_eq!(items, [(3, 'd'), (2, 'a'), (2, 'c')]);
+    }
+
     #[test]
     fn catalog_reports_metadata_without_claiming_payload_verification() {
         let root = std::env::temp_dir().join(format!(
@@ -207,6 +231,13 @@ mod tests {
         assert_eq!(catalog.entries[0].profile_name, "Original name");
         assert_eq!(catalog.entries[0].created_seconds, 1794900000);
         assert_eq!(catalog.entries[0].bytes, 1234);
+        let digest = &catalog.entries[0].manifest_sha256;
+        assert_eq!(
+            digest,
+            &backend.file_digest(&good.join("manifest.json")).unwrap()
+        );
+        assert_eq!(digest, &backend.backup_manifest_digest(&good).unwrap());
+        assert!(backend.backup_manifest_digest(&invalid).is_err());
         assert!(backend.verify_backup(&good).is_err());
         fs::remove_dir_all(&base).unwrap();
         fs::write(&base, b"not a directory").unwrap();

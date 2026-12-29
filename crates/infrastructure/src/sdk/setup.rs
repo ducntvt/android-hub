@@ -196,18 +196,15 @@ impl Backend {
         }
         result
     }
-    /// Preferred product variable, with compatibility for existing P0 setups.
     pub fn java_override() -> Option<std::ffi::OsString> {
-        std::env::var_os("ANDROID_HUB_JAVA_HOME").or_else(|| std::env::var_os("P0_JAVA_HOME"))
+        std::env::var_os("ANDROID_HUB_JAVA_HOME")
     }
     fn default_java_home() -> PathBuf {
-        Self::java_override().map(PathBuf::from).unwrap_or_else(|| {
-            PathBuf::from("/Applications/Android Studio.app/Contents/jbr/Contents/Home")
-        })
+        PathBuf::from("/Applications/Android Studio.app/Contents/jbr/Contents/Home")
     }
     pub fn java_home(&self) -> Result<PathBuf, String> {
-        if Self::java_override().is_some() {
-            return Ok(Self::default_java_home());
+        if let Some(java) = Self::java_override() {
+            return Ok(PathBuf::from(java));
         }
         Ok(self
             .saved_settings()?
@@ -225,7 +222,7 @@ impl Backend {
     ) -> Result<PathBuf, String> {
         if Self::java_override().is_some() {
             return Err(
-                "ANDROID_HUB_JAVA_HOME/P0_JAVA_HOME đang ghi đè Java; bỏ biến này rồi mở lại Hub để lưu lựa chọn".into(),
+                "ANDROID_HUB_JAVA_HOME đang ghi đè Java; bỏ biến này rồi mở lại Hub để lưu lựa chọn".into(),
             );
         }
         if !path.is_absolute() {
@@ -264,7 +261,7 @@ impl Backend {
     ) -> Result<(PathBuf, PathBuf), String> {
         if std::env::var_os("ANDROID_SDK_ROOT").is_some() || Self::java_override().is_some() {
             return Err(
-                "Bỏ ANDROID_SDK_ROOT/ANDROID_HUB_JAVA_HOME/P0_JAVA_HOME và mở lại Hub trước khi chọn SDK kèm Java".into(),
+                "Bỏ ANDROID_SDK_ROOT/ANDROID_HUB_JAVA_HOME và mở lại Hub trước khi chọn SDK kèm Java".into(),
             );
         }
         if !path.is_absolute() || !java.is_absolute() {
@@ -404,12 +401,13 @@ mod tests {
             b.saved_settings().unwrap(),
             Some((next.clone(), Some(java.clone())))
         );
-        if Backend::java_override().is_none() {
-            assert_eq!(
-                Backend::new(b.root.clone()).unwrap().java_home().unwrap(),
-                java
-            );
-        }
+        let expected = std::env::var_os("ANDROID_HUB_JAVA_HOME")
+            .map(PathBuf::from)
+            .unwrap_or(java);
+        assert_eq!(
+            Backend::new(b.root.clone()).unwrap().java_home().unwrap(),
+            expected
+        );
         for invalid in [
             serde_json::json!("relative"),
             serde_json::json!(false),

@@ -59,4 +59,4 @@ drag/release. Metadata synchronization must not restart the stream or gesture.
 
 - [US-033](../stories/US-033-adaptive-workspace.md)
 - [US-034](../stories/US-034-explicit-device-pair.md)
-- [UX roadmap](../UX-ROADMAP.md)
+- [UX roadmap](../archive/UX-ROADMAP.md)

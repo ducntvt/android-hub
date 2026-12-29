@@ -981,8 +981,8 @@ impl Language {
                 "Requires Emulator, Platform-Tools, Command-line Tools, Google Play ARM64 API 36 and Java. This selects an existing SDK without downloading it."
             }
             "Kiểm tra và lưu Java" => "Verify and save Java",
-            "Biến môi trường Java đang ưu tiên. Bỏ ANDROID_HUB_JAVA_HOME/P0_JAVA_HOME rồi mở lại Hub để đổi Java tại đây." => {
-                "A Java environment variable overrides this setting. Unset ANDROID_HUB_JAVA_HOME/P0_JAVA_HOME and reopen Hub to change Java here."
+            "Biến môi trường Java đang ưu tiên. Bỏ ANDROID_HUB_JAVA_HOME rồi mở lại Hub để đổi Java tại đây." => {
+                "A Java environment variable overrides this setting. Unset ANDROID_HUB_JAVA_HOME and reopen Hub to change Java here."
             }
             "Chọn thư mục chứa bin/java. Kiểm tra Java và công cụ SDK hiện tại trước khi lưu; có thể mất khoảng một phút." => {
                 "Choose the folder containing bin/java. Java and current SDK tools are verified before saving; this may take about a minute."

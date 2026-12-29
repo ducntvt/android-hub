@@ -3,7 +3,7 @@
 - **Status**: implemented
 - **Created**: 2026-12-15
 - **Risk lane**: normal
-- **Related**: [US-074](US-074-general-audience.md), [UI style](../UI-STYLE.md)
+- **Related**: [US-074](US-074-general-audience.md), [UI style](../design/UI-STYLE.md)
 
 ## Context
 

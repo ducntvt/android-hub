@@ -100,7 +100,7 @@
     "No downloads, license acceptance, extraction or installation performed",
     "Published SHA-1 checksums are recorded as SHA-1, not SHA-256 provenance",
     "Dependency list needs resolution before execution; Java bootstrap is not included",
-    "Candidate engine version is not yet validated by Hub gameplay/benchmark",
+    "Package metadata alone does not verify installation or emulator startup",
     "Compressed bytes do not establish extracted disk-space budget"
   ]
 }

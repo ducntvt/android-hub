@@ -29,7 +29,7 @@ Other Hub locks are outside this change. No SDK/AVD user data or license setting
 - Workspace: 100 passed / 19 ignored. Clippy, build and codesign pass; existing block future-compat warning remains.
 - Real curl localhost fixtures pass: resume/ETag, cancel/reap, and parent SIGKILL retaining exclusion through curl exit. Four test outputs include one helper, only three independent scenarios.
 
-See [evidence](../reports/sdk-cache-lock/parallel-repeats.log) and [crash/download checks](../reports/sdk-cache-lock/http.log). Real candidate installation and native workflow remain pending under US-025.
+See [evidence](../reports/sdk/sdk-cache-lock/parallel-repeats.log) and [crash/download checks](../reports/sdk/sdk-cache-lock/http.log). Real candidate installation and native workflow remain pending under US-025.
 
 ## Extension — 2026-11-17
 

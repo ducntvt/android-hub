@@ -169,7 +169,7 @@ impl Backend {
             .filter(|p| p.is_absolute() && usable(&p.join("bin/java"), true))
             .find_map(|p| self.probe_java_home(&p).ok());
         if Self::java_override().is_some() && java.is_none() {
-            return Err("ANDROID_HUB_JAVA_HOME/P0_JAVA_HOME cần Java 17+ ARM64.".into());
+            return Err("ANDROID_HUB_JAVA_HOME cần Java 17+ ARM64.".into());
         }
         EnvironmentPlan::new(sdk, java)
     }

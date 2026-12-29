@@ -18,7 +18,7 @@ UI hiển thị revision emulator/path, số lượt dở và mục skipped, cù
 
 configure_managed_sdk đọc lại catalog để không tin entry cũ của UI. configure_sdk_and_java kiểm tra absolute/canonical SDK, env overrides, Hub lock, stopped/port gates và SDK migration guard; cần đủ payload. Probe SDK mới cùng Java trong receipt trước khi ghi SDK + Java chung một hub-settings.json bằng writer atomic hiện có. Điều này cho phép chọn SDK đã chuẩn bị cùng Java phù hợp dù Java mặc định trên host không có.
 
-Không cho chọn qua UI khi ANDROID_SDK_ROOT/P0_JAVA_HOME đang override. Lỗi trước write giữ preferences cũ; thành công UI đổi backend path/drafts và initialize trước thao tác tiếp theo. Runtime còn AVD/archive gắn SDK khác vẫn bị chặn, không tự migrate. Không tự chọn chỉ vì tìm thấy SDK đã publish.
+Không cho chọn qua UI khi `ANDROID_SDK_ROOT` hoặc `ANDROID_HUB_JAVA_HOME` đang override. Lỗi trước write giữ preferences cũ; thành công UI đổi backend path/drafts và initialize trước thao tác tiếp theo. Runtime còn AVD/archive gắn SDK khác vẫn bị chặn, không tự migrate. Không tự chọn chỉ vì tìm thấy SDK đã publish.
 
 ## Evidence và giới hạn
 

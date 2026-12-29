@@ -34,11 +34,10 @@ and domain operations retain their existing contracts.
 
 ## Verify
 
+[Standard checks and isolated desktop QA](README.md#verification).
+
 ```bash
-bash scripts/check.sh
 git diff --check
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
 ```
 
 Native QA: single/split stopped devices, search shortcut, focus exit, clean/dirty

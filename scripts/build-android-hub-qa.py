@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package the existing Hub binary for Develop or isolated QA; never builds or starts a VM."""
+"""Package the root main app for isolated QA. Develop and performance modes use the debug build."""
 import argparse
 import hashlib
 import os
@@ -13,30 +13,31 @@ import sys
 
 _HEADER = '''#!/bin/sh
 set -eu
-unset ANDROID_SDK_ROOT ANDROID_HUB_JAVA_HOME P0_JAVA_HOME ANDROID_HUB_WINDOW_SIZE
+unset ANDROID_SDK_ROOT ANDROID_HUB_JAVA_HOME ANDROID_HUB_WINDOW_SIZE
 bundle_bin_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 '''
 _TEMP_ROOT = '''qa_root="$(CDPATH= cd -- "$bundle_bin_dir/../../.." && pwd)"
 export ANDROID_HUB_ROOT="$qa_root/data"
 '''
 _DEVELOP_ROOT = 'export ANDROID_HUB_ROOT="$HOME/Library/Application Support/Android Hub Develop"\n'
-_P2_ROOT = 'export ANDROID_HUB_ROOT="$HOME/Library/Application Support/Android Hub QA P2"\n'
+# Existing installations rely on this data directory and bundle identifier.
+_PERFORMANCE_ROOT = 'export ANDROID_HUB_ROOT="$HOME/Library/Application Support/Android Hub QA P2"\n'
 _EXEC = 'exec "$bundle_bin_dir/android-hub" "$@"\n'
 LAUNCHER = _HEADER + _TEMP_ROOT + _EXEC
 
 
 PRESENT_MODES = ('vsync', 'no_vsync')
-P2_FEATURES = ('ADAPTIVE_RENDERING', 'SUSPEND_STREAM', 'COALESCE_DRAG', 'DIRECT_TEXTURE')
+RENDERING_FEATURES = ('ADAPTIVE_RENDERING', 'SUSPEND_STREAM', 'COALESCE_DRAG', 'DIRECT_TEXTURE')
 
 
-def render_launcher(window_size=None, *, present_mode=None, p2=False, develop=False):
-    if develop and p2:
-        raise ValueError('Choose either Develop or P2 QA')
-    data_root = _DEVELOP_ROOT if develop else (_P2_ROOT if p2 else _TEMP_ROOT)
+def render_launcher(window_size=None, *, present_mode=None, performance=False, develop=False):
+    if develop and performance:
+        raise ValueError('Choose either Develop or performance QA')
+    data_root = _DEVELOP_ROOT if develop else (_PERFORMANCE_ROOT if performance else _TEMP_ROOT)
     exports = []
-    if develop or p2:
+    if develop or performance:
         exports.append('export ANDROID_HUB_MMAP="${ANDROID_HUB_MMAP:-1}"\n')
-        exports.extend(f'export ANDROID_HUB_{feature}=1\n' for feature in P2_FEATURES)
+        exports.extend(f'export ANDROID_HUB_{feature}=1\n' for feature in RENDERING_FEATURES)
     if window_size is not None:
         if not re.fullmatch(r'[0-9]{4}x[0-9]{3,4}', window_size):
             raise ValueError('Expected WIDTHxHEIGHT, e.g. 1000x640')
@@ -51,19 +52,19 @@ def render_launcher(window_size=None, *, present_mode=None, p2=False, develop=Fa
     return _HEADER + data_root + ''.join(exports) + _EXEC
 
 
-def package(destination, source, window_size=None, *, present_mode=None, p2=False, develop=False):
-    launcher_text = render_launcher(window_size, present_mode=present_mode, p2=p2, develop=develop)
+def package(destination, source, window_size=None, *, present_mode=None, performance=False, develop=False):
+    launcher_text = render_launcher(window_size, present_mode=present_mode, performance=performance, develop=develop)
     destination = Path(destination).resolve()
     source = Path(source).resolve(strict=True)
     if not source.is_file():
         raise ValueError('Expected a built Hub executable')
     # Never replace an existing QA bundle or its guest data.
     destination.mkdir(parents=True, exist_ok=False)
-    name = 'Android Hub Develop' if develop else ('Android Hub QA P2' if p2 else 'Android Hub QA')
+    name = 'Android Hub Develop' if develop else ('Android Hub Performance QA' if performance else 'Android Hub QA')
     app = destination / f'{name}.app'
     binary_dir = app / 'Contents/MacOS'
     binary_dir.mkdir(parents=True)
-    if not (p2 or develop):
+    if not (performance or develop):
         (destination / 'data').mkdir()
     shutil.copy2(source, binary_dir / 'android-hub')
     launcher = binary_dir / 'qa'
@@ -79,7 +80,7 @@ def package(destination, source, window_size=None, *, present_mode=None, p2=Fals
         'CFBundleShortVersionString': '0.1.0',
         'NSHighResolutionCapable': True,
     }
-    if p2 or develop:
+    if performance or develop:
         root = Path(__file__).resolve().parents[1]
         version = subprocess.check_output(
             [sys.executable, root / 'scripts/release.py', 'bundle-version'], text=True, cwd=root
@@ -109,10 +110,10 @@ if __name__ == '__main__':
     parser.add_argument("--window-size", help="Initial content size, e.g. 1000x640")
     parser.add_argument("--present-mode", choices=PRESENT_MODES, help="Override Iced presentation for this QA bundle")
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--develop", action="store_true", help="Package Develop with P2 and MMAP enabled")
-    mode.add_argument("--p2", action="store_true", help="Package the branch debug binary with all P2 QA features and persistent P2 data")
+    mode.add_argument("--develop", action="store_true", help="Package Develop with rendering optimizations and MMAP enabled")
+    mode.add_argument("--performance", action="store_true", help="Package the branch debug binary with all performance QA features and persistent QA data")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     target = Path(os.environ.get('CARGO_TARGET_DIR', root / 'target'))
-    source = target / 'debug/android-hub' if (args.p2 or args.develop) else root / 'Android Hub.app/Contents/MacOS/android-hub'
-    print(package(args.destination, source, args.window_size, present_mode=args.present_mode, p2=args.p2, develop=args.develop))
+    source = target / 'debug/android-hub' if (args.performance or args.develop) else root / 'Android Hub.app/Contents/MacOS/android-hub'
+    print(package(args.destination, source, args.window_size, present_mode=args.present_mode, performance=args.performance, develop=args.develop))

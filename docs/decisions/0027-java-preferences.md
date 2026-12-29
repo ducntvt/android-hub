@@ -6,9 +6,9 @@
 
 ## Quyết định
 
-hub-settings.json schema 1 bổ sung java_home optional/null để đọc tương thích cấu hình cũ. Thứ tự ưu tiên: P0_JAVA_HOME, java_home đã lưu, JBR của Android Studio mặc định. Trường đã lưu phải là absolute path/string; dữ liệu sai báo lỗi, không âm thầm dùng fallback khi tạo máy. Backend.java_home trả Result; create truyền lựa chọn đã đọc vào JAVA_HOME của avdmanager trong lúc giữ Hub lock.
+hub-settings.json schema 1 bổ sung java_home optional/null để đọc tương thích cấu hình cũ. Thứ tự ưu tiên: ANDROID_HUB_JAVA_HOME, java_home đã lưu, JBR của Android Studio mặc định. Trường đã lưu phải là absolute path/string; dữ liệu sai báo lỗi, không âm thầm dùng fallback khi tạo máy. Backend.java_home trả Result; create truyền lựa chọn đã đọc vào JAVA_HOME của avdmanager trong lúc giữ Hub lock.
 
-configure_java yêu cầu absolute path, không có override P0_JAVA_HOME, SDK session còn khớp, Hub lock, snapshot tất cả máy dừng và port gate. Sau đó probe Java/ADB/emulator/avdmanager theo ADR 0026 trước atomic write 0600/fsync/rename. Lỗi không sửa preferences. Khi ANDROID_SDK_ROOT ghi đè phiên hiện tại, vẫn giữ SDK đã lưu trong file cấu hình; chỉ Java thay đổi. Không migrate AVD hoặc sửa SDK/Java binary.
+configure_java yêu cầu absolute path, không có override ANDROID_HUB_JAVA_HOME, SDK session còn khớp, Hub lock, snapshot tất cả máy dừng và port gate. Sau đó probe Java/ADB/emulator/avdmanager theo ADR 0026 trước atomic write 0600/fsync/rename. Lỗi không sửa preferences. Khi ANDROID_SDK_ROOT ghi đè phiên hiện tại, vẫn giữ SDK đã lưu trong file cấu hình; chỉ Java thay đổi. Không migrate AVD hoặc sửa SDK/Java binary.
 
 SDK selection giữ java_home đã lưu khi ghi lại. Luồng sửa SDK preferences bị hỏng vẫn dùng default/env Java để kiểm tra components trước khi thay cấu hình; đây là thao tác repair rõ ràng, không phải fallback trong launcher. Chưa tự tải Java.
 
@@ -22,4 +22,4 @@ Cần native visual/interaction smoke cho panel Java mới; CUA đang lỗi nati
 
 ## Cập nhật kiểm chứng 2026-11-16
 
-US-026 đã hoàn tất native invalid/valid/save/reopen trên runtime QA riêng và toàn bộ Verify; xem [báo cáo](../reports/sdk-java-native-20261116.md). Giới hạn native pipe ở trên là lịch sử. Installer US-025 có triển khai riêng, vẫn chưa đạt candidate end-to-end.
+US-026 đã hoàn tất native invalid/valid/save/reopen trên runtime QA riêng và toàn bộ Verify; xem [báo cáo](../reports/sdk/sdk-java-native-20261116.md). Giới hạn native pipe ở trên là lịch sử. Installer US-025 có triển khai riêng, vẫn chưa đạt candidate end-to-end.

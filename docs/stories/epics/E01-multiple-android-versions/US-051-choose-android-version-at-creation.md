@@ -38,11 +38,7 @@ Dùng một luồng tạo máy với các giai đoạn review/download/create; �
 
 Các lệnh sau dành cho lúc triển khai story, chạy từ repo root; không chạy khi chỉ viết tài liệu:
 
-```bash
-bash scripts/check.sh
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](../../README.md#verification).
 
 Test state transitions cho đã cài/chưa cài, đổi lựa chọn, hủy, lỗi/retry, stale completion, double-submit và created-but-start-failed. Native QA EN/VI trên dữ liệu riêng: tạo ít nhất một máy từ image sẵn có và một máy qua tải mới; kiểm tra form nhỏ, version chỉ đọc và restart Hub.
 
@@ -50,7 +46,7 @@ Chỉ đánh dấu `implemented` khi các lệnh và ca kiểm chứng bắt bu�
 
 ## Evidence
 
-[Creation QA report](../../../reports/android-version-creation-20261118.md): full
+[Creation QA report](../../../reports/android/versions/android-version-creation-20261118.md): full
 checks, bundle build and strict codesign passed. Native EN/VI creation covered an
 installed Android 13 image and Android 14 download-and-create, minimum window,
 keyboard cancellation, read-only version and reopen persistence. QA app closed.

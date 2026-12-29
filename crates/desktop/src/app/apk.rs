@@ -57,12 +57,13 @@ impl Hub {
         self.state
             .as_ref()
             .map(|s| {
+                let labels = feedback::DeviceLabels::new(&s.profiles);
                 s.profiles
                     .iter()
                     .filter_map(|p| {
                         Some(Target {
                             id: p.id.clone(),
-                            name: self.device_label(p),
+                            name: labels.label(p),
                             pid: s.runtime.get(&p.id)?.pid?,
                         })
                     })
@@ -71,9 +72,11 @@ impl Hub {
             .unwrap_or_default()
     }
     fn apk_target_current(&self, target: &Target) -> bool {
-        self.apk_targets()
-            .iter()
-            .any(|t| t.id == target.id && t.pid == target.pid)
+        !self.stale
+            && self.state.as_ref().is_some_and(|s| {
+                s.runtime.get(&target.id).and_then(|r| r.pid) == Some(target.pid)
+                    && s.profiles.iter().any(|p| p.id == target.id)
+            })
     }
     fn apk_request_current(&self, request: &Request) -> bool {
         !self.busy
@@ -299,6 +302,33 @@ mod tests {
         let _ = hub.update(Message::DropApk(file().path));
         let token = hub.apk_request.as_ref().unwrap().token;
         let _ = hub.update(Message::ApkInspected(token, Ok(file())));
+    }
+    #[test]
+    fn labels_count_stopped_devices_and_refresh_after_rename() {
+        let mut hub = hub();
+        let state = hub.state.as_mut().unwrap();
+        state.runtime.remove("b");
+        state.profiles[1].name = "  qa A ".into();
+        state
+            .profiles
+            .push(Profile::standard("c".into(), "QA a".into(), 5588));
+        let labels = feedback::DeviceLabels::new(&state.profiles);
+        assert_eq!(labels.label(&state.profiles[0]), "5584 · QA A");
+        assert_eq!(labels.label(&state.profiles[1]), "5586 ·   qa A ");
+        assert_eq!(labels.label(&state.profiles[2]), "5588 · QA a");
+        assert_eq!(hub.apk_targets().len(), 1);
+        assert_eq!(hub.apk_targets()[0].name, "5584 · QA A");
+
+        let state = hub.state.as_mut().unwrap();
+        state.profiles[0].name = "ĐỒ".into();
+        state.profiles[1].name = "đồ".into();
+        // The existing confirmation policy folds ASCII only.
+        assert_eq!(hub.apk_targets()[0].name, "ĐỒ");
+        let profiles = &hub.state.as_ref().unwrap().profiles;
+        let labels = feedback::DeviceLabels::new(profiles);
+        for profile in profiles {
+            assert_eq!(labels.label(profile), hub.device_label(profile));
+        }
     }
     #[test]
     fn duplicate_names_show_the_same_port_in_selection_and_confirmation() {

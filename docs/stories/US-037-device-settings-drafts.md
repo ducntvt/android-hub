@@ -4,7 +4,7 @@
 - **Owner**: Desktop
 - **Created**: 2026-11-17
 - **Risk lane**: normal
-- **Related**: [UX roadmap](../UX-ROADMAP.md), [US-036](US-036-feedback-and-confirmations.md)
+- **Related**: [UX roadmap](../archive/UX-ROADMAP.md), [US-036](US-036-feedback-and-confirmations.md)
 
 ## Context
 
@@ -35,17 +35,13 @@ Giữ snapshot gốc để so sánh, pending navigation riêng và không tái d
 
 ## Verify
 
-```bash
-bash scripts/check.sh
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 Test dirty/cancel/save failure, poll preservation, external conflict và delayed navigation. Native smoke cấu hình QA: sửa tên/RAM, đổi máy rồi hủy/bỏ/lưu; xác minh cấu hình đúng máy, không restart guest thật. Dọn QA sau thử.
 
 ## Evidence
 
-- [Báo cáo kiểm chứng](../reports/ux-settings-20261117.md): 150 Rust tests và
+- [Báo cáo kiểm chứng](../reports/ui/ux/ux-settings-20261117.md): 150 Rust tests và
   25 Python tests đạt; fmt/clippy/syntax, build và codesign đạt.
 - Native QA đạt sửa tên/RAM, chuyển máy với Ở lại/Bỏ/Lưu, đối chiếu registry đúng
   máy, conflict/reload và thoát với draft dirty. Không restart guest thật.

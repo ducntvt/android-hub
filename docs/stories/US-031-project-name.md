@@ -11,15 +11,14 @@ Use Android Hub/android-hub for project, crate and app identifiers and product c
 
 ## Verify
 
+[Standard checks and isolated desktop QA](README.md#verification).
+
 ```bash
-bash scripts/check.sh
 cargo test --locked --manifest-path tools/metrics/Cargo.toml
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
 ```
 
 Compare third-party lock entries before/after; verify protected runtime metadata hashes and new bundle identifier. After rename, verify the old alias and new directory resolve to the same inode and that registered absolute AVD paths still resolve. Remove task temp/build outputs at handoff.
 
 ## Evidence
 
-All Verify commands passed: 123 workspace Rust tests, 2 metrics tests and 22 Python tests. Project renamed with compatibility alias; runtime metadata hashes/inode and old AVD paths verified, main app rebuilt/signed, outputs cleaned. See [report](../reports/project-rename-20261116.md) and [path evidence](../reports/project-rename-20261116.json).
+All Verify commands passed: 123 workspace Rust tests, 2 metrics tests and 22 Python tests. Project renamed with compatibility alias; runtime metadata hashes/inode and old AVD paths verified, main app rebuilt/signed, outputs cleaned. See [report](../reports/infrastructure/maintenance/project-rename-20261116.md) and [path evidence](../reports/infrastructure/maintenance/project-rename-20261116.json).

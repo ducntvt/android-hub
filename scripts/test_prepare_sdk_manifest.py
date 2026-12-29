@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 import unittest
 
@@ -21,6 +22,14 @@ def select(data):
 
 
 class ManifestTests(unittest.TestCase):
+    def test_bundled_plan_matches_reviewed_metadata(self):
+        root = Path(__file__).resolve().parents[1]
+        metadata = root / 'docs/reports/sdk/sdk-installer'
+        expected = module.prepare((metadata / 'repository2-3.xml').read_bytes(),
+                                  (metadata / 'sys-img2-3.xml').read_bytes())
+        bundled = root / 'crates/infrastructure/resources/sdk-install-plan.json'
+        self.assertEqual(json.loads(bundled.read_bytes()), expected)
+
     def test_image_catalog_contains_exactly_the_five_requested_packages(self):
         root = module.parse_xml(xml())
         root.remove(root.find('remotePackage'))

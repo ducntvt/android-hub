@@ -45,4 +45,4 @@ Handshake is factored into `establish_input`, using the same generated client fo
 
 On a cold boot the emulator can accept a gRPC connection several seconds before it sends screenshot headers. The first stream request for the display opened by a successful Start now gets the larger of eight seconds and the time remaining in a 20-second window measured from display creation. Discovery retries consume that window. Sending the first stream request consumes the allowance even if the request fails. Other devices in split view, attachment to an existing engine and reconnects keep the eight-second timeout.
 
-A silent server can therefore delay the first retry by up to 12 extra seconds. Drop cancellation, engine identity checks, the two-second initial pointer release and input gating still apply. See the [A/B measurements](../reports/cold-boot-p11-timeout-20261215.md).
+A silent server can therefore delay the first retry by up to 12 extra seconds. Drop cancellation, engine identity checks, the two-second initial pointer release and input gating still apply. See the [A/B measurements](../reports/performance/cold-boot/cold-boot-p11-timeout-20261215.md).

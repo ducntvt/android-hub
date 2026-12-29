@@ -427,9 +427,7 @@ mod tests {
             physical_key: keyboard::key::Physical::Code(keyboard::key::Code::Enter),
             location: keyboard::Location::Standard,
         });
-        assert!(
-            matches!(send(&live, enter.clone()),Some(Message::DeviceInput(_,3,Some(8),Input::Key(k))) if k=="Enter")
-        );
+        assert!(matches!(send(&live, enter.clone()),Some(Message::HostKey(_,3,8,k)) if k=="Enter"));
         live.0.generation = Some(9);
         assert!(send(&live, enter).is_none());
     }

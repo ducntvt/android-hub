@@ -4,7 +4,7 @@
 - **Owner**: Desktop / infrastructure
 - **Created**: 2026-11-17
 - **Risk lane**: normal
-- **Related**: [UX roadmap](../UX-ROADMAP.md), [US-029](US-029-stop-on-quit.md), [Architecture](../ARCHITECTURE.md)
+- **Related**: [UX roadmap](../archive/UX-ROADMAP.md), [US-029](US-029-stop-on-quit.md), [Architecture](../development/ARCHITECTURE.md)
 
 ## Context
 
@@ -35,26 +35,22 @@ Viết ADR trước khi thêm contract readiness/progress giữa infrastructure 
 
 ## Verify
 
-```bash
-bash scripts/check.sh
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 Thêm test có ý nghĩa cho late readiness, PID đổi, timeout display và partial stop failure. Smoke trên guest QA riêng: boot, display reconnect, đóng Hub với hai guest; ghi kết quả từng bước và đóng/dọn mọi QA do lượt thử tạo. Không dùng game/tài khoản thật để fault injection.
 
 ## Evidence
 
-- [Final acceptance audit](../reports/ux-interaction-followup-20261117.md) maps
+- [Final acceptance audit](../reports/ui/ux/ux-interaction-followup-20261117.md) maps
   the contract to code, automated tests, native observations and user feedback.
   It includes live resize, established-display recovery, partial shutdown failure
   and the corrected connection label. Verification: 190 Rust + 26 Python;
   fmt/clippy/shell checks, app build and strict codesign passed.
-- [Workspace/native follow-up](../reports/ux-workspace-followup-20261117.md)
+- [Workspace/native follow-up](../reports/ui/ux/ux-workspace-followup-20261117.md)
   records fitted layouts, coordinate routing, explicit slots and modal focus.
-- [Feedback follow-up](../reports/ux-feedback-followup-20261117.md) covers
+- [Feedback follow-up](../reports/ui/ux/ux-feedback-followup-20261117.md) covers
   long EN names. The user confirmed dragging works at Fit and 110%.
-- [Initial lifecycle evidence](../reports/ux-lifecycle-20261117.md) covers bounded
+- [Initial lifecycle evidence](../reports/ui/ux/ux-lifecycle-20261117.md) covers bounded
   boot observation and backend stop progress. Earlier pending items are
   superseded only by the specific evidence in the final audit.
 - Exact native held-pointer/slot switching and the interrupted final Retry click

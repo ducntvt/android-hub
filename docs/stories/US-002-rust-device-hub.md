@@ -1,6 +1,6 @@
 # US-002 — Hub quản lý máy Android bằng Rust
 
-- Status: implemented
+- **Status**: implemented
 - Owner: Codex
 - Created: 2026-11-13
 - Related: ADR 0004; user chọn bước 1
@@ -14,22 +14,19 @@
 - [x] Tác vụ nền không khóa giao diện, có trạng thái đang xử lý/lỗi.
 - [x] Gói .app mở từ Finder; đóng Hub không tự dừng game.
 
+> Hành vi khi đóng cửa sổ ở trên thuộc bản đầu. [US-029](US-029-stop-on-quit.md)
+> thay đổi luồng thoát để dừng các engine đã đăng ký.
+
 ## Out of scope
 
-Nhúng màn hình, keymap, xóa/clone máy đã đăng nhập, hoàn tất benchmark P0.
+Nhúng màn hình, keymap, xóa/clone máy đã đăng nhập.
 
 ## Verify
 
-```bash
-cargo fmt --all -- --check
-cargo test --workspace
-cargo clippy --workspace -- -D warnings
-cargo build -p android-hub
-bash scripts/build-android-hub.sh
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 Kiểm tra CUA: list A/B, create máy test mới, chỉnh cấu hình, start/stop máy test, reopen Hub kiểm tra persistence; không dừng A/B của người dùng. Ghi evidence trước khi implemented.
 
 ## Evidence
 
-[Validation report](../reports/hub-validation.md), including real UI lifecycle and automated smoke. Test profiles archived; data retained.
+[Validation report](../reports/qa/hub/hub-validation.md), including real UI lifecycle and automated smoke. Test profiles archived; data retained.

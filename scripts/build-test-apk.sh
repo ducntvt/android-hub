@@ -7,7 +7,7 @@ mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 sdk="${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}"
 build="$sdk/build-tools/35.0.1"
-java="${ANDROID_HUB_JAVA_HOME:-${P0_JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}}"
+java="${ANDROID_HUB_JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Contents/Home}"
 cat > "$out/AndroidManifest.xml" <<'XML'
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.androidhub.installsmoke" android:versionCode="1" android:versionName="1.0">
   <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35"/>

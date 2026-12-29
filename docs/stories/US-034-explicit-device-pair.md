@@ -43,13 +43,7 @@ Keep ordered slot IDs separate from the map of live display sessions. Reconcilia
 
 ## Verify
 
-Run these commands in order; each must exit 0 before the story is marked implemented. Native checks below have their own evidence and must not be inferred from compilation.
-
-```bash
-PYTHONDONTWRITEBYTECODE=1 bash scripts/check.sh
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 ## Native smoke checklist
 
@@ -63,16 +57,16 @@ codesign --verify --deep --strict 'Android Hub.app'
 
 ## Evidence
 
-- [Final acceptance audit](../reports/ux-interaction-followup-20261117.md) maps
+- [Final acceptance audit](../reports/ui/ux/ux-interaction-followup-20261117.md) maps
   the contract to code, automated tests, native observations and user feedback.
   It includes live resize, established-display recovery, partial shutdown failure
   and the corrected connection label. Verification: 190 Rust + 26 Python;
   fmt/clippy/shell checks, app build and strict codesign passed.
-- [Workspace/native follow-up](../reports/ux-workspace-followup-20261117.md)
+- [Workspace/native follow-up](../reports/ui/ux/ux-workspace-followup-20261117.md)
   records fitted layouts, coordinate routing, explicit slots and modal focus.
-- [Feedback follow-up](../reports/ux-feedback-followup-20261117.md) covers
+- [Feedback follow-up](../reports/ui/ux/ux-feedback-followup-20261117.md) covers
   long EN names. The user confirmed dragging works at Fit and 110%.
-- [Initial lifecycle evidence](../reports/ux-lifecycle-20261117.md) covers bounded
+- [Initial lifecycle evidence](../reports/ui/ux/ux-lifecycle-20261117.md) covers bounded
   boot observation and backend stop progress. Earlier pending items are
   superseded only by the specific evidence in the final audit.
 - Exact native held-pointer/slot switching and the interrupted final Retry click

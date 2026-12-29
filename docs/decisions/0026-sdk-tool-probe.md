@@ -26,4 +26,4 @@ Java bootstrap/download và UI chọn Java còn thiếu; yêu cầu Java ARM64 l
 
 Probe SDK hiện cài đạt: Java 25/aarch64, ADB protocol 1.0.41, emulator 37.2.12.0, AvdManagerCli list device có pixel_5. Home tạm của lượt thành công được dọn, không tạo guest hoặc gọi bootstrap. Đây không phải candidate emulator 37.2.13 trong install plan.
 
-Lượt sandbox dừng ở emulator version không có output; chạy test với quyền ngoài sandbox đi qua bước này. Lượt --help ngoài sandbox trả exit nonzero dù in usage; sửa probe dùng list device trả thành công và kiểm tra profile cần thiết, không bỏ qua exit failure. Logs giữ cả lượt lỗi và lượt đạt trong reports/sdk-probe.
+Lượt sandbox dừng ở emulator version không có output; chạy test với quyền ngoài sandbox đi qua bước này. Lượt --help ngoài sandbox trả exit nonzero dù in usage; sửa probe dùng list device trả thành công và kiểm tra profile cần thiết, không bỏ qua exit failure. Logs giữ cả lượt lỗi và lượt đạt trong [sdk-probe](../reports/sdk/sdk-probe/).

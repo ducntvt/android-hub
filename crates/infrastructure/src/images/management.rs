@@ -252,8 +252,11 @@ impl Backend {
         }
         Ok(size)
     }
-    pub(crate) fn image_usage(&self, version: AndroidVersion) -> ImageUsage {
-        let references = self.image_references(version);
+    pub(super) fn image_usage(
+        &self,
+        version: AndroidVersion,
+        references: Result<Vec<String>, String>,
+    ) -> ImageUsage {
         let pending = self.pending_removal(version);
         let removal_pending = pending.as_ref().is_ok_and(|p| p.is_some());
         let bytes = match &pending {

@@ -57,4 +57,4 @@ partial success. All three are rejected.
 ## References
 
 - [US-038](../stories/US-038-create-device-form.md)
-- [Architecture](../ARCHITECTURE.md)
+- [Architecture](../development/ARCHITECTURE.md)

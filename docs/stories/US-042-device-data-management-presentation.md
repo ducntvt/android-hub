@@ -4,7 +4,7 @@
 - **Owner**: Desktop / infrastructure presentation
 - **Created**: 2026-11-17
 - **Risk lane**: normal
-- **Related**: [UX roadmap](../UX-ROADMAP.md), [US-008](US-008-offline-backups.md), [US-009](US-009-restore-recovery.md), [US-016](US-016-remove-device.md), [US-018](US-018-disk-usage.md), [US-036](US-036-feedback-and-confirmations.md)
+- **Related**: [UX roadmap](../archive/UX-ROADMAP.md), [US-008](US-008-offline-backups.md), [US-009](US-009-restore-recovery.md), [US-016](US-016-remove-device.md), [US-018](US-018-disk-usage.md), [US-036](US-036-feedback-and-confirmations.md)
 
 ## Context
 
@@ -35,15 +35,11 @@ Giữ đường dẫn/schema cũ để không migration dữ liệu vì đổi n
 
 ## Verify
 
-```bash
-bash scripts/check.sh
-bash scripts/build-android-hub.sh
-codesign --verify --deep --strict 'Android Hub.app'
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 Test missing metadata, invalid backup, catalog error và usage categories bằng fixture. Native QA kiểm tra danh sách/confirm/cancel/labels, không phải chạy lại mọi destructive transaction đã có chỉ để đổi presentation. Đóng/dọn QA, bảo toàn runtime thật.
 
 ## Evidence
 
-- Implemented 2026-11-17; [native/automated evidence](../reports/ux-data-management-20261117.md), [ADR 0051](../decisions/0051-data-catalog-and-usage-presentation.md).
+- Implemented 2026-11-17; [native/automated evidence](../reports/ui/ux/ux-data-management-20261117.md), [ADR 0051](../decisions/0051-data-catalog-and-usage-presentation.md).
 - Verify: 181 Rust + 26 Python tests; fmt/clippy/shell syntax, app build và strict codesign đạt. Native fixture: empty/error/list, metadata-only, Details, restore/archive confirm + cancel, VI/EN, storage categories và compact backup picker đạt. Không chạy giao dịch restore/archive hay guest thật cho thay đổi presentation này.

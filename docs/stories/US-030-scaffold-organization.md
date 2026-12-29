@@ -25,4 +25,4 @@ Additionally compare Cargo.lock, canonical SDK manifest bytes, main app and pers
 
 ## Evidence
 
-All Verify commands passed. 121 Rust and 22 Python tests passed; 20 opt-in Rust tests remain ignored. Module filter inventory and protected hashes verified. See [report](../reports/scaffold-optimization-20261116.md). Temporary source backup/check logs and target removed after verification; main app and runtime preserved.
+All Verify commands passed. 121 Rust and 22 Python tests passed; 20 opt-in Rust tests remain ignored. Module filter inventory and protected hashes verified. See [report](../reports/infrastructure/maintenance/scaffold-optimization-20261116.md). Temporary source backup/check logs and target removed after verification; main app and runtime preserved.

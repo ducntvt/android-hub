@@ -153,5 +153,5 @@ shared engine cannot satisfy the selected versions.
 
 - [Epic E01](../stories/epics/E01-multiple-android-versions/README.md)
 - [Create request contract](0047-create-request-and-registered-result.md)
-- [Current architecture](../ARCHITECTURE.md)
+- [Current architecture](../development/ARCHITECTURE.md)
 - [Google image catalog](https://dl.google.com/android/repository/sys-img/google_apis_playstore/sys-img2-3.xml)

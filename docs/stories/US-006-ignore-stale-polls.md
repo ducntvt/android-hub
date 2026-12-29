@@ -22,15 +22,10 @@ Poll định kỳ có thể hoàn thành sau thao tác save/start/stop. Không �
 
 ## Verify
 
-```bash
-cargo fmt --all -- --check
-cargo test --workspace --locked
-cargo clippy --workspace --all-targets --locked -- -D warnings
-bash scripts/build-android-hub.sh
-```
+[Standard checks and isolated desktop QA](README.md#verification).
 
 ## Evidence
 
-Regression tests mô phỏng thứ tự message khi poll trả về sau save và khi lỗi poll trả về trong command: pass. Tổng workspace 9 tests pass; fmt, clippy -D warnings, build bundle và codesign verify đều pass. Logs tại `docs/reports/lifecycle/clippy.log` và `build.log`.
+Regression tests mô phỏng thứ tự message khi poll trả về sau save và khi lỗi poll trả về trong command: pass. Tổng workspace 9 tests pass; fmt, clippy -D warnings, build bundle và codesign verify đều pass. Logs tại `docs/reports/android/lifecycle/clippy.log` và `build.log`.
 
 Chỉ xác minh state machine trong lượt này; không thay thế smoke UI US-005 hoặc benchmark US-004. CUA inventory vẫn lỗi native pipe. Bundle đã cập nhật, không thay dữ liệu/engine Android.
