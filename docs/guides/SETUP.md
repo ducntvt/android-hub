@@ -197,6 +197,24 @@ beyond that size. Copy logs you need before subsequent launches rotate them away
 For a report, include tag/commit, macOS/chip, SDK/image version, steps and a redacted
 error summary. Do not attach credentials, tokens or full device disks.
 
+### Emulator audio cuts out
+
+If Android repeatedly logs `pcm_writei failed`, pause playback for 10 seconds and resume.
+To route emulator audio through scrcpy to the default Mac output, run the Rust
+helper in Terminal. Lower headphone volume and replace
+`emulator-5588` with the Hub emulator serial from `adb devices`.
+
+```bash
+"/Applications/Android Hub.app/Contents/MacOS/android-hub" --emulator-audio emulator-5588
+```
+
+The helper defaults to the Android Hub data directory. Set `ANDROID_HUB_ROOT`
+to use another data directory. It runs separately and saves no audio.
+For quiet output, append `--boost` after the serial to amplify weak signals
+and limit peaks. Add `--levels` to see the output peak each second. A steady
+zero indicates silence even when the frame count is increasing.
+Press `Ctrl+C` to restore the emulator route.
+
 ## USB mirroring
 
 Enable USB debugging, connect a data cable and authorize this Mac on the phone.
