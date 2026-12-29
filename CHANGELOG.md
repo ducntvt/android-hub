@@ -5,6 +5,8 @@ see [Releasing](docs/development/RELEASING.md).
 
 ## Unreleased
 
+## [0.11.0] - 2026-12-29
+
 - Added an optional emulator audio route for macOS. Run `"/Applications/Android Hub.app/Contents/MacOS/android-hub" --emulator-audio emulator-5588` in Terminal with your running Hub emulator's serial. Use `--boost` for quiet audio or `--levels` to check peaks. Press Ctrl+C to disconnect. USB phone mirroring still uses video only.
 - Fixed dropped keystrokes when typing immediately after clicking an emulator screen or when macOS sends empty text with a printable key.
 - Reduced repeated work when showing device names, suggesting a new device name, and listing Android images and backups.
