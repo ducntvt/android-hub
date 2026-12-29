@@ -150,6 +150,24 @@ tin đăng ký máy có đường dẫn tuyệt đối.
 - **Icon Dock mặc định**: chạy lại script build để cập nhật bundle/đăng ký icon, rồi mở lại app khi thuận tiện. Không cần xóa dữ liệu Android.
 - **Cần báo lỗi**: ghi tag/commit, macOS/chip, phiên bản SDK/image, bước tái hiện và lỗi đã che thông tin riêng; không gửi mật khẩu, token hay userdata.
 
+### Máy ảo mất tiếng khi đang phát
+
+Nếu log Android liên tục báo `pcm_writei failed`, thử dừng phát 10 giây rồi phát lại.
+Để chuyển âm thanh qua scrcpy tới đầu ra mặc định của Mac, chạy công cụ Rust
+trong Terminal. Giảm âm lượng tai nghe và thay `emulator-5588` bằng
+serial của máy Hub trong `adb devices`.
+
+```bash
+"/Applications/Android Hub.app/Contents/MacOS/android-hub" --emulator-audio emulator-5588
+```
+
+Công cụ dùng dữ liệu Android Hub theo mặc định. Đặt `ANDROID_HUB_ROOT`
+nếu dùng thư mục dữ liệu khác. Công cụ chạy riêng, không lưu âm thanh.
+Nếu tiếng quá nhỏ, thêm `--boost` sau serial để tăng tín hiệu yếu và giới hạn
+đỉnh. Thêm `--levels` để xem mức đỉnh đầu ra mỗi giây. Giá trị 0 liên tục
+nghĩa là luồng đang im lặng, kể cả khi bộ đếm khung vẫn tăng.
+Nhấn `Ctrl+C` để ngắt và trả âm thanh về máy ảo.
+
 ## Gỡ cài đặt
 
 Vào **Cài đặt Hub → Môi trường và dữ liệu → Gỡ cài đặt Android Hub…** trước khi
