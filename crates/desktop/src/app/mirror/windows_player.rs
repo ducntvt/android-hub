@@ -52,6 +52,12 @@ impl Player {
         }
         let mut rgba = vec![0; w * h * 4];
         frame.write_rgba8(&mut rgba);
+        crate::app::rgba::round_corners(
+            &mut rgba,
+            w,
+            h,
+            crate::app::screen::radius(w as f32, h as f32),
+        );
         *self.surface.0.lock().map_err(|_| Failure::Decoder)? =
             Some(Handle::from_rgba(w as u32, h as u32, rgba));
         Ok(true)

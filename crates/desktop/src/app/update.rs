@@ -24,6 +24,10 @@ impl Hub {
             return Task::none(); // Redraw the spinner without polling device state.
         }
         if matches!(message, Message::HostWindowChanged | Message::Tick) {
+            #[cfg(target_os = "macos")]
+            if self.appearance.is_glass() && matches!(message, Message::HostWindowChanged) {
+                appearance::smooth_window(self.appearance);
+            }
             self.refresh_host_display();
             if matches!(message, Message::HostWindowChanged) {
                 return Task::none();
@@ -360,6 +364,10 @@ impl Hub {
                 }
             }
             Message::SetAppearance(preference) => {
+                #[cfg(target_os = "macos")]
+                if self.appearance.is_glass() || preference.is_glass() {
+                    appearance::smooth_window(preference);
+                }
                 self.appearance = preference;
                 if let Err(error) = preference.save(&self.backend.root) {
                     self.error("Không lưu được giao diện", error.to_string());
@@ -1028,11 +1036,7 @@ impl Hub {
                         d.received_frame = true;
                         d.size = (frame.width, frame.height);
                         d.rotation = frame.rotation;
-                        d.image = Some(image::Handle::from_rgba(
-                            frame.width,
-                            frame.height,
-                            frame.pixels,
-                        ));
+                        d.image = Some(screen::frame_image(frame));
                     }
                 }
                 if input_feedback.is_some() {
@@ -1154,6 +1158,10 @@ impl Hub {
                 return Self::task(self.backend.clone(), Work::Poll(self.command_epoch));
             }
             Message::Loaded(result, work) => {
+                #[cfg(target_os = "macos")]
+                if matches!(work, Work::Initialize) && self.appearance.is_glass() {
+                    appearance::smooth_window(self.appearance);
+                }
                 let poll = matches!(work, Work::Poll(_));
                 if poll {
                     self.polling = false;

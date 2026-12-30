@@ -2,16 +2,27 @@ use super::*;
 use android_hub_infrastructure::LogSource;
 use iced::widget::column;
 
+// Inset the 8px hover surface inside the 12px glass card in both states.
+const GLASS_INSET: u16 = 4;
+
 pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     let panel = &hub.logs;
     let lang = hub.language;
+    let glass = smooth::enabled(hub);
+    let inset = if glass { GLASS_INSET } else { 8 };
+    // Match the 36px close control when expanded. Keep the compact bar 34px tall.
+    let vertical = match (glass, panel.open) {
+        (true, true) => 8,
+        (true, false) => 3,
+        _ => 5,
+    };
     let toggle = hint(
         button(
             row![icon(Icon::Terminal), text("Logs").size(LABEL)]
                 .spacing(5)
                 .align_y(Alignment::Center),
         )
-        .padding([5, 8])
+        .padding([vertical, 8])
         .style(quiet)
         .on_press(Message::ToggleLogs),
         lang.tr("Nhật ký thiết bị"),
@@ -19,9 +30,9 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     );
     if !panel.open {
         return container(toggle)
-            .padding([2, 8])
+            .padding([if glass { inset } else { 2 }, inset])
             .width(Length::Fill)
-            .style(|theme| surface(theme, Surface::Panel, 0.))
+            .style(region)
             .into();
     }
     let name = hub
@@ -110,9 +121,27 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
             .push(body)
             .spacing(6),
     )
-    .padding([8, 8])
+    .padding(iced::Padding {
+        bottom: 8.,
+        ..iced::Padding::new(inset as f32)
+    })
     .height(210)
     .width(Length::Fill)
-    .style(|theme| surface(theme, Surface::Panel, 0.))
+    .style(region)
     .into()
+}
+
+#[test]
+fn logs_hover_follows_the_card_corners() {
+    for preference in crate::appearance::Preference::ALL {
+        if preference.is_glass() {
+            let theme = preference.theme(true);
+            let outer = region(&theme).border.radius.top_left;
+            let inner = quiet(&theme, button_style::Status::Hovered)
+                .border
+                .radius
+                .top_left;
+            assert_eq!(outer - inner, f32::from(GLASS_INSET));
+        }
+    }
 }

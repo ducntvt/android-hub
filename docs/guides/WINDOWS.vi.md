@@ -10,6 +10,12 @@ Trong **Settings → System → About**, xem **System type** để chọn bộ c
 Hai bản chưa ký số và chưa được kiểm chứng trên phần cứng Windows.
 Xem [kết quả kiểm tra và giới hạn](../reports/infrastructure/windows/README.vi.md).
 
+## Giao diện mới
+
+Mở **Cài đặt Hub → Giao diện**, rồi chọn **Smooth**, **Lagoon**, **Dusk**
+hoặc **Graphite** để thử các giao diện mới từ `develop`. Hub giữ lựa chọn
+trước đó khi cài đè. Muốn quay lại màu của Windows, chọn **Hệ thống**.
+
 ## Font giao diện
 
 Mỗi lần khởi động, Hub dùng tên font hộp thoại do Windows cung cấp. Tiêu đề

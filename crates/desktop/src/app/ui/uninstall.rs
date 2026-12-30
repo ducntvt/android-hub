@@ -144,6 +144,6 @@ pub(super) fn dialog(hub: &Hub) -> Element<'_, Message> {
         .padding(24)
         .width(600)
         .max_height(720)
-        .style(|theme| surface(theme, Surface::Base, 16.))
+        .style(dialog_surface)
         .into()
 }

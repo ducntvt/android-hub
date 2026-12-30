@@ -86,8 +86,19 @@ pub(super) fn view<'a>(hub: &'a Hub, labels: DeviceLabels<'a>) -> Element<'a, Me
                     .push_maybe(
                         (gundam::enabled(hub) && size.height >= 300.).then(|| gundam::crest(160.)),
                     )
+                    .push_maybe(
+                        (smooth::enabled(hub) && size.height >= 290. && size.width >= 210.)
+                            .then(smooth::empty_device),
+                    )
                     .push(heading_text(lang.tr("Chưa có máy Android"), DIALOG_TITLE))
-                    .push(muted(lang.tr("Tạo máy đầu tiên để bắt đầu.")))
+                    .push(
+                        muted(lang.tr(if smooth::enabled(hub) {
+                            "Chọn cấu hình và phiên bản Android cho máy ảo."
+                        } else {
+                            "Tạo máy đầu tiên để bắt đầu."
+                        }))
+                        .center(),
+                    )
                     .push(launch_button(
                         hub,
                         lang.tr("Tạo máy Android"),
@@ -180,7 +191,12 @@ fn card<'a>(
     let header_width = split_header_width(device_width, size.width);
     let mut content = column![].spacing(CARD_GAP).align_x(Alignment::Center);
     if hub.split {
-        let picker_width = (header_width - 80.).clamp(64., 220.).min(header_width);
+        let empty = smooth::enabled(hub) && profile.is_none();
+        let picker_width = if empty {
+            (size.width - 24.).clamp(1., 208.)
+        } else {
+            (header_width - 80.).clamp(64., 220.).min(header_width)
+        };
         let selector: Element<'_, Message> = if hub.busy {
             text(
                 profile
@@ -209,16 +225,43 @@ fn card<'a>(
                 })
                 .unwrap_or_default();
             let picked = choices.iter().find(|p| Some(p.id.as_str()) == id).cloned();
-            pick_list(choices, picked, move |choice| {
+            let picker = pick_list(choices, picked, move |choice| {
                 Message::PickSlot(slot, choice.id)
             })
             .placeholder(lang.tr("Chọn máy"))
-            .compact()
             .text_size(LABEL)
-            .padding([6, 8])
-            .width(picker_width)
-            .into()
+            .width(picker_width);
+            if empty {
+                picker.padding([10, 12]).into()
+            } else {
+                picker.compact().padding([6, 8]).into()
+            }
         };
+        if empty {
+            let position = slot + 1;
+            #[cfg(any(windows, target_os = "macos"))]
+            let position = if hub.usb_phone().is_some() {
+                2
+            } else {
+                position
+            };
+            return container(
+                column![
+                    icons::colored_icon(Icon::Device, |_| smooth::MUTED),
+                    weighted_text(
+                        localized_format!(lang, "Màn hình {}", "Screen {}", position),
+                        BODY,
+                        iced::font::Weight::Semibold
+                    ),
+                    selector,
+                ]
+                .align_x(Alignment::Center)
+                .spacing(12),
+            )
+            .center_x(size.width)
+            .center_y(size.height)
+            .into();
+        }
         // Tooltips must not wrap the picker: their overlay can obscure its menu.
         let mut header = row![selector, Space::with_width(Length::Fill)]
             .spacing(8)
@@ -281,10 +324,7 @@ fn card<'a>(
                 fit.width,
                 fit.height,
             ))
-            .style(move |theme: &Theme| container::Style {
-                background: focused.then(|| theme.palette().primary.into()),
-                ..Default::default()
-            })
+            .style(move |theme| crate::app::screen::focus_ring(theme, focused, fit))
             .into();
             content = content.push(if let Some(error) = &d.error {
                 hint(display, &lang.diagnostic(error), tooltip::Position::Top).into()
@@ -347,10 +387,17 @@ fn card<'a>(
                             .then(|| gundam::crest((device_width - 40.).clamp(80., 160.))),
                     )
                     .push_maybe(error.map(|error| {
-                        text(lang.diagnostic(error))
+                        let message = text(lang.diagnostic(error))
                             .size(BODY)
                             .align_x(Alignment::Center)
-                            .style(error_text)
+                            .style(error_text);
+                        if smooth::enabled(hub) {
+                            Element::from(
+                                container(message).padding(10).style(smooth::error_notice),
+                            )
+                        } else {
+                            message.into()
+                        }
                     }))
                     .push(launch)
                     .spacing(16)
@@ -531,6 +578,13 @@ pub(super) fn waiting_screen(
         .padding(16)
         .center_x(width)
         .center_y(height.max(140.))
+        .style(|theme| {
+            if crate::appearance::is_smooth(theme) {
+                smooth::waiting(theme)
+            } else {
+                container::Style::default()
+            }
+        })
         .into()
 }
 

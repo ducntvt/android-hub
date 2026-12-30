@@ -14,6 +14,7 @@ mod minimization;
 mod mirror;
 mod releases;
 mod resources;
+mod rgba;
 mod runtime;
 mod sdk;
 use message::Message;

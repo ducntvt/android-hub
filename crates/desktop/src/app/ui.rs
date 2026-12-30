@@ -20,6 +20,7 @@ mod scroll;
 mod sdk;
 use panels::{close_button, panel_header, path_field, section, side_panel};
 mod settings;
+mod smooth;
 mod style;
 mod uninstall;
 mod wizard;
@@ -197,17 +198,30 @@ fn device_button(
     .on_press_maybe(msg)
 }
 
+#[cfg(any(windows, target_os = "macos"))]
+fn section_label<'a>(hub: &Hub, label: &'a str) -> iced::widget::Text<'a> {
+    if smooth::enabled(hub) {
+        weighted_text(label, LABEL, iced::font::Weight::Semibold)
+    } else {
+        text(label).size(LABEL)
+    }
+}
+
 fn sidebar<'a>(hub: &'a Hub, labels: &DeviceLabels<'_>, mirroring: bool) -> Element<'a, Message> {
     let lang = hub.language;
     let available = !hub.busy && !hub.stale;
     let query = hub.search.trim().to_lowercase();
-    let mut devices = column![].spacing(3);
+    let smooth = smooth::enabled(hub);
+    let mut devices = column![].spacing(if smooth { 8 } else { 3 });
     #[cfg(any(windows, target_os = "macos"))]
     {
         devices = devices
             .push(phones::section(hub, &query))
             .push(horizontal_rule(1))
-            .push(container(text(lang.tr("Máy ảo")).size(LABEL)).padding([8, 4]));
+            .push(
+                container(section_label(hub, lang.tr("Máy ảo")))
+                    .padding([8, if smooth { 0 } else { 4 }]),
+            );
     }
     let mut found = false;
     if let Some(state) = &hub.state {
@@ -293,6 +307,7 @@ fn sidebar<'a>(hub: &'a Hub, labels: &DeviceLabels<'_>, mirroring: bool) -> Elem
     let show_search = hub.search_open
         || !hub.search.is_empty()
         || hub.state.as_ref().is_some_and(|s| s.profiles.len() >= 6);
+    let brand_size = if smooth { 16 } else { SECTION };
     let mut sidebar_content = column![
         row![
             if gundam::enabled(hub) {
@@ -301,12 +316,14 @@ fn sidebar<'a>(hub: &'a Hub, labels: &DeviceLabels<'_>, mirroring: bool) -> Elem
                 logo().into()
             },
             row![
-                weighted_text("Android", SECTION, iced::font::Weight::Bold),
-                weighted_text("Hub", SECTION, iced::font::Weight::Bold).style(|theme: &Theme| {
-                    text::Style {
-                        color: Some(theme.palette().primary),
+                weighted_text("Android", brand_size, iced::font::Weight::Bold),
+                weighted_text("Hub", brand_size, iced::font::Weight::Bold).style(
+                    |theme: &Theme| {
+                        text::Style {
+                            color: Some(theme.palette().primary),
+                        }
                     }
-                }),
+                ),
             ]
             .spacing(3),
             Space::with_width(Length::Fill),
@@ -342,29 +359,36 @@ fn sidebar<'a>(hub: &'a Hub, labels: &DeviceLabels<'_>, mirroring: bool) -> Elem
                 .size(BODY),
         );
     }
-    container(
-        sidebar_content
-            .push(scroll::vertical(devices).height(Length::Fill))
-            .push(
-                button(
-                    row![
-                        icon(Icon::Settings),
-                        text(lang.tr("Cài đặt Hub")).size(BODY)
-                    ]
-                    .spacing(10)
-                    .align_y(Alignment::Center),
-                )
-                .width(Length::Fill)
-                .padding([12, 14])
-                .style(quiet)
-                .on_press_maybe((!hub.busy).then_some(Message::OpenPreferences)),
-            ),
-    )
-    .padding(16)
-    .width(250)
-    .height(Length::Fill)
-    .style(|theme| surface(theme, Surface::Panel, 0.))
-    .into()
+    let body = sidebar_content
+        .push(scroll::vertical(devices).height(Length::Fill))
+        .push(
+            button(
+                row![
+                    icon(Icon::Settings),
+                    text(lang.tr("Cài đặt Hub")).size(BODY)
+                ]
+                .spacing(10)
+                .align_y(Alignment::Center),
+            )
+            .width(Length::Fill)
+            .padding([12, 14])
+            .style(if smooth && hub.preferences_open {
+                selected_option
+            } else {
+                quiet
+            })
+            .on_press_maybe((!hub.busy).then_some(Message::OpenPreferences)),
+        );
+    container(body)
+        .padding(if smooth {
+            iced::Padding::from([10, 16])
+        } else {
+            iced::Padding::from(16)
+        })
+        .width(250)
+        .height(Length::Fill)
+        .style(smooth::rail)
+        .into()
 }
 
 pub fn view(hub: &Hub) -> Element<'_, Message> {
@@ -464,7 +488,12 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         .usb_phone()
         .map(|p| p.name().to_owned())
         .unwrap_or(title);
-    let mut toolbar_controls = row![].spacing(8).align_y(Alignment::Center);
+    let smooth = smooth::enabled(hub);
+    let mode_selected: fn(&Theme, button_style::Status) -> button_style::Style =
+        if smooth { selected_option } else { primary };
+    let mut toolbar_controls = row![]
+        .spacing(if smooth { 4 } else { 8 })
+        .align_y(Alignment::Center);
     if !hub.workspace_focus {
         toolbar_controls = toolbar_controls.push(hint(
             icon_tool(Icon::Sidebar, Message::ToggleSidebar).style(quiet),
@@ -483,7 +512,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             } else {
                 title.clone()
             },
-            SECTION,
+            if smooth { 16 } else { SECTION },
         )
         .width(Length::Fill),
     );
@@ -515,27 +544,32 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         toolbar_controls = toolbar_controls.push(phones::stop(hub));
     }
     if !hub.workspace_focus {
-        toolbar_controls = toolbar_controls.push(
-            row![
-                hint(
-                    button(icons::selected_icon(Icon::SingleView, !hub.split))
-                        .padding(8)
-                        .on_press(Message::SetSplit(false))
-                        .style(if !hub.split { primary } else { quiet }),
-                    lang.tr("Đơn"),
-                    iced::widget::tooltip::Position::Bottom
-                ),
-                hint(
-                    button(icons::selected_icon(Icon::SplitView, hub.split))
-                        .padding(8)
-                        .on_press(Message::SetSplit(true))
-                        .style(if hub.split { primary } else { quiet }),
-                    lang.tr("Chia đôi"),
-                    iced::widget::tooltip::Position::Bottom
-                )
-            ]
-            .spacing(3),
-        );
+        let modes = row![
+            hint(
+                button(icons::selected_icon(Icon::SingleView, !hub.split))
+                    .padding(if smooth { 5 } else { 8 })
+                    .on_press(Message::SetSplit(false))
+                    .style(if !hub.split { mode_selected } else { quiet }),
+                lang.tr("Đơn"),
+                iced::widget::tooltip::Position::Bottom
+            ),
+            hint(
+                button(icons::selected_icon(Icon::SplitView, hub.split))
+                    .padding(if smooth { 5 } else { 8 })
+                    .on_press(Message::SetSplit(true))
+                    .style(if hub.split { mode_selected } else { quiet }),
+                lang.tr("Chia đôi"),
+                iced::widget::tooltip::Position::Bottom
+            )
+        ]
+        .spacing(3);
+        toolbar_controls = if smooth {
+            toolbar_controls
+                .push(container(modes).padding(3).style(smooth::segment))
+                .push(Space::with_width(4))
+        } else {
+            toolbar_controls.push(modes)
+        };
     }
     if !hub.workspace_focus {
         toolbar_controls = toolbar_controls.push(hint(
@@ -549,7 +583,13 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
                     .align_y(Alignment::Center),
             )
             .padding(8)
-            .style(if hub.history_open { pill } else { quiet })
+            .style(if hub.history_open && smooth {
+                selected_option
+            } else if hub.history_open {
+                pill
+            } else {
+                quiet
+            })
             .on_press(Message::OpenHistory),
             lang.tr("Lịch sử"),
             iced::widget::tooltip::Position::Bottom,
@@ -557,11 +597,15 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
     }
     if !hub.workspace_focus {
         toolbar_controls = toolbar_controls.push(hint(
-            icon_tool(Icon::Settings, Message::ToggleSettings).style(if hub.settings_open {
-                pill
-            } else {
-                quiet
-            }),
+            icon_tool(Icon::Settings, Message::ToggleSettings).style(
+                if hub.settings_open && smooth {
+                    selected_option
+                } else if hub.settings_open {
+                    pill
+                } else {
+                    quiet
+                },
+            ),
             lang.tr("Cấu hình"),
             iced::widget::tooltip::Position::Bottom,
         ));
@@ -570,7 +614,11 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         button(icons::selected_icon(Icon::Focus, hub.workspace_focus))
             .padding(8)
             .on_press(Message::ToggleWorkspaceFocus)
-            .style(if hub.workspace_focus { primary } else { quiet }),
+            .style(if hub.workspace_focus {
+                mode_selected
+            } else {
+                quiet
+            }),
         lang.tr(if hub.workspace_focus {
             "Thoát chế độ tập trung"
         } else {
@@ -586,7 +634,12 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
     } else {
         stage
     };
-    let mut workspace = row![stage];
+    let stage = if smooth {
+        smooth::stage(hub, mirroring, stage)
+    } else {
+        stage
+    };
+    let mut workspace = row![stage].spacing(if smooth { 10 } else { 0 });
     if !hub.workspace_focus {
         if hub.history_open {
             workspace = workspace.push(feedback::history(hub));
@@ -609,7 +662,9 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             workspace = workspace.push(panel);
         }
     }
-    let divider: Element<'_, Message> = if gundam::enabled(hub) {
+    let divider: Element<'_, Message> = if smooth {
+        Space::with_height(1).into()
+    } else if gundam::enabled(hub) {
         gundam::divider()
     } else {
         horizontal_rule(1).into()
@@ -655,7 +710,14 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
     }
     content = content.push(workspace.height(Length::Fill));
     if !mirroring && !hub.workspace_focus && (hub.selected.is_some() || hub.logs.open) {
-        content = content.push(horizontal_rule(1)).push(logs::view(hub));
+        // Smooth already outlines each device pane, including its lower corners.
+        if !smooth {
+            content = content.push(horizontal_rule(1));
+        }
+        if smooth {
+            content = content.push(Space::with_height(8));
+        }
+        content = content.push(logs::view(hub));
     }
     let mut layout = row![];
     if let Some(sidebar) = sidebar {
@@ -665,16 +727,16 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             layout.push(sidebar)
         };
     }
-    let base = container(
-        layout.push(
-            container(content)
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .style(|theme| surface(theme, Surface::Base, 0.)),
-        ),
-    )
-    .height(Length::Fill)
-    .into();
+    let main = container(content).width(Length::Fill).height(Length::Fill);
+    let base = if let crate::appearance::Preference::Glass(preset) = hub.appearance {
+        let main = main.padding(iced::Padding::ZERO.left(10).right(10).bottom(10));
+        smooth::backdrop(preset, layout.push(main).height(Length::Fill).into())
+    } else {
+        layout
+            .push(main.style(|theme| surface(theme, Surface::Base, 0.)))
+            .height(Length::Fill)
+            .into()
+    };
     feedback::layers(hub, base)
 }
 

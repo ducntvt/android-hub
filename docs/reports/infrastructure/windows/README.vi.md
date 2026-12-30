@@ -59,12 +59,24 @@ Báo cáo `--windows-smoke` ghi nhận các kết quả sau.
 Đây là kiểm tra chọn font và khởi động trong Wine. Cần xác nhận độ nét
 tại mức Scale thực tế trên Windows. Chưa thử chạy bản ARM64.
 
+### Bản Windows tích hợp develop ngày 31/12/2026
+
+Đã tích hợp `develop` tại `ba57465` (PR #55), giữ font hệ thống Windows,
+dấu chọn SVG và phím tắt Ctrl. Khung hình điện thoại USB trên Windows dùng
+cùng bán kính bo góc với màn hình máy ảo.
+
+Trong Wine x64, bản kiểm thử mở bảng Cài đặt với Smooth, Lagoon, Dusk và
+Graphite ở 1180 × 773. Mỗi lần chạy tạo khung hình riêng và thoát thành công.
+Bản đóng gói cuối không chứa mã chụp ảnh tạm. Bộ cài và ZIP x64 đều qua
+`--windows-smoke`. Đã giải nén hai bộ cài và so sánh với các binary Cargo.
+Chưa xác nhận thay đổi trên thiết bị USB thật hoặc chạy bản ARM64.
+
 Mã SHA-256 của các gói hiện tại
 
 ```text
-be906d9bc4584de6ffef5018dea72684f169c09ce6bf9f8524f451baf4144b24  Android-Hub-v0.11.0-windows.exe
-ff8ce23015383e4d9589942c88c24d32ef3b99b28a543e3c473f36353a8bcec8  Android-Hub-v0.11.0-windows-arm64.exe
-f9f36892762c386fcf1d5feb8fa558a0bb9f9e6a8737b9d52421ef5d8744ffa3  Android-Hub-v0.11.0-windows-x64-Portable.zip
+4906ff16e0b97076ff7c0dcb5be7d1505fbca143ff8174f6de4f990acf612684  Android-Hub-v0.11.0-windows.exe
+fcb53df8732b3fc4b60843d21bf8f929be7fdf6fae3c22289f66643946fca205  Android-Hub-v0.11.0-windows-arm64.exe
+a199028946cd08126741144ff27dc404a60211226ce9b0180991e634e99aee37  Android-Hub-v0.11.0-windows-x64-Portable.zip
 ```
 
 ## Khảo sát ban đầu trước khi port

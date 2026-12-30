@@ -72,6 +72,8 @@ void hub_player_place(void *handle, double x, double y, double width, double hei
         [CATransaction begin];
         [CATransaction setDisableActions:YES];
         if (!NSEqualRects(player.view.frame, frame)) player.view.frame = frame;
+        player.layer.masksToBounds = YES;
+        player.layer.cornerRadius = MIN(width, height) * 0.018;
         player.view.hidden = NO;
         [CATransaction commit];
     };

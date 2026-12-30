@@ -64,7 +64,7 @@ pub(super) fn panel_with_footer<'a>(
     .padding(16)
     .width(width)
     .height(Length::Fill)
-    .style(|theme| surface(theme, Surface::Panel, 0.))
+    .style(region)
     .into()
 }
 

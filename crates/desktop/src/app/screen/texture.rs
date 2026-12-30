@@ -1,5 +1,6 @@
 //! Experimental direct RGBA upload. Keep the normal canvas as the fallback.
 use super::{Message, Screen, State};
+use crate::app::rgba::round_corners;
 use crate::app::workspace::FRAME;
 use iced::{
     Element, Rectangle,
@@ -24,6 +25,22 @@ fn supported(width: u32, height: u32, len: usize) -> bool {
     (1..=2048).contains(&width)
         && (1..=2048).contains(&height)
         && len == (width * height * 4) as usize
+}
+
+/// Only the presentation buffer gets a mask. Android screenshots and touch
+/// coordinates retain the full rectangular image.
+pub(in crate::app) fn frame_image(
+    mut frame: android_hub_infrastructure::display::Frame,
+) -> image::Handle {
+    if !(enabled() && supported(frame.width, frame.height, frame.pixels.len())) {
+        round_corners(
+            &mut frame.pixels,
+            frame.width as usize,
+            frame.height as usize,
+            super::radius(frame.width as f32, frame.height as f32),
+        );
+    }
+    image::Handle::from_rgba(frame.width, frame.height, frame.pixels)
 }
 
 pub(in crate::app) fn display(screen: Screen<'_>, width: f32, height: f32) -> Element<'_, Message> {
@@ -137,7 +154,11 @@ impl Pipeline {
             fragment: Some(wgpu::FragmentState {
                 module: &module,
                 entry_point: "fragment",
-                targets: &[Some(target.into())],
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: target,
+                    blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
             }),
             primitive: Default::default(),
             depth_stencil: None,
@@ -326,6 +347,24 @@ mod tests {
     use super::super::Input;
     use super::*;
     use iced::{Point, Size, keyboard, widget::shader::Program};
+
+    #[test]
+    fn presentation_mask_is_symmetric_and_keeps_the_center_and_edges_intact() {
+        for (w, h) in [(300, 600), (600, 300)] {
+            let mut pixels = vec![255; w * h * 4];
+            round_corners(&mut pixels, w, h, super::super::radius(w as f32, h as f32));
+            let alpha = |x: usize, y: usize| pixels[(y * w + x) * 4 + 3];
+            for x in [0, w - 1] {
+                for y in [0, h - 1] {
+                    assert_eq!(alpha(x, y), 0);
+                }
+                assert_eq!(alpha(x, h / 2), 255);
+            }
+            assert_eq!(alpha(w / 2, 0), 255);
+            assert_eq!(alpha(w / 2, h / 2), 255);
+            assert!(pixels.chunks_exact(4).any(|px| (1..255).contains(&px[3])));
+        }
+    }
 
     #[test]
     fn opposite_edges_round_independently_in_portrait_and_landscape() {

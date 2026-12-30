@@ -43,6 +43,11 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
     } else {
         "Điện thoại"
     });
+    let field_padding = if smooth::enabled(hub) {
+        [10, 10]
+    } else {
+        [5, 10]
+    };
     let type_selector: Element<'_, Message> = if editable {
         pick_list(
             [lang.tr("Điện thoại"), lang.tr("Tablet")],
@@ -50,6 +55,7 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
             move |value| Message::EditCreation(Edit::Tablet(value == lang.tr("Tablet"))),
         )
         .text_size(BODY)
+        .padding(field_padding)
         .width(Length::Fill)
         .into()
     } else {
@@ -62,6 +68,7 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
             |version| Message::EditCreation(Edit::Version(version)),
         )
         .text_size(BODY)
+        .padding(field_padding)
         .width(Length::Fill)
         .into()
     } else {
@@ -311,6 +318,6 @@ pub(super) fn form(hub: &Hub) -> Element<'_, Message> {
         .padding(24)
         .max_width(570)
         .max_height(if editor.advanced { 680. } else { 520. })
-        .style(|theme| surface(theme, Surface::Base, 16.))
+        .style(dialog_surface)
         .into()
 }
