@@ -1,6 +1,6 @@
 //! Semantic colors shared by shell, panels, dialogs and feedback.
 use super::*;
-use crate::appearance::is_gundam;
+use crate::appearance::{is_gundam, is_smooth};
 
 pub(super) const CONTROL_RADIUS: f32 = 10.;
 pub(in crate::app) const BODY: u16 = 14;
@@ -50,6 +50,9 @@ pub(super) enum Surface {
 }
 
 pub(super) fn surface(theme: &Theme, role: Surface, radius: f32) -> container::Style {
+    if is_smooth(theme) {
+        return smooth::surface(theme, role, radius);
+    }
     let dark = theme.extended_palette().is_dark;
     let color = match role {
         Surface::Base => theme.palette().background,
@@ -93,9 +96,27 @@ pub(super) fn surface(theme: &Theme, role: Surface, radius: f32) -> container::S
         ..Default::default()
     }
 }
+pub(super) fn region(theme: &Theme) -> container::Style {
+    if is_smooth(theme) {
+        smooth::card(theme)
+    } else {
+        surface(theme, Surface::Panel, 0.)
+    }
+}
+
+pub(super) fn dialog_surface(theme: &Theme) -> container::Style {
+    if is_smooth(theme) {
+        smooth::dialog(theme)
+    } else {
+        surface(theme, Surface::Base, 16.)
+    }
+}
+
 pub(super) fn secondary_text(theme: &Theme) -> text::Style {
     text::Style {
-        color: Some(if is_gundam(theme) {
+        color: Some(if is_smooth(theme) {
+            smooth::MUTED
+        } else if is_gundam(theme) {
             iced::color!(0x41546D)
         } else if theme.extended_palette().is_dark {
             Color::from_rgb8(176, 187, 204)
@@ -111,6 +132,20 @@ pub(super) fn input_style(
     let mut style = iced::widget::text_input::default(theme, status);
     use iced::widget::text_input::Status;
     style.border = control_border(theme, status == Status::Focused, status == Status::Hovered);
+    if is_smooth(theme) {
+        style.background = smooth::control(
+            theme,
+            match status {
+                Status::Disabled => smooth::Control::Disabled,
+                Status::Hovered => smooth::Control::Hover,
+                _ => smooth::Control::Idle,
+            },
+        )
+        .into();
+        style.placeholder = smooth::MUTED;
+        style.value = theme.palette().text;
+        return style;
+    }
     style.background = surface(
         theme,
         if status == Status::Disabled {
@@ -134,6 +169,9 @@ pub(super) fn accent_text(theme: &Theme) -> text::Style {
 }
 
 pub(super) fn control_border(theme: &Theme, focused: bool, hovered: bool) -> Border {
+    if is_smooth(theme) {
+        return smooth::field_border(theme, focused, hovered);
+    }
     let mut color = theme.palette().text;
     color.a = if hovered { 0.35 } else { 0.2 };
     Border {
@@ -154,6 +192,21 @@ pub(super) fn picker_style(
     use iced::widget::pick_list::Status;
     let mut style = iced::widget::pick_list::default(theme, status);
     style.border = control_border(theme, status == Status::Opened, status == Status::Hovered);
+    if is_smooth(theme) {
+        style.background = smooth::control(
+            theme,
+            if status == Status::Hovered {
+                smooth::Control::Hover
+            } else {
+                smooth::Control::Idle
+            },
+        )
+        .into();
+        style.text_color = theme.palette().text;
+        style.handle_color = smooth::MUTED;
+        style.placeholder_color = smooth::MUTED;
+        return style;
+    }
     style.background = surface(theme, Surface::Base, CONTROL_RADIUS)
         .background
         .unwrap();
@@ -175,6 +228,9 @@ pub(super) fn tooltip_style(theme: &Theme) -> container::Style {
 }
 
 pub(super) fn picker_menu(theme: &Theme) -> iced::widget::overlay::menu::Style {
+    if is_smooth(theme) {
+        return smooth::menu(theme);
+    }
     let mut style = iced::widget::overlay::menu::default(theme);
     style.border = control_border(theme, false, false);
     style.background = surface(theme, Surface::Base, CONTROL_RADIUS)
@@ -189,6 +245,9 @@ pub(super) fn compact_picker_style(
 ) -> iced::widget::pick_list::Style {
     use iced::widget::pick_list::Status;
     let mut style = picker_style(theme, status);
+    if is_smooth(theme) {
+        return style;
+    }
     style.border.width = if status == Status::Opened { 1. } else { 0. };
     style.background = if status == Status::Active {
         Color::TRANSPARENT.into()
@@ -200,6 +259,9 @@ pub(super) fn compact_picker_style(
 
 pub(super) fn compact_picker_menu(theme: &Theme) -> iced::widget::overlay::menu::Style {
     let mut style = picker_menu(theme);
+    if is_smooth(theme) {
+        return style;
+    }
     style.selected_background = theme.palette().primary.scale_alpha(0.12).into();
     style.selected_text_color = theme.palette().text;
     style
@@ -222,6 +284,9 @@ pub(super) fn warning_text(theme: &Theme) -> text::Style {
     }
 }
 pub(super) fn pill(theme: &Theme, status: button_style::Status) -> button_style::Style {
+    if is_smooth(theme) {
+        return smooth::button(theme, status, smooth::Button::Pill);
+    }
     if status == button_style::Status::Disabled {
         return button_style::Style {
             background: surface(theme, Surface::Raised, CONTROL_RADIUS).background,
@@ -248,6 +313,9 @@ pub(super) fn pill(theme: &Theme, status: button_style::Status) -> button_style:
     }
 }
 pub(super) fn primary(theme: &Theme, status: button_style::Status) -> button_style::Style {
+    if is_smooth(theme) {
+        return smooth::button(theme, status, smooth::Button::Primary);
+    }
     if status == button_style::Status::Disabled {
         return pill(theme, status);
     }
@@ -271,6 +339,9 @@ pub(super) fn primary(theme: &Theme, status: button_style::Status) -> button_sty
 }
 /// Quiet icon controls share one toolbar surface instead of individual outlines.
 pub(super) fn quiet(theme: &Theme, status: button_style::Status) -> button_style::Style {
+    if is_smooth(theme) {
+        return smooth::button(theme, status, smooth::Button::Quiet);
+    }
     let mut style = pill(theme, status);
     style.border.width = 0.;
     // The translucent hover fill sits on the underlying panel, unlike a solid pill.
@@ -295,6 +366,9 @@ pub(super) fn quiet(theme: &Theme, status: button_style::Status) -> button_style
 }
 /// Selected options sit on a neutral surface. Reserve blue fills for actions.
 pub(super) fn selected_option(theme: &Theme, status: button_style::Status) -> button_style::Style {
+    if is_smooth(theme) {
+        return smooth::button(theme, status, smooth::Button::Selected);
+    }
     let mut style = quiet(theme, status);
     if status == button_style::Status::Active {
         style.background = surface(theme, Surface::Raised, CONTROL_RADIUS).background;
@@ -303,6 +377,9 @@ pub(super) fn selected_option(theme: &Theme, status: button_style::Status) -> bu
     style
 }
 pub(super) fn danger(theme: &Theme, status: button_style::Status) -> button_style::Style {
+    if is_smooth(theme) {
+        return smooth::button(theme, status, smooth::Button::Danger);
+    }
     if status == button_style::Status::Disabled {
         return pill(theme, status);
     }
@@ -330,6 +407,130 @@ mod tests {
             .into_iter()
             .map(|p| p.theme(false))
             .chain([gundam::navy()])
+    }
+
+    #[test]
+    fn glass_controls_and_popup_menus_share_the_preset() {
+        use iced::widget::{pick_list, text_input};
+        for theme in themes().filter(is_smooth) {
+            for (button, picker, input) in [
+                (
+                    button_style::Status::Active,
+                    pick_list::Status::Active,
+                    text_input::Status::Active,
+                ),
+                (
+                    button_style::Status::Hovered,
+                    pick_list::Status::Hovered,
+                    text_input::Status::Hovered,
+                ),
+            ] {
+                let normal = picker_style(&theme, picker);
+                let compact = compact_picker_style(&theme, picker);
+                assert_eq!(normal.background, compact.background);
+                assert_eq!(normal.border, compact.border);
+                assert_eq!(Some(normal.background), pill(&theme, button).background);
+                assert_eq!(normal.background, input_style(&theme, input).background);
+            }
+            let field = picker_style(&theme, pick_list::Status::Active);
+            assert_eq!(smooth::segment(&theme).background, Some(field.background));
+            let menu = picker_menu(&theme);
+            let compact = compact_picker_menu(&theme);
+            assert_eq!(menu.background, compact.background);
+            assert_eq!(menu.selected_background, compact.selected_background);
+            assert_ne!(menu.selected_background, menu.background);
+            for (fill, text) in [
+                (menu.background, menu.text_color),
+                (menu.selected_background, menu.selected_text_color),
+            ] {
+                let iced::Background::Color(bg) = fill else {
+                    panic!("expected opaque menu")
+                };
+                assert_eq!(bg.a, 1.);
+                assert!(contrast(bg, text) >= 4.5);
+            }
+        }
+    }
+
+    #[test]
+    fn smooth_shares_panel_and_dialog_materials_and_reserves_accent_for_actions() {
+        use button_style::Status::Active;
+        let theme =
+            crate::appearance::Preference::Glass(crate::appearance::Preset::Smooth).theme(false);
+        let panel = surface(&theme, Surface::Panel, 0.);
+        assert_eq!(dialog_surface(&theme).background, panel.background);
+        assert_eq!(
+            pill(&theme, Active).border.radius,
+            control_border(&theme, false, false).radius
+        );
+        assert_eq!(
+            control_border(&theme, true, false).color,
+            theme.palette().primary
+        );
+        assert_ne!(
+            primary(&theme, Active).background,
+            selected_option(&theme, Active).background
+        );
+        assert_eq!(
+            smooth::error_notice(&theme).background,
+            Some(theme.palette().background.into())
+        );
+        assert!(contrast(theme.palette().background, theme.palette().danger) >= 4.5);
+        for material in [smooth::segment(&theme), panel] {
+            let Some(iced::Background::Color(bg)) = material.background else {
+                panic!("expected opaque material")
+            };
+            assert!(contrast(bg, smooth::MUTED) >= 4.5);
+        }
+    }
+
+    fn over(fg: Color, bg: Color) -> Color {
+        let [r, g, b, a] = fg.into_linear();
+        let [x, y, z, _] = bg.into_linear();
+        Color::from_linear_rgba(
+            r * a + x * (1. - a),
+            g * a + y * (1. - a),
+            b * a + z * (1. - a),
+            1.,
+        )
+    }
+
+    #[test]
+    fn smooth_panes_keep_status_text_readable_across_the_gradient() {
+        for preference in crate::appearance::Preference::ALL {
+            if let crate::appearance::Preference::Glass(preset) = preference {
+                check_panes(preset, preference.theme(false));
+            }
+        }
+    }
+
+    fn check_panes(preset: crate::appearance::Preset, theme: Theme) {
+        use smooth::Pane::*;
+        let mut backgrounds = Vec::new();
+        for pane in [Single, Active, Secondary, Empty] {
+            let style = smooth::workspace(&theme, pane);
+            assert!(!backgrounds.contains(&style.background));
+            backgrounds.push(style.background);
+            let Some(iced::Background::Gradient(iced::Gradient::Linear(gradient))) =
+                style.background
+            else {
+                panic!("expected linear gradient")
+            };
+            for y in 0..=16 {
+                for x in 0..=16 {
+                    let [r, g, b, _] =
+                        smooth::backdrop_color(preset, x as f32 / 16., y as f32 / 16.);
+                    for stop in gradient.stops.into_iter().flatten() {
+                        let background = over(stop.color, Color::from_rgb8(r, g, b));
+                        assert!(
+                            contrast(background, smooth::MUTED) >= 4.5,
+                            "contrast {}",
+                            contrast(background, smooth::MUTED)
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]

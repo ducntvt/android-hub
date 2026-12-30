@@ -213,7 +213,7 @@ fn dialog(hub: &Hub) -> Option<Element<'_, Message>> {
             container(content)
                 .padding(24)
                 .max_width(560)
-                .style(|theme| surface(theme, Surface::Base, 16.))
+                .style(dialog_surface)
                 .into(),
         );
     }
@@ -331,7 +331,7 @@ fn dialog(hub: &Hub) -> Option<Element<'_, Message>> {
         container(fields)
             .padding(24)
             .max_width(560)
-            .style(|theme| surface(theme, Surface::Base, 16.))
+            .style(dialog_surface)
             .into(),
     )
 }
@@ -406,7 +406,7 @@ fn stop_dialog<'a>(hub: &'a Hub, name: &str) -> Element<'a, Message> {
     )
     .padding(24)
     .width(380)
-    .style(|theme| surface(theme, Surface::Base, 16.))
+    .style(dialog_surface)
     .into()
 }
 
@@ -485,7 +485,7 @@ fn delete_dialog<'a>(
     container(fields)
         .padding(24)
         .max_width(580)
-        .style(|theme| surface(theme, Surface::Base, 16.))
+        .style(dialog_surface)
         .into()
 }
 

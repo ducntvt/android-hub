@@ -65,6 +65,6 @@ pub(super) fn dialog(hub: &Hub) -> Element<'_, Message> {
     container(fields)
         .padding(24)
         .max_width(560)
-        .style(|theme| surface(theme, Surface::Base, 16.))
+        .style(dialog_surface)
         .into()
 }

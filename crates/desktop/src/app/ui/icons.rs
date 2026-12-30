@@ -146,7 +146,9 @@ pub(super) fn selected_icon(symbol: Icon, selected: bool) -> Element<'static, Me
 
 fn rendered_icon(symbol: Icon, enabled: bool, selected: bool) -> Element<'static, Message> {
     colored_icon(symbol, move |theme| {
-        if selected {
+        if selected && crate::appearance::is_smooth(theme) {
+            theme.palette().primary
+        } else if selected {
             theme.extended_palette().primary.base.text
         } else if enabled {
             theme.palette().text

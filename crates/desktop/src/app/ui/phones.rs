@@ -12,7 +12,7 @@ pub(super) fn section<'a>(hub: &'a Hub, query: &str) -> Element<'a, Message> {
     let state = &hub.mirror;
     let mut body = column![
         row![
-            text(lang.tr("Điện thoại USB")).size(LABEL),
+            section_label(hub, lang.tr("Điện thoại USB")),
             Space::with_width(Length::Fill),
             button(text(lang.tr(if state.help { "Ẩn" } else { "Hướng dẫn" })).size(CAPTION))
                 .padding([5, 8])
@@ -227,10 +227,7 @@ pub(super) fn card<'a>(hub: &'a Hub, phone: &'a Phone, size: iced::Size) -> Elem
                     .width(fit.width + FRAME)
                     .height(fit.height + FRAME)
                     .padding(FRAME / 2.)
-                    .style(move |theme: &Theme| container::Style {
-                        background: focused.then(|| theme.palette().primary.into()),
-                        ..Default::default()
-                    }),
+                    .style(move |theme| crate::app::screen::focus_ring(theme, focused, fit)),
             );
         } else {
             body = body.push(workspace::waiting_screen(
