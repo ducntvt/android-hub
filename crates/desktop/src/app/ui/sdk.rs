@@ -65,6 +65,7 @@ pub(super) fn review(hub: &Hub) -> Element<'_, Message> {
                         },
                         license.id
                     ))
+                    .shaping(text::Shaping::Advanced)
                     .size(CAPTION),
                 )
                 .padding(8)

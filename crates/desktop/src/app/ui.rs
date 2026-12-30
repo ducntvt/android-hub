@@ -26,6 +26,14 @@ mod wizard;
 mod workspace;
 use icons::{Icon, icon};
 pub(super) use style::BODY;
+#[cfg(any(windows, test))]
+mod system_font;
+#[cfg(windows)]
+pub(super) use system_font::body_font;
+#[cfg(not(windows))]
+pub(super) fn body_font() -> iced::Font {
+    iced::Font::DEFAULT
+}
 use style::*;
 
 use super::{Hub, Message, Orientation, Resolution, feedback::DeviceLabels};
@@ -170,7 +178,7 @@ fn device_button(
                         .font(if custom {
                             iced::Font::MONOSPACE
                         } else {
-                            iced::Font::DEFAULT
+                            body_font()
                         })
                         .style(secondary_text),
                     description,
@@ -293,8 +301,8 @@ fn sidebar<'a>(hub: &'a Hub, labels: &DeviceLabels<'_>, mirroring: bool) -> Elem
                 logo().into()
             },
             row![
-                inter("Android", SECTION, iced::font::Weight::Bold),
-                inter("Hub", SECTION, iced::font::Weight::Bold).style(|theme: &Theme| {
+                weighted_text("Android", SECTION, iced::font::Weight::Bold),
+                weighted_text("Hub", SECTION, iced::font::Weight::Bold).style(|theme: &Theme| {
                     text::Style {
                         color: Some(theme.palette().primary),
                     }

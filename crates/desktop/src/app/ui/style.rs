@@ -10,7 +10,7 @@ pub(super) const DIALOG_TITLE: u16 = 20;
 pub(super) const SECTION: u16 = 18;
 pub(super) const GAP: u16 = 12;
 
-pub(super) fn inter<'a>(
+pub(super) fn weighted_text<'a>(
     value: impl text::IntoFragment<'a>,
     size: u16,
     weight: iced::font::Weight,
@@ -18,9 +18,10 @@ pub(super) fn inter<'a>(
     text(value)
         .size(size)
         .font(iced::Font {
+            #[cfg(not(windows))]
             family: iced::font::Family::Name("Inter"),
             weight,
-            ..iced::Font::DEFAULT
+            ..body_font()
         })
         .shaping(text::Shaping::Advanced)
 }
@@ -30,13 +31,20 @@ pub(super) fn heading_text<'a>(
     value: impl text::IntoFragment<'a>,
     size: u16,
 ) -> iced::widget::Text<'a> {
+    #[cfg(windows)]
+    let font = iced::Font {
+        weight: iced::font::Weight::Semibold,
+        ..body_font()
+    };
+    #[cfg(not(windows))]
+    let font = iced::Font {
+        family: iced::font::Family::Name("Helvetica Neue"),
+        weight: iced::font::Weight::Medium,
+        ..iced::Font::DEFAULT
+    };
     text(value)
         .size(size)
-        .font(iced::Font {
-            family: iced::font::Family::Name("Helvetica Neue"),
-            weight: iced::font::Weight::Medium,
-            ..iced::Font::DEFAULT
-        })
+        .font(font)
         .shaping(text::Shaping::Advanced)
 }
 

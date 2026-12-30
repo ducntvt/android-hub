@@ -85,7 +85,7 @@ pub(super) fn device_icon(ready: bool) -> Element<'static, Message> {
 pub(super) fn identification() -> Element<'static, Message> {
     column![
         row![
-            container(inter("RX-78-2", 16, iced::font::Weight::Bold).color(Color::WHITE))
+            container(weighted_text("RX-78-2", 16, iced::font::Weight::Bold).color(Color::WHITE))
                 .padding([4, 9])
                 .style(|_| container::Style::default().background(iced::color!(0xC41E35))),
             Space::with_width(Length::Fill),
@@ -147,8 +147,11 @@ pub(super) fn launch(label: &str, message: Message, enabled: bool) -> Element<'s
         });
     button(stack![
         shape,
-        container(inter(label.to_owned(), LABEL, iced::font::Weight::Semibold).color(Color::WHITE))
-            .center(Length::Fill)
+        container(
+            weighted_text(label.to_owned(), LABEL, iced::font::Weight::Semibold)
+                .color(Color::WHITE)
+        )
+        .center(Length::Fill)
     ])
     .padding(0)
     .style(|_, _| button_style::Style::default())

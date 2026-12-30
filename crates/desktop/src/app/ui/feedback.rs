@@ -110,16 +110,16 @@ fn notification<'a>(hub: &'a Hub, n: &'a Notification, count: usize) -> Element<
         Kind::Error => Icon::Error,
         Kind::Unknown => Icon::Warning,
     };
-    let mut content = column![inter(lang.tr(n.title), BODY, Weight::Semibold)]
+    let mut content = column![weighted_text(lang.tr(n.title), BODY, Weight::Semibold)]
         .spacing(4)
         .width(Length::Fill)
         .padding(iced::Padding::ZERO.top(5));
     if let Some(subject) = subject {
-        content = content.push(inter(subject, LABEL, Weight::Normal).style(secondary_text));
+        content = content.push(weighted_text(subject, LABEL, Weight::Normal).style(secondary_text));
     }
     if n.details.is_some() || matches!(kind, Kind::Error | Kind::Unknown) {
         content = content.push(
-            button(inter(lang.tr("Chi tiết"), LABEL, Weight::Medium))
+            button(weighted_text(lang.tr("Chi tiết"), LABEL, Weight::Medium))
                 .on_press(Message::ShowNotificationDetails(n.id))
                 .padding([5, 0])
                 .style(quiet),
@@ -127,7 +127,7 @@ fn notification<'a>(hub: &'a Hub, n: &'a Notification, count: usize) -> Element<
     }
     if count > 1 {
         content = content.push(
-            inter(
+            weighted_text(
                 localized_format!(lang, "+{} thông báo", "+{} alerts", count - 1),
                 CAPTION,
                 Weight::Normal,

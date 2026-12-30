@@ -435,6 +435,7 @@ where
         .map(|value| on_selected(value.clone()));
     Picker {
         inner: iced::widget::pick_list(options, selected, on_selected)
+            .text_shaping(iced::widget::text::Shaping::Advanced)
             .style(picker_style)
             .menu_style(picker_menu),
         previous,

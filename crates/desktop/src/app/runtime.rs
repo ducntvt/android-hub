@@ -34,6 +34,7 @@ pub(crate) fn run() -> iced::Result {
     let _observer = super::minimization::install();
     iced::application("Android Hub", Hub::update, Hub::view)
         .settings(iced::Settings {
+            default_font: super::ui::body_font(),
             default_text_size: super::ui::BODY.into(),
             ..Default::default()
         })
@@ -194,7 +195,12 @@ pub(super) fn smoke(root: std::path::PathBuf) -> iced::Task<Message> {
         if colors.len() <= 32 || !root.join("hub-profiles.json").is_file() {
             std::process::exit(3);
         }
-        let report = format!("{}x{} RGBA, registry initialized", size.width, size.height);
+        let report = format!(
+            "{}x{} RGBA, registry initialized, font {:?}",
+            size.width,
+            size.height,
+            super::ui::body_font().family
+        );
         std::fs::write(root.join("windows-smoke.txt"), report).expect("QA report");
         Message::RequestQuit
     })

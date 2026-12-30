@@ -6,6 +6,7 @@ use std::sync::OnceLock;
 #[derive(Clone, Copy)]
 #[repr(usize)]
 pub(super) enum Icon {
+    Check,
     Plus,
     Minus,
     Sidebar,
@@ -38,7 +39,8 @@ pub(super) enum Icon {
 }
 
 impl Icon {
-    const ALL: [Self; 29] = [
+    const ALL: [Self; 30] = [
+        Self::Check,
         Self::Plus,
         Self::Minus,
         Self::Sidebar,
@@ -72,6 +74,7 @@ impl Icon {
 
     fn source(self) -> String {
         let shape = match self {
+            Self::Check => r#"<path d="M3 10l4.5 4.5L17 5" stroke-width="2.4"/>"#,
             Self::Success => r#"<circle cx="10" cy="10" r="8"/><path d="m6 10 2.7 2.7 5.3-5.4"/>"#,
             Self::Info => r#"<circle cx="10" cy="10" r="8"/><path d="M10 9v5M10 6v.2"/>"#,
             Self::Error => r#"<circle cx="10" cy="10" r="8"/><path d="m7 7 6 6m0-6-6 6"/>"#,
@@ -163,9 +166,14 @@ pub(super) fn colored_icon(
     static HANDLES: OnceLock<[svg::Handle; Icon::ALL.len()]> = OnceLock::new();
     let handles = HANDLES
         .get_or_init(|| Icon::ALL.map(|icon| svg::Handle::from_memory(icon.source().into_bytes())));
+    let size = if matches!(symbol, Icon::Check) {
+        14
+    } else {
+        20
+    };
     svg(handles[symbol as usize].clone())
-        .width(20)
-        .height(20)
+        .width(size)
+        .height(size)
         .style(move |theme: &Theme, _| svg::Style {
             color: Some(color(theme)),
         })

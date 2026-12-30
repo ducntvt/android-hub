@@ -18,10 +18,21 @@ fn destination(label: &str, message: Message, enabled: bool) -> Element<'static,
 }
 
 fn option(label: &str, message: Message, selected: bool) -> Element<'static, Message> {
-    button(row![
-        text(if selected { "✓" } else { "" }).size(LABEL).width(16),
-        text(label.to_owned()).size(LABEL),
-    ])
+    let mark = if selected {
+        icon(Icon::Check)
+    } else {
+        Space::with_width(14).into()
+    };
+    button(
+        row![
+            mark,
+            text(label.to_owned())
+                .size(LABEL)
+                .shaping(text::Shaping::Advanced),
+        ]
+        .spacing(2)
+        .align_y(Alignment::Center),
+    )
     .padding([8, 8])
     .style(if selected { selected_option } else { quiet })
     .on_press(message)

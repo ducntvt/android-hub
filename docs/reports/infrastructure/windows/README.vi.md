@@ -40,12 +40,31 @@ bootstrap x86. Bản ARM64 dùng LLVM-MinGW và liên kết tĩnh runtime C++.
 Chưa chạy Hub trên Windows ARM64. Bản này chặn tạo, chạy và tải image máy ảo
 cục bộ. Chức năng ADB với thiết bị thật cần được kiểm tra trên phần cứng.
 
-Mã SHA-256 cho các gói cục bộ đã đóng gói lại
+### Font hệ thống Windows
+
+Cả hai kiến trúc dùng tên font hộp thoại từ `SPI_GETNONCLIENTMETRICS`
+khi khởi động. Giao diện giữ kích thước chữ của Hub và dùng Semibold
+cho tiêu đề. Dấu chọn trong Cài đặt dùng SVG.
+
+Đã cài và chạy bản x64 cùng bản portable trong môi trường Wine riêng.
+Nội dung `AndroidHub.exe` trong hai gói khớp với binary do Cargo tạo.
+Báo cáo `--windows-smoke` ghi nhận các kết quả sau.
+
+| Tên Windows trả về | Font Hub chọn | Gói |
+| --- | --- | --- |
+| Noto Sans Regular | Noto Sans | Bộ cài x64 |
+| Fira Sans Regular | Fira Sans | Portable x64 |
+| Tahoma, không có trong cơ sở font của Iced khi thử | Inter | Bộ cài x64 |
+
+Đây là kiểm tra chọn font và khởi động trong Wine. Cần xác nhận độ nét
+tại mức Scale thực tế trên Windows. Chưa thử chạy bản ARM64.
+
+Mã SHA-256 của các gói hiện tại
 
 ```text
-957fb2f753ce1a341e0d75faa2ad293fd4df8cc53e404cc83e1fc6d58fdc274e  Android-Hub-v0.11.0-windows.exe
-f7ee98cb421d3d93aeef7e516770b5d258475b58a5e6ff5989eb0e0194efcdf6  Android-Hub-v0.11.0-windows-arm64.exe
-bade84ecda28abd50596960162680d5cb906457cbd83e010df4ce6a3c0530744  Android-Hub-v0.11.0-windows-x64-Portable.zip
+be906d9bc4584de6ffef5018dea72684f169c09ce6bf9f8524f451baf4144b24  Android-Hub-v0.11.0-windows.exe
+ff8ce23015383e4d9589942c88c24d32ef3b99b28a543e3c473f36353a8bcec8  Android-Hub-v0.11.0-windows-arm64.exe
+f9f36892762c386fcf1d5feb8fa558a0bb9f9e6a8737b9d52421ef5d8744ffa3  Android-Hub-v0.11.0-windows-x64-Portable.zip
 ```
 
 ## Khảo sát ban đầu trước khi port

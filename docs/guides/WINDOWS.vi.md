@@ -10,6 +10,14 @@ Trong **Settings → System → About**, xem **System type** để chọn bộ c
 Hai bản chưa ký số và chưa được kiểm chứng trên phần cứng Windows.
 Xem [kết quả kiểm tra và giới hạn](../reports/infrastructure/windows/README.vi.md).
 
+## Font giao diện
+
+Mỗi lần khởi động, Hub dùng tên font hộp thoại do Windows cung cấp. Tiêu đề
+dùng cùng họ chữ với độ đậm Semibold. Nếu không đọc được tên, không tải được
+font hoặc font thiếu ký tự tiếng Việt trong mẫu kiểm tra, Hub dùng Inter đi kèm.
+Sau khi đổi font Windows, thoát hẳn Hub rồi mở lại. Dấu chọn trong Cài đặt
+là biểu tượng SVG. Font của Android bên trong máy ảo không thay đổi.
+
 ## Windows on Arm
 
 [Google chưa hỗ trợ Windows dùng CPU ARM](https://developer.android.com/studio/install).
