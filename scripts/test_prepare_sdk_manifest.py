@@ -22,6 +22,20 @@ def select(data):
 
 
 class ManifestTests(unittest.TestCase):
+    def test_windows_x64_plans(self):
+        root = Path(__file__).resolve().parents[1]
+        metadata = root / 'docs/reports/sdk/sdk-installer'
+        resources = root / 'crates/infrastructure/resources'
+        images = (metadata / 'sys-img2-3.xml').read_bytes()
+        expected = module.prepare((metadata / 'repository2-3.xml').read_bytes(), images, windows=True)
+        self.assertEqual(expected, json.loads((resources / 'sdk-install-plan-windows.json').read_text()))
+        self.assertEqual(module.prepare_images(images, windows=True),
+                         json.loads((resources / 'android-images-windows.json').read_text()))
+        for host, arch in [('macosx', 'aarch64'), ('windows', 'aarch64'), ('linux', 'x64')]:
+            with self.assertRaises(ValueError):
+                module.select(module.parse_xml(xml(host=host, arch=arch)), 'repository',
+                              'emulator', 'emulator', True, windows=True)
+
     def test_bundled_plan_matches_reviewed_metadata(self):
         root = Path(__file__).resolve().parents[1]
         metadata = root / 'docs/reports/sdk/sdk-installer'

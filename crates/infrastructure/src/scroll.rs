@@ -1,9 +1,13 @@
 //! Framework scroll events over one guest-bound adb channel, never shell-per-wheel.
+#[cfg(windows)]
+use crate::windows_fs::PrivateMode;
 use crate::{Backend, adb::Shell, err};
 use android_hub_domain::Profile;
 use futures_util::StreamExt;
 use sha2::{Digest, Sha256};
-use std::{fs, io::Write, os::unix::fs::OpenOptionsExt, path::Path, time::Duration};
+#[cfg(unix)]
+use std::os::unix::fs::OpenOptionsExt;
+use std::{fs, io::Write, path::Path, time::Duration};
 use tokio::process::Command;
 
 const DEX: &[u8] = include_bytes!("../android/scroll-bridge.dex");
@@ -14,13 +18,13 @@ pub(crate) struct ScrollBridge {
     sequence: u64,
 }
 async fn adb(adb: &Path, args: &[&str]) -> Result<String, String> {
-    let output = tokio::time::timeout(
-        DEADLINE,
-        Command::new(adb).args(args).kill_on_drop(true).output(),
-    )
-    .await
-    .map_err(|_| "Thiết lập cuộn quá thời gian")?
-    .map_err(err)?;
+    let mut cmd = Command::new(adb);
+    #[cfg(windows)]
+    cmd.creation_flags(0x08000000);
+    let output = tokio::time::timeout(DEADLINE, cmd.args(args).kill_on_drop(true).output())
+        .await
+        .map_err(|_| "Thiết lập cuộn quá thời gian")?
+        .map_err(err)?;
     if !output.status.success() {
         return Err("Không thiết lập được kênh cuộn Android".into());
     }
@@ -142,7 +146,7 @@ impl ScrollBridge {
     ) -> Result<Self, String> {
         // boot_transport already validates the PID before setup. Recheck the
         // registered engine after READY, before accepting any input.
-        let adb_path = backend.sdk.join("platform-tools/adb");
+        let adb_path = backend.sdk.join(crate::ADB);
         let transport = backend.boot_transport(profile, pid).await?;
         let boot = backend
             .boot_shell(&transport, "cat /proc/sys/kernel/random/boot_id")

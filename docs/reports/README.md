@@ -5,6 +5,9 @@
 Reports describe the revision, device and workload tested. Check each report’s
 scope before applying its conclusions to a later build.
 
+See the [Windows feasibility study (Tiếng Việt)](infrastructure/windows/README.vi.md)
+for Windows MSVC checks and the proposed emulator validation plan.
+
 | Area | Start with | Supporting evidence |
 | --- | --- | --- |
 | [Android](android/) | [Android 12–16 qualification](android/versions/android-versions-qualification-20261118.md) · [USB mirroring](android/usb/usb-mirror-20261223.md) | [APK](android/apk/) · [Display](android/embedded/) · [Orientation](android/orientation/) · [Lifecycle](android/lifecycle/) · [Quit](android/stop-on-quit/) |

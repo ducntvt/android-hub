@@ -1,9 +1,13 @@
 //! On-demand bounded metadata scan plus registry classification; no guest contents or deletion.
+#[cfg(windows)]
+use crate::windows_fs as fs;
 use crate::{Backend, err};
+#[cfg(unix)]
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
 use std::{
     collections::{BTreeMap, HashSet},
-    fs,
-    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };

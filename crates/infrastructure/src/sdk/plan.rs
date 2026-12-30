@@ -3,6 +3,9 @@ use crate::{SdkArchive, SdkInstallPackage, SdkPackage, err, sdk::package::revisi
 use android_hub_domain::AndroidVersion;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
+#[cfg(windows)]
+const BUNDLED: &str = include_str!("../../resources/sdk-install-plan-windows.json");
+#[cfg(unix)]
 const BUNDLED: &str = include_str!("../../resources/sdk-install-plan.json");
 
 #[derive(Clone, Debug)]
@@ -43,6 +46,7 @@ impl SdkPlan {
         self.download_bytes
     }
     pub fn bundled() -> Result<Self, String> {
+        crate::check_emulator_host()?;
         Self::parse(BUNDLED)
     }
     pub fn common_tools() -> Result<Self, String> {
@@ -58,9 +62,9 @@ impl SdkPlan {
         Self::selected(value)
     }
     pub fn for_image(version: AndroidVersion) -> Result<Self, String> {
+        crate::check_emulator_host()?;
         let catalog: serde_json::Value =
-            serde_json::from_str(include_str!("../../resources/android-images.json"))
-                .map_err(err)?;
+            serde_json::from_str(crate::images::CATALOG).map_err(err)?;
         // Validate the reviewed catalog as well as the selected install graph.
         crate::android_image_catalog()?;
         let package = catalog["packages"]
@@ -68,7 +72,7 @@ impl SdkPlan {
             .and_then(|items| items.iter().find(|p| p["package"] == version.package()))
             .ok_or("Không có image trong catalog")?;
         Self::selected(
-            serde_json::json!({"schema":1,"platform":"macos-arm64","status":"review_required","packages":[package]}),
+            serde_json::json!({"schema":1,"platform":crate::images::PLATFORM,"status":"review_required","packages":[package]}),
         )
     }
     fn selected(mut value: serde_json::Value) -> Result<Self, String> {
@@ -99,7 +103,7 @@ impl SdkPlan {
         }
         let plan: serde_json::Value = serde_json::from_str(text).map_err(err)?;
         if plan["schema"] != 1
-            || plan["platform"] != "macos-arm64"
+            || plan["platform"] != crate::images::PLATFORM
             || plan["status"] != "review_required"
         {
             return Err("Install plan không hỗ trợ".into());

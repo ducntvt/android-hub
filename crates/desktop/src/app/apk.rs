@@ -101,7 +101,7 @@ impl Hub {
             return Task::none();
         };
         let token = self.begin_apk(Stage::Picking(target));
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         {
             // Construct on the Iced/AppKit thread; await without blocking its event loop.
             let future = rfd::AsyncFileDialog::new()
@@ -113,7 +113,7 @@ impl Hub {
                 move |path| Message::ApkPicked(token, path),
             )
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(windows, target_os = "macos")))]
         {
             let _ = token;
             self.apk_request = None;

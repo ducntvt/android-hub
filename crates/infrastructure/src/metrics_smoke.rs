@@ -47,7 +47,7 @@ fn collects_two_disposable_engines() -> Result<(), String> {
             let serial = format!("emulator-{}", profile.port);
             let deadline = Instant::now() + Duration::from_secs(120);
             loop {
-                let mut ready = Command::new(backend.sdk.join("platform-tools/adb"));
+                let mut ready = Command::new(backend.sdk.join(crate::ADB));
                 ready.args(["-s", &serial, "shell", "getprop", "sys.boot_completed"]);
                 if backend.command(ready, 5).is_ok_and(|s| s.trim() == "1") {
                     break;

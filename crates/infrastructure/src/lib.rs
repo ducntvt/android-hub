@@ -1,4 +1,10 @@
 //! Android engine, SDK and persisted-device operations behind a stable facade.
+#[cfg(windows)]
+mod windows_engine;
+#[cfg(windows)]
+mod windows_fs;
+#[cfg(windows)]
+pub use windows_engine::run_windows_engine;
 mod sdk;
 pub use sdk::{
     EnvironmentPlan, ImageInstallResult, ImageInstallSpace, ManagedSdk, ManagedSdkCatalog,
@@ -44,11 +50,19 @@ mod tests;
 use shutdown::stop_registered_progress;
 pub use shutdown::{ShutdownProgress, ShutdownStatus};
 pub use snapshot::Snapshot;
-use snapshot::{android_image_version, parse_processes};
+use snapshot::android_image_version;
+#[cfg(unix)]
+use snapshot::parse_processes;
+#[cfg(unix)]
+mod uninstall;
+#[cfg(windows)]
+#[path = "windows_uninstall.rs"]
 mod uninstall;
 mod usage;
 pub use restore::RestoreOutcome;
-pub use uninstall::{UninstallPlan, run_uninstall_helper};
+pub use uninstall::UninstallPlan;
+#[cfg(unix)]
+pub use uninstall::run_uninstall_helper;
 pub use usage::{DiskUsage, UsageCategory};
 pub mod display;
 pub mod mirror;
@@ -59,12 +73,16 @@ use std::{
     fs::{self, File, OpenOptions},
     io::Read,
     net::TcpListener,
-    os::unix::fs::PermissionsExt,
     path::PathBuf,
     process::{Command, Stdio},
     sync::atomic::{AtomicU64, Ordering},
     thread,
     time::{Duration, Instant},
+};
+const ADB: &str = if cfg!(windows) {
+    "platform-tools/adb.exe"
+} else {
+    "platform-tools/adb"
 };
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
 #[derive(Clone, Debug)]
@@ -84,6 +102,50 @@ fn command_output(cmd: &Command, reader: impl Read) -> Result<String, String> {
         std::io::read_to_string(reader.take(2 * 1024 * 1024)).map_err(err)
     }
 }
+#[cfg(windows)]
+pub fn system_tool(name: &str) -> Result<PathBuf, String> {
+    let root = std::env::var_os("SystemRoot").ok_or("Missing SystemRoot")?;
+    Ok(PathBuf::from(root).join("System32").join(name))
+}
+pub fn curl() -> Result<Command, String> {
+    #[cfg(unix)]
+    {
+        Ok(Command::new("/usr/bin/curl"))
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let mut cmd = Command::new(system_tool("curl.exe")?);
+        cmd.creation_flags(0x08000000);
+        Ok(cmd)
+    }
+}
+fn sync_path(path: impl AsRef<std::path::Path>) -> Result<(), String> {
+    let path = path.as_ref();
+    #[cfg(windows)]
+    if windows_fs::symlink_metadata(path).map_err(err)?.is_dir() {
+        return restore::sync_dir(path);
+    }
+    OpenOptions::new()
+        .read(true)
+        .write(cfg!(windows))
+        .open(path)
+        .map_err(err)?
+        .sync_all()
+        .map_err(err)
+}
+fn executable(meta: &fs::Metadata) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        meta.permissions().mode() & 0o111 != 0
+    }
+    #[cfg(windows)]
+    {
+        meta.is_file()
+    }
+}
+#[cfg(unix)]
 fn quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
@@ -98,7 +160,17 @@ impl Backend {
         Ok(backend)
     }
     pub fn environment_sdk(root: PathBuf) -> Result<Self, String> {
+        #[cfg(windows)]
+        let sdk = std::env::var_os("ANDROID_SDK_ROOT")
+            .or_else(|| std::env::var_os("ANDROID_HOME"))
+            .map(PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("Android/Sdk"))
+            })
+            .ok_or("Missing LocalAppData")?;
+        #[cfg(unix)]
         let home = std::env::var_os("HOME").ok_or("HOME không có")?;
+        #[cfg(unix)]
         let sdk = std::env::var_os("ANDROID_SDK_ROOT")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(home).join("Library/Android/sdk"));
@@ -154,6 +226,8 @@ impl Backend {
             .write(true)
             .open(&path)
             .map_err(err)?;
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut cmd, 0x08000000);
         cmd.env("LC_ALL", "C")
             .stdin(Stdio::null())
             .stdout(file.try_clone().map_err(err)?)
@@ -198,12 +272,18 @@ impl Backend {
         self.initialize_registry()?;
         self.snapshot()
     }
-    pub fn snapshot(&self) -> Result<Snapshot, String> {
-        let profiles = self.read_profiles()?;
+    #[cfg(unix)]
+    fn engines(
+        &self,
+        profiles: &[Profile],
+    ) -> Result<BTreeMap<String, android_hub_domain::Runtime>, String> {
         let mut cmd = Command::new("/bin/ps");
         cmd.args(["-axo", "pid=,%cpu=,rss=,command="]);
-        let output = self.command(cmd, 5)?;
-        let runtime = parse_processes(&output, &profiles)?;
+        parse_processes(&self.command(cmd, 5)?, profiles)
+    }
+    pub fn snapshot(&self) -> Result<Snapshot, String> {
+        let profiles = self.read_profiles()?;
+        let runtime = self.engines(&profiles)?;
         let android_versions = profiles
             .iter()
             .filter_map(|profile| {
@@ -250,9 +330,14 @@ impl Backend {
         let path = self.data(p).join("config.ini");
         // Reading legacy files on macOS can block inside open (e.g. file-provider
         // mediation). Isolate it in a bounded process so the Hub stays usable.
-        let mut read = Command::new("/bin/cat");
-        read.arg(&path);
-        let original = self.command(read, 5)?;
+        #[cfg(windows)]
+        let original = fs::read_to_string(&path).map_err(err)?;
+        #[cfg(unix)]
+        let original = {
+            let mut read = Command::new("/bin/cat");
+            read.arg(&path);
+            self.command(read, 5)?
+        };
         let mut values: BTreeMap<String, String> = original
             .lines()
             .filter_map(|l| l.split_once('='))
@@ -370,6 +455,7 @@ impl Backend {
             self.avds().join(format!("{}.ini", profile.id)).display()
         )
     }
+    #[cfg(unix)]
     fn launcher(&self, p: &Profile) -> Result<PathBuf, String> {
         // Separate helper identity avoids cached foreground metadata from legacy launchers.
         let app = self
@@ -407,10 +493,12 @@ impl Backend {
         );
         let executable = contents.join("MacOS/engine");
         fs::write(&executable, script).map_err(err)?;
+        use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(executable, fs::Permissions::from_mode(0o755)).map_err(err)?;
         Ok(app)
     }
     pub fn start(&self, id: &str) -> Result<Snapshot, String> {
+        check_emulator_host()?;
         let _guard = self.lock()?;
         let p = self.existing(id)?;
         self.ensure_stopped(&p)?;
@@ -419,16 +507,21 @@ impl Backend {
         self.rotate_engine_log(&p)?;
         // Apply runtime settings using supported emulator flags. Existing AVD
         // configuration need not be opened or rewritten by the desktop app.
-        let app = self.launcher(&p)?;
-        // Keep the engine in Hub's process lineage. LaunchServices gives each
-        // helper a separate privacy identity, which can deny Desktop runtime I/O.
-        let mut child = Command::new("/bin/bash")
-            .arg(app.join("Contents/MacOS/engine"))
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(err)?;
+        #[cfg(windows)]
+        let mut child = self.launch_windows(&p)?;
+        #[cfg(unix)]
+        let mut child = {
+            let app = self.launcher(&p)?;
+            // Keep the engine in Hub's process lineage. LaunchServices gives each
+            // helper a separate privacy identity, which can deny Desktop runtime I/O.
+            Command::new("/bin/bash")
+                .arg(app.join("Contents/MacOS/engine"))
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .map_err(err)?
+        };
         // Reap it without blocking the UI or tying its lifetime to this command.
         thread::spawn(move || {
             let _ = child.wait();
@@ -524,6 +617,13 @@ pub fn validate_registry(profiles: &[Profile]) -> Result<(), String> {
         if !ids.insert(&p.id) || !ports.insert(p.port) {
             return Err("Registry có ID/port trùng".into());
         }
+    }
+    Ok(())
+}
+
+fn check_emulator_host() -> Result<(), String> {
+    if cfg!(all(windows, target_arch = "aarch64")) {
+        return Err("Local Android Emulator is unavailable on Windows ARM64. Connect a physical device via ADB.".into());
     }
     Ok(())
 }

@@ -4,6 +4,8 @@
 
 # Android Hub
 
+[Windows x64 and ARM64 previews and build instructions (Tiếng Việt)](docs/guides/WINDOWS.vi.md)
+
 **Run two Android devices side by side on an Apple Silicon Mac.**
 
 **English** · [Tiếng Việt](README.vi.md) &nbsp; | &nbsp; [Download the latest release](https://github.com/ducntvt/android-hub/releases/latest) · [Setup guide](docs/guides/SETUP.md) · [Changelog](CHANGELOG.md)

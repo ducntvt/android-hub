@@ -2,7 +2,13 @@
 use std::path::{Path, PathBuf};
 
 pub fn resolve(explicit: Option<PathBuf>, home: &Path) -> PathBuf {
-    explicit.unwrap_or_else(|| home.join("Library/Application Support/Android Hub"))
+    explicit.unwrap_or_else(|| {
+        home.join(if cfg!(windows) {
+            "Android Hub"
+        } else {
+            "Library/Application Support/Android Hub"
+        })
+    })
 }
 
 #[cfg(test)]

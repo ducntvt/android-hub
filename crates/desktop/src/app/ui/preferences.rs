@@ -30,6 +30,10 @@ fn option(label: &str, message: Message, selected: bool) -> Element<'static, Mes
 
 pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     let lang = hub.language;
+    let shortcut = |s: &str| {
+        lang.tr(s)
+            .replace("⌘", if cfg!(windows) { "Ctrl+" } else { "⌘" })
+    };
     let mut themes = row![].spacing(4);
     for preference in Preference::ALL {
         themes = themes.push(option(
@@ -82,10 +86,10 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     .spacing(14);
     if hub.shortcuts_open {
         content = content.push(column![
-            text(lang.tr("⌘, Cài đặt Hub · ⌘F Tìm máy
+            text(shortcut("⌘, Cài đặt Hub · ⌘F Tìm máy
 ⌘N Tạo máy · ⌘1/2 Số máy
 ⌘B Danh sách")).size(CAPTION).style(secondary_text),
-            text(lang.tr("Tab/Shift-Tab: chuyển control · Enter/Space: chọn · ↑/↓: đổi giá trị. Từ Android, dùng ⌘F để quay lại Hub."))
+            text(shortcut("Tab/Shift-Tab: chuyển control · Enter/Space: chọn · ↑/↓: đổi giá trị. Từ Android, dùng ⌘F để quay lại Hub."))
                 .size(CAPTION).style(secondary_text),
         ].spacing(10));
     }

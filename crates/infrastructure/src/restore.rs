@@ -1,13 +1,18 @@
 //! Offline restore transaction and conservative crash recovery.
+#[cfg(windows)]
+use crate::windows_fs as fs;
 use crate::{Backend, Snapshot, err};
 use android_hub_domain::Profile;
 use serde_json::{Value, json};
+#[cfg(unix)]
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
+#[cfg(unix)]
+use std::process::Command;
 use std::{
-    fs,
     io::Write,
-    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
-    process::Command,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -24,6 +29,17 @@ enum Step {
     Registry,
     Committed,
 }
+#[cfg(windows)]
+pub(super) fn sync_dir(path: &Path) -> Result<(), String> {
+    // Windows does not support flushing directories with File::sync_all.
+    // Callers sync file contents before renaming.
+    if fs::symlink_metadata(path).map_err(err)?.is_dir() {
+        Ok(())
+    } else {
+        Err("Expected directory".into())
+    }
+}
+#[cfg(unix)]
 pub(super) fn sync_dir(path: &Path) -> Result<(), String> {
     fs::File::open(path).map_err(err)?.sync_all().map_err(err)
 }
@@ -268,9 +284,14 @@ impl Backend {
             return Err("Staging restore đã tồn tại".into());
         }
         let prepare = (|| {
-            let mut copy = Command::new("/bin/cp");
-            copy.arg("-R").arg(backup.join("payload")).arg(&stage);
-            self.command(copy, 600)?;
+            #[cfg(windows)]
+            crate::windows_fs::copy_tree(&backup.join("payload"), &stage)?;
+            #[cfg(unix)]
+            {
+                let mut copy = Command::new("/bin/cp");
+                copy.arg("-R").arg(backup.join("payload")).arg(&stage);
+                self.command(copy, 600)?;
+            }
             if json!(self.inventory(&stage)?) != manifest_before["files"] {
                 return Err("Staging checksum không khớp".into());
             }

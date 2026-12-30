@@ -1,20 +1,32 @@
 //! First-run planning is offline. Only an explicitly approved plan can install or switch tools.
 use super::{BTreeSet, Backend, Ordering, SdkPlan, SdkSetupControl, err};
+#[cfg(windows)]
+use crate::windows_fs::PrivateMode;
 use crate::{
     SdkLicense,
     sdk::{install::private_directory, setup::usable},
 };
 use sha2::{Digest, Sha256};
+#[cfg(unix)]
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::{
     fs,
-    os::unix::fs::{DirBuilderExt, OpenOptionsExt},
     path::{Path, PathBuf},
     process::Command,
 };
 
 const JRE: &str = "jdk-21.0.13.1+2-jre";
+#[cfg(windows)]
+const JAVA_URL: &str = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_x64_windows_hotspot_21.0.13.1_2.zip";
+#[cfg(windows)]
+const JAVA_BYTES: u64 = 49_108_427;
+#[cfg(windows)]
+const JAVA_SHA: &str = "e15ee1e54a5a3b38027a09cedfa87bc3348d7dd3ce50866dd3d9671d7fffc6c1";
+#[cfg(unix)]
 const JAVA_URL: &str = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jre_aarch64_mac_hotspot_21.0.13.1_2.tar.gz";
+#[cfg(unix)]
 const JAVA_BYTES: u64 = 47_946_379;
+#[cfg(unix)]
 const JAVA_SHA: &str = "848feb1906c7de79de4f8391636042193fbd46eff86e26299506c4656f62c260";
 const LICENSE: &str = include_str!("../../../resources/temurin-21-LICENSE.txt");
 
@@ -71,11 +83,19 @@ impl EnvironmentPlan {
 
 fn sdk_present(path: &Path) -> bool {
     path.is_absolute()
-        && [
-            "platform-tools/adb",
-            "emulator/emulator",
-            "cmdline-tools/latest/bin/avdmanager",
-        ]
+        && (if cfg!(windows) {
+            [
+                "platform-tools/adb.exe",
+                "emulator/emulator.exe",
+                "cmdline-tools/latest/bin/avdmanager.bat",
+            ]
+        } else {
+            [
+                "platform-tools/adb",
+                "emulator/emulator",
+                "cmdline-tools/latest/bin/avdmanager",
+            ]
+        })
         .iter()
         .all(|rel| usable(&path.join(rel), true))
         && usable(&path.join("emulator/lib/hardware-properties.ini"), false)
@@ -113,7 +133,7 @@ impl Backend {
         self.runtime()
             .join("managed-java")
             .join(JRE)
-            .join("Contents/Home")
+            .join(if cfg!(windows) { "" } else { "Contents/Home" })
     }
 
     pub fn environment_ready(&self) -> bool {
@@ -150,6 +170,7 @@ impl Backend {
         if let Some(path) = std::env::var_os("JAVA_HOME") {
             candidates.push(path.into())
         }
+        #[cfg(unix)]
         if let Ok(output) = Command::new("/usr/libexec/java_home")
             .args(["-F", "-v", "17+", "-a", "arm64"])
             .output()
@@ -157,6 +178,7 @@ impl Backend {
         {
             candidates.push(String::from_utf8_lossy(&output.stdout).trim().into());
         }
+        #[cfg(unix)]
         for name in ["openjdk@21", "openjdk", "openjdk@17"] {
             candidates
                 .push(format!("/opt/homebrew/opt/{name}/libexec/openjdk.jdk/Contents/Home").into());
@@ -166,10 +188,25 @@ impl Backend {
         }
         let java = candidates
             .into_iter()
-            .filter(|p| p.is_absolute() && usable(&p.join("bin/java"), true))
+            .filter(|p| {
+                p.is_absolute()
+                    && usable(
+                        &p.join(if cfg!(windows) {
+                            "bin/java.exe"
+                        } else {
+                            "bin/java"
+                        }),
+                        true,
+                    )
+            })
             .find_map(|p| self.probe_java_home(&p).ok());
         if Self::java_override().is_some() && java.is_none() {
-            return Err("ANDROID_HUB_JAVA_HOME cần Java 17+ ARM64.".into());
+            return Err(if cfg!(windows) {
+                "ANDROID_HUB_JAVA_HOME cần Java 17+ x64."
+            } else {
+                "ANDROID_HUB_JAVA_HOME cần Java 17+ ARM64."
+            }
+            .into());
         }
         EnvironmentPlan::new(sdk, java)
     }
@@ -177,12 +214,14 @@ impl Backend {
     fn install_java(&self, control: &SdkSetupControl) -> Result<PathBuf, String> {
         let root = self.runtime().join("managed-java");
         private_directory(&root)?;
-        let lock = fs::OpenOptions::new()
+        let mut options = fs::OpenOptions::new();
+        #[cfg(unix)]
+        options.custom_flags(libc::O_NOFOLLOW);
+        let lock = options
             .create(true)
             .truncate(false)
             .write(true)
             .mode(0o600)
-            .custom_flags(libc::O_NOFOLLOW)
             .open(root.join("install.lock"))
             .map_err(err)?;
         let guard = crate::file_lock::FileLock::acquire(lock, "Java installation in progress")?;
@@ -202,8 +241,12 @@ impl Backend {
         let result = (|| {
             control.check()?;
             control.stage.store(15, Ordering::Release);
-            let file = tmp.join("java.tar.gz");
-            let mut cmd = Command::new("/usr/bin/curl");
+            let file = tmp.join(if cfg!(windows) {
+                "java.zip"
+            } else {
+                "java.tar.gz"
+            });
+            let mut cmd = crate::curl()?;
             cmd.args([
                 "--disable",
                 "--fail",
@@ -243,11 +286,20 @@ impl Backend {
         control: &SdkSetupControl,
     ) -> Result<PathBuf, String> {
         verify_java(file)?;
+        #[cfg(unix)]
         let mut tar = Command::new("/usr/bin/tar");
-        tar.env_clear().args(["-xf"]).arg(file).arg("-C").arg(tmp);
+        #[cfg(windows)]
+        let mut tar = Command::new(crate::system_tool("tar.exe")?);
+        #[cfg(unix)]
+        tar.env_clear();
+        tar.args(["-xf"]).arg(file).arg("-C").arg(tmp);
         self.command(tar, 120)?;
         control.check()?;
-        self.probe_java_home(&tmp.join(JRE).join("Contents/Home"))?;
+        self.probe_java_home(&tmp.join(JRE).join(if cfg!(windows) {
+            ""
+        } else {
+            "Contents/Home"
+        }))?;
         control.check()?;
         fs::rename(tmp.join(JRE), dest).map_err(err)?;
         Ok(self.managed_java())

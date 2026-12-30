@@ -8,6 +8,7 @@ publish.workspace = true
 android-hub-domain.workspace = true
 android-hub-infrastructure.workspace = true
 iced.workspace = true
+rfd.workspace = true
 semver = "1"
 serde.workspace = true
 serde_json.workspace = true
@@ -18,10 +19,15 @@ libc.workspace = true
 tokio = { workspace = true, features = ["rt", "signal", "macros", "io-util", "time"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-rfd.workspace = true
+
 objc2.workspace = true
 objc2-foundation.workspace = true
 objc2-app-kit.workspace = true
 
 [build-dependencies]
 cc = "1"
+
+[target.'cfg(windows)'.dependencies]
+iced = { workspace = true, features = ["tiny-skia"] }
+openh264 = "0.9"
+windows-sys = { version = "0.61.2", features = ["Win32_Media_Audio", "Win32_Graphics_Gdi", "Win32_System_Registry", "Win32_UI_HiDpi", "Win32_UI_WindowsAndMessaging"] }

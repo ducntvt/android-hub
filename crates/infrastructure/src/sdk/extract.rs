@@ -1,12 +1,15 @@
 //! Verified cache -> private staging only. Never installs or selects an SDK.
+#[cfg(windows)]
+use crate::windows_fs::PrivateMode;
 use crate::{Backend, SEQUENCE, SdkArchive, err, sdk::download::file_size};
 #[cfg(test)]
 use fs2::FileExt;
+#[cfg(unix)]
+use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::{
     collections::BTreeMap,
     fs::{self, File, OpenOptions},
     io::{Read, Seek, Write},
-    os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt},
     path::PathBuf,
     sync::{
         Arc,
@@ -48,6 +51,7 @@ pub struct SdkExtraction {
 struct Entry {
     path: PathBuf,
     directory: bool,
+    #[cfg(unix)]
     executable: bool,
     size: u64,
 }
@@ -117,6 +121,7 @@ fn inspect<R: Read + Seek>(
         entries.push(Entry {
             path: PathBuf::from(name),
             directory,
+            #[cfg(unix)]
             executable: file.unix_mode().unwrap_or(0) & 0o111 != 0,
             size: file.size(),
         });
@@ -203,6 +208,7 @@ fn extract<R: Read + Seek>(
         if written != entry.size {
             return Err("ZIP payload thiếu dữ liệu".into());
         }
+        #[cfg(unix)]
         output
             .set_permissions(fs::Permissions::from_mode(if entry.executable {
                 0o700

@@ -96,7 +96,7 @@ impl Backend {
             if out.send(None).await.is_err() {
                 return;
             }
-            if self.sdk.join("platform-tools/adb").is_file() {
+            if self.sdk.join(crate::ADB).is_file() {
                 let _ = self.boot_adb(&["start-server"]).await;
             }
             sleep(Duration::from_secs(3)).await;

@@ -9,8 +9,12 @@ pub(super) fn timestamp(seconds: u64) -> String {
     };
     let mut result = std::mem::MaybeUninit::<libc::tm>::uninit();
     // gmtime_r writes only this local tm and does not use process-global timezone state.
-    let ptr = unsafe { libc::gmtime_r(&value, result.as_mut_ptr()) };
-    if ptr.is_null() {
+    #[cfg(unix)]
+    let failed = unsafe { libc::gmtime_r(&value, result.as_mut_ptr()).is_null() };
+    // SAFETY: caller-provided tm has the required size and lifetime.
+    #[cfg(windows)]
+    let failed = unsafe { libc::gmtime_s(result.as_mut_ptr(), &value) != 0 };
+    if failed {
         return "—".into();
     }
     let tm = unsafe { result.assume_init() };

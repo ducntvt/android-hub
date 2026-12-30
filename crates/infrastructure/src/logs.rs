@@ -1,7 +1,13 @@
 //! Read bounded device logs and rotate engine logs under the lifecycle lock.
+#[cfg(windows)]
+use crate::windows_fs as fs;
 use crate::{Backend, err};
 use android_hub_domain::Profile;
-use std::{fs, os::unix::fs::MetadataExt, path::Path};
+#[cfg(unix)]
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
+use std::path::Path;
 const ROTATE_AT: u64 = 8 * 1024 * 1024;
 
 fn regular_log(path: &Path) -> Result<Option<fs::Metadata>, String> {
@@ -38,20 +44,27 @@ fn tail(bytes: &[u8]) -> String {
 
 impl Backend {
     fn engine_tail(&self, profile: &Profile) -> Result<String, String> {
-        use std::{
-            io::{Read, Seek, SeekFrom},
-            os::unix::fs::OpenOptionsExt,
-        };
+        use std::io::{Read, Seek, SeekFrom};
         profile.validate()?;
         let path = self.runtime().join(format!("{}.log", profile.id));
         let Some(meta) = regular_log(&path)? else {
             return Ok(String::new());
         };
-        let mut file = fs::OpenOptions::new()
-            .read(true)
-            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
-            .open(path)
-            .map_err(err)?;
+        let mut opts = fs::OpenOptions::new();
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::custom_flags(
+            &mut opts,
+            libc::O_NOFOLLOW | libc::O_NONBLOCK,
+        );
+        #[cfg(windows)]
+        std::os::windows::fs::OpenOptionsExt::custom_flags(
+            &mut opts,
+            windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT,
+        );
+        let mut file = opts.read(true).open(path).map_err(err)?;
+        #[cfg(windows)]
+        let opened = fs::opened_metadata(&file).map_err(err)?;
+        #[cfg(unix)]
         let opened = file.metadata().map_err(err)?;
         if !opened.is_file()
             || opened.nlink() != 1

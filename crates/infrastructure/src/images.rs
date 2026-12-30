@@ -1,12 +1,18 @@
 //! Read-only image catalog and verified, per-device SDK bindings.
 mod management;
 mod references;
+#[cfg(windows)]
+use crate::windows_fs as fs;
 use crate::{Backend, SdkArchive, SdkLicense, SdkPackage, err, sdk::package};
 use android_hub_domain::{AndroidVersion, ImageIdentity, Profile};
 pub use management::{ImageRemovalPlan, ImageUsage};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::{collections::BTreeSet, fs, os::unix::fs::MetadataExt, path::Path};
+#[cfg(unix)]
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
+use std::{collections::BTreeSet, path::Path};
 
 #[derive(Clone, Debug)]
 pub struct AndroidImage {
@@ -26,8 +32,17 @@ pub struct ImageAvailability {
     pub usage: ImageUsage,
 }
 
+#[cfg(windows)]
+pub(crate) const CATALOG: &str = include_str!("../resources/android-images-windows.json");
+#[cfg(unix)]
+pub(crate) const CATALOG: &str = include_str!("../resources/android-images.json");
+pub(crate) const PLATFORM: &str = if cfg!(windows) {
+    "windows-x64"
+} else {
+    "macos-arm64"
+};
 pub fn android_image_catalog() -> Result<Vec<AndroidImage>, String> {
-    parse_catalog(include_str!("../resources/android-images.json"))
+    parse_catalog(CATALOG)
 }
 
 fn string<'a>(value: &'a Value, key: &str) -> Result<&'a str, String> {
@@ -38,7 +53,7 @@ fn string<'a>(value: &'a Value, key: &str) -> Result<&'a str, String> {
 
 fn parse_catalog(text: &str) -> Result<Vec<AndroidImage>, String> {
     let value: Value = serde_json::from_str(text).map_err(err)?;
-    if value["schema"] != 1 || value["platform"] != "macos-arm64" {
+    if value["schema"] != 1 || value["platform"] != PLATFORM {
         return Err("Image catalog không hỗ trợ".into());
     }
     let packages = value["packages"].as_array().ok_or("Thiếu image catalog")?;
@@ -165,16 +180,19 @@ impl Backend {
         let relative = props
             .get("image.sysdir.1")
             .ok_or("AVD thiếu image.sysdir.1")?;
+        let relative = relative.replace('\\', "/");
         let version = AndroidVersion::ALL
             .into_iter()
             .find(|v| relative.trim_end_matches('/') == v.directory())
-            .ok_or("Image AVD không thuộc Android 12–16 Google Play ARM64")?;
+            .ok_or("Image AVD không thuộc Android 12–16 Google Play cho nền tảng này")?;
         // Some AVD configs omit this redundant field. The package path remains
         // mandatory; an explicit target must still agree with its API.
         if props
             .get("target")
             .is_some_and(|target| target != &format!("android-{}", version.api()))
-            || props.get("abi.type").is_some_and(|abi| abi != "arm64-v8a")
+            || props
+                .get("abi.type")
+                .is_some_and(|abi| abi != AndroidVersion::ABI)
             || props
                 .get("tag.id")
                 .is_some_and(|tag| tag != "google_apis_playstore")

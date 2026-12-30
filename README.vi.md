@@ -4,6 +4,8 @@
 
 # Android Hub
 
+[Bản xem trước Windows x64 và ARM64 cùng hướng dẫn build](docs/guides/WINDOWS.vi.md)
+
 **Chạy hai máy Android cạnh nhau trên Mac dùng chip Apple Silicon.**
 
 [English](README.md) · **Tiếng Việt** &nbsp; | &nbsp; [Tải bản mới nhất](https://github.com/ducntvt/android-hub/releases/latest) · [Hướng dẫn thiết lập](docs/guides/SETUP.vi.md) · [Lịch sử phiên bản](CHANGELOG.md)

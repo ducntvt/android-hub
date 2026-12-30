@@ -1,5 +1,6 @@
 //! One explicitly selected, USB phone. Video never traverses Iced's message queue.
 mod canvas;
+#[cfg_attr(windows, path = "mirror/windows_player.rs")]
 mod player;
 mod tools;
 use super::{Hub, Message};
@@ -19,6 +20,8 @@ pub(super) enum Event {
     Stop,
     Connected(u64, Arc<player::Surface>, mpsc::Sender<Action>),
     Live(u64, (u32, u32)),
+    #[cfg(windows)]
+    Redraw,
     Send(u64, Action),
     Select(u64),
     Menu(u64),
@@ -300,9 +303,12 @@ async fn play(
             if let Packet::Size(w, h) = packet {
                 pending = Some((w, h));
             }
-            if player.submit(packet).await?
-                && let Some(size) = pending.take()
-            {
+            let presented = player.submit(packet).await?;
+            #[cfg(windows)]
+            if presented && pending.is_none() {
+                let _ = notify(Event::Redraw);
+            }
+            if presented && let Some(size) = pending.take() {
                 if !notify(Event::Live(epoch, size)) {
                     return Ok(());
                 }

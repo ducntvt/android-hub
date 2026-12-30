@@ -1,5 +1,7 @@
 //! Bounded, read-only readiness observation. A frame or PID is not boot readiness.
-use crate::{Backend, err, parse_processes, scroll::boot_identity};
+#[cfg(unix)]
+use crate::parse_processes;
+use crate::{Backend, err, scroll::boot_identity};
 use android_hub_domain::Profile;
 use std::{process::Stdio, time::Duration};
 use tokio::process::Command;
@@ -18,6 +20,8 @@ pub(crate) async fn output_bounded(
     mut command: Command,
     timeout: Duration,
 ) -> Result<String, String> {
+    #[cfg(windows)]
+    command.creation_flags(0x08000000);
     let result = tokio::time::timeout(
         timeout,
         command
@@ -36,6 +40,20 @@ pub(crate) async fn output_bounded(
 }
 
 impl Backend {
+    #[cfg(windows)]
+    pub(crate) async fn probe_engine(&self, profile: &Profile, pid: u32) -> Result<(), String> {
+        if self
+            .engines(std::slice::from_ref(profile))?
+            .get(&profile.id)
+            .and_then(|r| r.pid)
+            == Some(pid)
+        {
+            Ok(())
+        } else {
+            Err("Phiên Android đã thay đổi".into())
+        }
+    }
+    #[cfg(unix)]
     pub(crate) async fn probe_engine(&self, profile: &Profile, pid: u32) -> Result<(), String> {
         let mut command = Command::new("/bin/ps");
         command.args(["-p", &pid.to_string(), "-o", "pid=,%cpu=,rss=,command="]);
@@ -50,7 +68,7 @@ impl Backend {
         Ok(())
     }
     pub(crate) async fn boot_adb(&self, args: &[&str]) -> Result<String, String> {
-        let mut command = Command::new(self.sdk.join("platform-tools/adb"));
+        let mut command = Command::new(self.sdk.join(crate::ADB));
         command.args(args);
         output(command).await
     }

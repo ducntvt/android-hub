@@ -1,0 +1,53 @@
+name: Windows x64 preview checks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Prepare Windows GNU tools
+        shell: pwsh
+        run: |
+          rustup target add x86_64-pc-windows-gnu
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (!(Get-Command makensis -ErrorAction SilentlyContinue)) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            "${env:ProgramFiles(x86)}\NSIS" >> $env:GITHUB_PATH
+          }
+          if (!(Get-Command g++ -ErrorAction SilentlyContinue)) {
+            choco install mingw -y --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Exercise Windows storage, process ownership and emulator fixtures
+        shell: pwsh
+        run: |
+          python scripts/build-windows.py --checks-only
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $zip = Get-Item dist/windows/*-Checks.zip
+          $dest = Join-Path $env:RUNNER_TEMP "Hub Checks"
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath $dest
+          & "$dest\AndroidHubCheck.exe"
+      - name: Build installer and portable ZIP
+        run: python scripts/build-windows.py
+      - name: Check first launch and normal shutdown
+        shell: pwsh
+        run: |
+          $env:ICED_BACKEND = 'tiny-skia'
+          $env:ANDROID_HUB_ROOT = Join-Path $env:RUNNER_TEMP ("HubSmoke-" + [guid]::NewGuid())
+          $zip = Get-Item dist/windows/*-Portable.zip
+          $dest = Join-Path $env:RUNNER_TEMP "Portable Hub"
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath $dest
+          $app = Start-Process "$dest\AndroidHub.exe" -ArgumentList '--windows-smoke' -PassThru
+          if (!$app.WaitForExit(60000)) { $app.Kill(); throw 'Hub did not exit' }
+          if ($app.ExitCode -ne 0) { throw "Smoke failed ($($app.ExitCode))" }
+          Get-Content "$env:ANDROID_HUB_ROOT\windows-smoke.txt" -ErrorAction Stop

@@ -1,9 +1,12 @@
 //! Explicit installer diagnostics. Does not launch a guest or install packages.
+#[cfg(windows)]
+use crate::windows_fs::PrivateMode;
 use crate::{Backend, SEQUENCE, err, sdk::package::required};
+#[cfg(unix)]
+use std::os::unix::fs::DirBuilderExt;
 use std::{
     collections::BTreeMap,
     fs,
-    os::unix::fs::{DirBuilderExt, PermissionsExt},
     path::{Path, PathBuf},
     process::Command,
     sync::atomic::Ordering,
@@ -18,6 +21,13 @@ pub struct SdkToolProbe {
     pub emulator_version: String,
 }
 
+pub(super) fn compatible_arch(arch: &str) -> bool {
+    if cfg!(windows) {
+        matches!(arch, "amd64" | "x86_64")
+    } else {
+        matches!(arch, "aarch64" | "arm64")
+    }
+}
 fn java_properties(output: &str) -> Result<(u32, String), String> {
     let mut properties = BTreeMap::new();
     for line in output.lines() {
@@ -38,8 +48,13 @@ fn java_properties(output: &str) -> Result<(u32, String), String> {
     let arch = properties
         .get("os.arch")
         .ok_or("Java không trả về kiến trúc")?;
-    if !matches!(*arch, "aarch64" | "arm64") {
-        return Err("Cần Java ARM64 để chạy SDK native trên Apple Silicon".into());
+    if !compatible_arch(arch) {
+        return Err(if cfg!(windows) {
+            "Cần Java x64 cho Windows"
+        } else {
+            "Cần Java ARM64 để chạy SDK native trên Apple Silicon"
+        }
+        .into());
     }
     Ok((major, (*arch).into()))
 }
@@ -58,9 +73,36 @@ fn version_line(output: &str, prefix: &str) -> Result<String, String> {
 }
 fn isolated_command(program: &Path, home: &Path, sdk: &Path, java: &Path) -> Command {
     let mut command = Command::new(program);
+    #[cfg(unix)]
     command
         .env_clear()
-        .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+        .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin");
+    #[cfg(windows)]
+    {
+        command.env_clear();
+        for key in [
+            "SystemRoot",
+            "WINDIR",
+            "ProgramFiles",
+            "ProgramData",
+            "COMSPEC",
+            "PATHEXT",
+        ] {
+            if let Some(v) = std::env::var_os(key) {
+                command.env(key, v);
+            }
+        }
+        if let Some(root) = std::env::var_os("SystemRoot") {
+            command.env("PATH", PathBuf::from(root).join("System32"));
+        }
+        for key in ["TEMP", "TMP"] {
+            command.env(key, home.join("tmp"));
+        }
+        for key in ["LOCALAPPDATA", "APPDATA", "USERPROFILE"] {
+            command.env(key, home);
+        }
+    }
+    command
         .env("HOME", home)
         .env("TMPDIR", home.join("tmp"))
         .env("ANDROID_USER_HOME", home.join("android"))
@@ -79,9 +121,13 @@ impl Backend {
             return Err("Java home cần đường dẫn tuyệt đối".into());
         }
         let java_home = java_home.canonicalize().map_err(err)?;
-        let java = java_home.join("bin/java");
+        let java = java_home.join(if cfg!(windows) {
+            "bin/java.exe"
+        } else {
+            "bin/java"
+        });
         let meta = fs::metadata(&java).map_err(err)?;
-        if !meta.is_file() || meta.len() == 0 || meta.permissions().mode() & 0o111 == 0 {
+        if !meta.is_file() || meta.len() == 0 || !crate::executable(&meta) {
             return Err("Java không có executable hợp lệ".into());
         }
         fs::create_dir_all(self.runtime()).map_err(err)?;
@@ -127,13 +173,27 @@ impl Backend {
             return Err("SDK và Java cần đường dẫn tuyệt đối".into());
         }
         let java_home = java_home.canonicalize().map_err(err)?;
-        let java = java_home.join("bin/java");
+        let java = java_home.join(if cfg!(windows) {
+            "bin/java.exe"
+        } else {
+            "bin/java"
+        });
         let metadata = fs::metadata(&java).map_err(err)?;
-        if !metadata.is_file() || metadata.len() == 0 || metadata.permissions().mode() & 0o111 == 0
-        {
+        if !metadata.is_file() || metadata.len() == 0 || !crate::executable(&metadata) {
             return Err("Java không có executable hợp lệ".into());
         }
-        for relative in ["platform-tools/adb", "emulator/emulator"] {
+        for relative in [
+            if cfg!(windows) {
+                "platform-tools/adb.exe"
+            } else {
+                "platform-tools/adb"
+            },
+            if cfg!(windows) {
+                "emulator/emulator.exe"
+            } else {
+                "emulator/emulator"
+            },
+        ] {
             required(&self.sdk, relative, true)?;
         }
         required(
@@ -174,7 +234,11 @@ impl Backend {
                     .map_err(|e| format!("Java probe: {e}"))?,
             )?;
             let mut cmd = isolated_command(
-                &self.sdk.join("platform-tools/adb"),
+                &self.sdk.join(if cfg!(windows) {
+                    "platform-tools/adb.exe"
+                } else {
+                    "platform-tools/adb"
+                }),
                 &home,
                 &self.sdk,
                 &java_home,
@@ -187,7 +251,11 @@ impl Backend {
                 "Android Debug Bridge version ",
             )?;
             let mut cmd = isolated_command(
-                &self.sdk.join("emulator/emulator"),
+                &self.sdk.join(if cfg!(windows) {
+                    "emulator/emulator.exe"
+                } else {
+                    "emulator/emulator"
+                }),
                 &home,
                 &self.sdk,
                 &java_home,

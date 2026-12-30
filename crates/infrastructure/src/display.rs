@@ -2,7 +2,6 @@
 use crate::{Backend, scroll::ScrollBridge};
 use android_hub_domain::Profile;
 use std::{
-    path::PathBuf,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
@@ -476,8 +475,12 @@ fn validate_clipboard(text: &str) -> Result<(), String> {
     Ok(())
 }
 fn discovery(pid: u32) -> Result<(u16, String), String> {
+    #[cfg(windows)]
+    let file = std::env::temp_dir().join(format!("avd/running/pid_{pid}.ini"));
+    #[cfg(unix)]
     let home = std::env::var_os("HOME").ok_or("Thiếu HOME")?;
-    let file = PathBuf::from(home).join(format!(
+    #[cfg(unix)]
+    let file = std::path::PathBuf::from(home).join(format!(
         "Library/Caches/TemporaryItems/avd/running/pid_{pid}.ini"
     ));
     let content =

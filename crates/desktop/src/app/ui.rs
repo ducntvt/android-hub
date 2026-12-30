@@ -13,7 +13,7 @@ mod icons;
 mod logs;
 mod modal;
 mod panels;
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "macos"))]
 mod phones;
 mod preferences;
 mod scroll;
@@ -194,7 +194,7 @@ fn sidebar<'a>(hub: &'a Hub, labels: &DeviceLabels<'_>, mirroring: bool) -> Elem
     let available = !hub.busy && !hub.stale;
     let query = hub.search.trim().to_lowercase();
     let mut devices = column![].spacing(3);
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         devices = devices
             .push(phones::section(hub, &query))
@@ -361,11 +361,11 @@ fn sidebar<'a>(hub: &'a Hub, labels: &DeviceLabels<'_>, mirroring: bool) -> Elem
 
 pub fn view(hub: &Hub) -> Element<'_, Message> {
     let lang = hub.language;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     let mirroring = hub.usb_phone().is_some();
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     let mirroring = false;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     if mirroring && (hub.modal_open() || hub.quit_requested) {
         // AppKit subviews would otherwise cover Iced dialogs.
         hub.mirror.hide();
@@ -451,7 +451,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             }
         })
         .unwrap_or_else(|| lang.tr("Thiết bị của bạn").to_owned());
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     let title = hub
         .usb_phone()
         .map(|p| p.name().to_owned())
@@ -480,7 +480,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         .width(Length::Fill),
     );
     let keyboard_focus = hub.input_focus.is_some() && hub.input_focus == hub.selected;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     let keyboard_focus = if mirroring {
         hub.mirror.focused
     } else {
@@ -502,7 +502,7 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
             iced::widget::tooltip::Position::Bottom,
         ));
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     if !hub.split && hub.mirror.active.is_some() {
         toolbar_controls = toolbar_controls.push(phones::stop(hub));
     }
@@ -591,12 +591,12 @@ pub fn view(hub: &Hub) -> Element<'_, Message> {
         } else if hub.removed_open {
             workspace = workspace.push(removed_devices(hub));
         } else if hub.settings_open {
-            #[cfg(target_os = "macos")]
+            #[cfg(any(windows, target_os = "macos"))]
             let panel = match hub.usb_phone() {
                 Some(p) => phones::settings(hub, p),
                 None => settings::view(hub),
             };
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(not(any(windows, target_os = "macos")))]
             let panel = settings::view(hub);
             workspace = workspace.push(panel);
         }

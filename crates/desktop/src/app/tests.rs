@@ -2,7 +2,7 @@ use super::*;
 use android_hub_domain::{DEFAULT_FPS, FPS_OPTIONS};
 use iced::futures::StreamExt;
 
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "macos"))]
 #[test]
 fn usb_workspace_keeps_hub_navigation_and_restores_virtual_devices() {
     use android_hub_infrastructure::mirror::{Phone, Status};
@@ -34,7 +34,7 @@ fn usb_workspace_keeps_hub_navigation_and_restores_virtual_devices() {
     assert_eq!(hub.selected.as_deref(), Some("hub-test"));
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "macos"))]
 #[test]
 fn split_keeps_usb_session_when_selecting_emulator_and_recovers_on_unplug() {
     use android_hub_infrastructure::mirror::{Phone, Status};

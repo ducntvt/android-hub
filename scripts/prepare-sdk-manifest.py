@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a reviewable macOS ARM64 SDK plan from saved official XML; no install."""
+"""Build a reviewable platform-specific SDK plan from saved official XML; no install."""
 import argparse
 import hashlib
 import json
@@ -39,7 +39,7 @@ def revision(package):
     return tuple(parts)
 
 
-def select(root, source, name, destination, require_arm):
+def select(root, source, name, destination, require_arm, windows=False):
     candidates = []
     for package in root.findall('remotePackage'):
         channel = package.find('channelRef')
@@ -57,13 +57,17 @@ def select(root, source, name, destination, require_arm):
     archives = []
     for archive in package.findall('./archives/archive'):
         host, arch = archive.findtext('host-os'), archive.findtext('host-arch')
-        if host not in (None, 'macosx') or arch not in (None, 'aarch64'):
+        if windows:
+            if (host != ('windows' if source == 'repository' else None)
+                    or arch not in (None, 'x64') or archive.findtext('host-bits') == '32'):
+                continue
+        elif host not in (None, 'macosx') or arch not in (None, 'aarch64'):
             continue
-        if require_arm and (host != 'macosx' or arch != 'aarch64'):
+        elif require_arm and (host != 'macosx' or arch != 'aarch64'):
             continue
         archives.append(archive)
     if len(archives) != 1:
-        raise ValueError(f'Need exactly one macOS ARM64-compatible archive: {name}')
+        raise ValueError(f'Need exactly one compatible archive: {name}')
     complete = archives[0].find('complete')
     if complete is None:
         raise ValueError('Missing complete archive')
@@ -101,12 +105,14 @@ def select(root, source, name, destination, require_arm):
                         'text': license_text, 'accepted': False}, 'dependencies': dependencies}
 
 
-def prepare(repository, image):
+def prepare(repository, image, windows=False):
     raw = {'repository': repository, 'image': image}
     roots = {key: parse_xml(value) for key, value in raw.items()}
-    packages = [select(roots[source], source, name, destination, arm)
+    abi = 'x86_64' if windows else 'arm64-v8a'
+    packages = [select(roots[source], source, name.replace('arm64-v8a', abi),
+                       destination.replace('arm64-v8a', abi), arm, windows)
                 for source, name, destination, arm in PACKAGES]
-    return {'schema': 1, 'status': 'review_required', 'platform': 'macos-arm64',
+    return {'schema': 1, 'status': 'review_required', 'platform': 'windows-x64' if windows else 'macos-arm64',
             'sources': {key: {'url': SOURCES[key] + ('repository2-3.xml' if key == 'repository' else 'sys-img2-3.xml'),
                               'metadata_sha256': hashlib.sha256(value).hexdigest()} for key, value in raw.items()},
             'download_bytes': sum(package['archive_bytes'] for package in packages),
@@ -123,13 +129,14 @@ def read_metadata(path):
         return handle.read(8 * 1024 * 1024 + 1)
 
 
-def prepare_images(image):
+def prepare_images(image, windows=False):
+    abi = 'x86_64' if windows else 'arm64-v8a'
     root = parse_xml(image)
     packages = [select(root, 'image',
-                       f'system-images;android-{api};google_apis_playstore;arm64-v8a',
-                       f'system-images/android-{api}/google_apis_playstore/arm64-v8a', False)
+                       f'system-images;android-{api};google_apis_playstore;{abi}',
+                       f'system-images/android-{api}/google_apis_playstore/{abi}', False, windows)
                 for api in (31, 33, 34, 35, 36)]
-    return {'schema': 1, 'platform': 'macos-arm64',
+    return {'schema': 1, 'platform': 'windows-x64' if windows else 'macos-arm64',
             'source': SOURCES['image'] + 'sys-img2-3.xml',
             'metadata_sha256': hashlib.sha256(image).hexdigest(),
             'packages': packages}
@@ -137,6 +144,7 @@ def prepare_images(image):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--windows', action='store_true')
     parser.add_argument('--repository', type=Path)
     parser.add_argument('--images-only', action='store_true',
                         help='Prepare the Android 12–16 image catalog without common tools')
@@ -146,8 +154,8 @@ def main():
     try:
         if not args.images_only and args.repository is None:
             raise ValueError('--repository is required unless --images-only is selected')
-        plan = (prepare_images(read_metadata(args.image)) if args.images_only else
-                prepare(read_metadata(args.repository), read_metadata(args.image)))
+        plan = (prepare_images(read_metadata(args.image), args.windows) if args.images_only else
+                prepare(read_metadata(args.repository), read_metadata(args.image), args.windows))
         with args.output.open('x') as handle:
             json.dump(plan, handle, indent=2, ensure_ascii=False)
             handle.write('\n')

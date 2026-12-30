@@ -1,17 +1,17 @@
 //! Staged archive downloads. Does not extract, install, or select an SDK.
+#[cfg(windows)]
+use crate::windows_fs as fs;
+#[cfg(windows)]
+use crate::windows_fs::PrivateMode;
 use crate::{Backend, err};
 #[cfg(test)]
 use fs2::FileExt;
+#[cfg(unix)]
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::{
-    fs,
     io::Read,
-    os::{
-        fd::AsRawFd,
-        unix::{
-            fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
-            process::CommandExt,
-        },
-    },
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{
@@ -274,7 +274,7 @@ impl Backend {
             } else {
                 "=https"
             };
-            let mut command = Command::new("/usr/bin/curl");
+            let mut command = crate::curl()?;
             // No curlrc, redirects, credentials, install hooks or guest operations.
             command
                 .args([
@@ -313,10 +313,7 @@ impl Backend {
         self.verify_sdk_archive(&partial, archive)?;
         control.check()?;
         control.received.store(archive.bytes, Ordering::Release);
-        fs::File::open(&partial)
-            .map_err(err)?
-            .sync_all()
-            .map_err(err)?;
+        crate::sync_path(&partial)?;
         fs::rename(&partial, &complete).map_err(err)?;
         crate::restore::sync_dir(&directory)?;
         Ok(complete)
@@ -345,23 +342,29 @@ impl Backend {
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
                 .stderr(log);
-            let lock_fd = lock.as_raw_fd();
-            // SAFETY: only async-signal-safe fcntl calls execute after fork.
-            // The borrowed File stays alive through spawn and throughout transfer.
-            // Change FD_CLOEXEC only in this child: unrelated children cannot retain
-            // the descriptor across exec. Curl retains the shared flock reference
-            // if Hub is killed. Normal completion reaps curl before the cache
-            // guard explicitly unlocks, including transient pre-exec references.
-            unsafe {
-                command.pre_exec(move || {
-                    let flags = libc::fcntl(lock_fd, libc::F_GETFD);
-                    if flags == -1
-                        || libc::fcntl(lock_fd, libc::F_SETFD, flags & !libc::FD_CLOEXEC) == -1
-                    {
-                        return Err(std::io::Error::last_os_error());
-                    }
-                    Ok(())
-                });
+            #[cfg(windows)]
+            let _ = lock;
+            #[cfg(unix)]
+            {
+                use std::os::{fd::AsRawFd, unix::process::CommandExt};
+                let lock_fd = lock.as_raw_fd();
+                // SAFETY: only async-signal-safe fcntl calls execute after fork.
+                // The borrowed File stays alive through spawn and throughout transfer.
+                // Change FD_CLOEXEC only in this child: unrelated children cannot retain
+                // the descriptor across exec. Curl retains the shared flock reference
+                // if Hub is killed. Normal completion reaps curl before the cache
+                // guard explicitly unlocks, including transient pre-exec references.
+                unsafe {
+                    command.pre_exec(move || {
+                        let flags = libc::fcntl(lock_fd, libc::F_GETFD);
+                        if flags == -1
+                            || libc::fcntl(lock_fd, libc::F_SETFD, flags & !libc::FD_CLOEXEC) == -1
+                        {
+                            return Err(std::io::Error::last_os_error());
+                        }
+                        Ok(())
+                    });
+                }
             }
             let mut child = TransferChild(command.spawn().map_err(err)?);
             let start = Instant::now();
@@ -406,18 +409,23 @@ impl Backend {
         if file_size(path)? != Some(archive.bytes) {
             return Err("Kích thước archive không khớp; chưa publish download".into());
         }
-        let mut command = Command::new("/usr/bin/shasum");
-        command
-            .args([
-                "-a",
-                if archive.checksum_algorithm == "sha1" {
-                    "1"
-                } else {
-                    "256"
-                },
-            ])
-            .arg(path);
-        let output = self.command(command, 300)?;
+        #[cfg(windows)]
+        let output = crate::windows_fs::checksum(path, archive.checksum_algorithm == "sha1")?;
+        #[cfg(unix)]
+        let output = {
+            let mut command = Command::new("/usr/bin/shasum");
+            command
+                .args([
+                    "-a",
+                    if archive.checksum_algorithm == "sha1" {
+                        "1"
+                    } else {
+                        "256"
+                    },
+                ])
+                .arg(path);
+            self.command(command, 300)?
+        };
         if output.split_whitespace().next() != Some(archive.checksum.as_str()) {
             return Err(format!(
                 "Checksum archive không khớp; không sử dụng file {}",

@@ -4,7 +4,7 @@ use feedback::Kind;
 
 impl Hub {
     pub(super) fn update(&mut self, message: Message) -> Task<Message> {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         if self.usb_phone().is_some()
             && !self.split
             && !self.modal_open()
@@ -50,9 +50,9 @@ impl Hub {
             return Task::none();
         }
         match message {
-            #[cfg(target_os = "macos")]
+            #[cfg(any(windows, target_os = "macos"))]
             Message::UsbTool(tool) => return self.usb_tool(tool),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(windows, target_os = "macos"))]
             Message::Mirror(event) => {
                 use mirror::Event;
                 if self.quit_requested
@@ -128,7 +128,7 @@ impl Hub {
                     return Task::none();
                 }
                 self.quit_requested = true;
-                #[cfg(target_os = "macos")]
+                #[cfg(any(windows, target_os = "macos"))]
                 self.mirror.apply(mirror::Event::Stop);
                 self.connectivity = None;
                 self.cancel_modal();
@@ -1137,7 +1137,7 @@ impl Hub {
                     let pressed = matches!(input, Input::Mouse { down: true, .. });
                     match d.session.send_in_generation(input, generation) {
                         Ok(()) if pressed => {
-                            #[cfg(target_os = "macos")]
+                            #[cfg(any(windows, target_os = "macos"))]
                             self.mirror.release();
                             self.input_focus = Some(id.clone());
                             if !self.busy && self.selected.as_ref() != Some(&id) {
@@ -1315,7 +1315,7 @@ impl Hub {
                 }
             }
             Message::Select(id) if !self.busy => {
-                #[cfg(target_os = "macos")]
+                #[cfg(any(windows, target_os = "macos"))]
                 if !self.split && self.mirror.selected.is_some() {
                     self.mirror.apply(mirror::Event::Leave);
                 }

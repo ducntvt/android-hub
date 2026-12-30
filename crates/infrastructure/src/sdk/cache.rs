@@ -1,15 +1,21 @@
 //! Reversible cache reset with an immutable intent. Never deletes archive bytes.
+#[cfg(windows)]
+use crate::windows_fs as fs;
+#[cfg(windows)]
+use crate::windows_fs::PrivateMode;
 use crate::{
     Backend, SEQUENCE, SdkArchive, err,
     restore::{sync_dir, write_json},
     sdk::download::file_size,
 };
 use serde_json::{Value, json};
+#[cfg(unix)]
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::{
     collections::BTreeSet,
-    fs,
     io::Read,
-    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
     path::{Path, PathBuf},
     sync::atomic::Ordering,
     time::{SystemTime, UNIX_EPOCH},

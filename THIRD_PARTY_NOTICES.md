@@ -31,6 +31,11 @@ It retains packaged/upstream notices, authors, repository locations and embedded
 font attribution. The release packager rejects a snapshot with a different
 Cargo.lock hash. Re-review it when dependencies or embedded assets change.
 
+The Windows x64 preview includes the [Windows dependency supplement](crates/desktop/assets/WINDOWS-NOTICES.txt).
+It builds the OpenH264 decoder from the source distributed with openh264-sys2.
+The Windows SDK plan and system images are derived from the same saved Google
+metadata as the macOS catalogs.
+
 ### Local Metal callback patch
 
 Both `metal` and `wgpu-hal` use [block 0.1.6](https://docs.rs/crate/block/0.1.6).

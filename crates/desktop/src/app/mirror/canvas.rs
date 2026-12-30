@@ -69,13 +69,26 @@ impl Program<Message> for Video<'_> {
     fn draw(
         &self,
         _: &Gesture,
-        _: &Renderer,
+        renderer: &Renderer,
         _: &Theme,
         bounds: Rectangle,
         _: mouse::Cursor,
     ) -> Vec<Geometry> {
         if let (Some(surface), Some(size)) = (&self.0.surface, self.0.size) {
-            surface.place(fit(bounds, size));
+            #[cfg(unix)]
+            {
+                let _ = renderer;
+                surface.place(fit(bounds, size));
+            }
+            #[cfg(windows)]
+            if let Some(image) = surface.image() {
+                let mut frame = canvas::Frame::new(renderer, bounds.size());
+                frame.draw_image(
+                    fit(Rectangle::with_size(bounds.size()), size),
+                    iced::advanced::image::Image::new(image),
+                );
+                return vec![frame.into_geometry()];
+            }
         }
         Vec::new()
     }

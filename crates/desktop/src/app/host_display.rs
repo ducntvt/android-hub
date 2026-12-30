@@ -31,6 +31,7 @@ fn valid_rect(rect: Rectangle) -> bool {
 
 /// Keep the title bar/top edge when shrinking. Do not snap ordinary partially
 /// spanning windows back onto a monitor; only recover oversized/off-screen ones.
+#[cfg(any(test, target_os = "macos"))]
 fn fit_frame(frame: Rectangle, area: Rectangle) -> Rectangle {
     if !valid_rect(frame) || !valid_rect(area) {
         return frame;
@@ -134,7 +135,53 @@ fn refresh() -> Option<Snapshot> {
     })
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+fn refresh() -> Option<Snapshot> {
+    use windows_sys::Win32::{
+        Foundation::RECT,
+        Graphics::Gdi::*,
+        UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::*},
+    };
+    let mut client = RECT::default();
+    let mut info = MONITORINFO {
+        cbSize: size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    let mut pid = 0;
+    // SAFETY: the foreground window is borrowed only for these queries. Reject
+    // other applications before observing bounds, and check every output.
+    let scale = unsafe {
+        let window = GetForegroundWindow();
+        if window.is_null()
+            || GetWindowThreadProcessId(window, &mut pid) == 0
+            || pid != std::process::id()
+            || IsIconic(window) != 0
+            || GetClientRect(window, &mut client) == 0
+            || GetMonitorInfoW(
+                MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST),
+                &mut info,
+            ) == 0
+        {
+            return None;
+        }
+        GetDpiForWindow(window) as f32 / 96.
+    };
+    if scale <= 0. {
+        return None;
+    }
+    let r = info.rcWork;
+    Some(Snapshot {
+        scale,
+        work_area: Rectangle {
+            x: r.left as f32 / scale,
+            y: r.top as f32 / scale,
+            width: (r.right - r.left) as f32 / scale,
+            height: (r.bottom - r.top) as f32 / scale,
+        },
+        content_size: Size::new(client.right as f32 / scale, client.bottom as f32 / scale),
+    })
+}
+#[cfg(not(any(windows, target_os = "macos")))]
 fn refresh() -> Option<Snapshot> {
     None
 }

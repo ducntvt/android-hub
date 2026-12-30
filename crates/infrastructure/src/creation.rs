@@ -1,4 +1,8 @@
 //! Creation intent survives Hub exits without deleting partially created AVDs.
+#[cfg(windows)]
+use crate::windows_fs as fs;
+#[cfg(windows)]
+use crate::windows_fs::PrivateMode;
 use crate::{
     Backend, err,
     restore::{sync_dir, write_json},
@@ -6,9 +10,11 @@ use crate::{
 };
 use android_hub_domain::{AndroidVersion, CreateRequest, ImageIdentity, Profile};
 use serde_json::{Value, json};
+#[cfg(unix)]
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::{
-    fs,
-    os::unix::fs::{DirBuilderExt, MetadataExt},
     path::{Path, PathBuf},
     process::Command,
     sync::atomic::Ordering,
@@ -98,7 +104,7 @@ impl Backend {
     }
     pub fn creation_environment_for(&self, version: AndroidVersion) -> CreationEnvironment {
         CreationEnvironment {
-            components: self.ensure_creation_tools(),
+            components: crate::check_emulator_host().and_then(|()| self.ensure_creation_tools()),
             image: self.available_image_revision(version),
             available_bytes: available_at_destination(&self.avds()),
             minimum_bytes: crate::storage::CREATE_MINIMUM,
@@ -139,6 +145,7 @@ impl Backend {
         request: Option<CreateRequest>,
         expected: Option<ImageIdentity>,
     ) -> Result<CreatedDevice, CreationFailure> {
+        crate::check_emulator_host()?;
         if let Some(request) = &request {
             request.validate()?; // Invalid input must not create even a lock or runtime directory.
         }
@@ -161,6 +168,20 @@ impl Backend {
         fs::create_dir_all(self.avds()).map_err(err)?;
         crate::storage::ensure_creation_space(&self.avds())?;
         fs::create_dir_all(self.runtime().join("emulator-user")).map_err(err)?;
+        #[cfg(windows)]
+        let mut cmd = Command::new(self.java_home()?.join("bin/java.exe"));
+        #[cfg(windows)]
+        cmd.arg(format!(
+            "-Dcom.android.sdkmanager.toolsdir={}",
+            self.sdk.join("cmdline-tools/latest").display()
+        ))
+        .arg("-classpath")
+        .arg(
+            self.sdk
+                .join("cmdline-tools/latest/lib/avdmanager-classpath.jar"),
+        )
+        .arg("com.android.sdklib.tool.AvdManagerCli");
+        #[cfg(unix)]
         let mut cmd = Command::new(self.sdk.join("cmdline-tools/latest/bin/avdmanager"));
         cmd.env("JAVA_HOME", self.java_home()?)
             .env("ANDROID_HOME", &self.sdk)
@@ -333,14 +354,8 @@ impl Backend {
         journal["fingerprint"] = self.creation_fingerprint(profile)?;
         // Sync small metadata before publishing readiness. Guest payload durability
         // after host power loss is not asserted by this process-crash protocol.
-        fs::File::open(self.data(profile).join("config.ini"))
-            .map_err(err)?
-            .sync_all()
-            .map_err(err)?;
-        fs::File::open(self.avds().join(format!("{}.ini", profile.id)))
-            .map_err(err)?
-            .sync_all()
-            .map_err(err)?;
+        crate::sync_path(self.data(profile).join("config.ini"))?;
+        crate::sync_path(self.avds().join(format!("{}.ini", profile.id)))?;
         sync_dir(&self.data(profile))?;
         sync_dir(&self.avds())?;
         journal["state"] = json!("ready");
@@ -402,14 +417,7 @@ impl Backend {
             Some("ready") if current == before || current == after => {
                 if check_process {
                     // Include the not-yet-registered profile in process identity checks.
-                    let mut cmd = Command::new("/bin/ps");
-                    cmd.args(["-axo", "pid=,%cpu=,rss=,command="]);
-                    if !crate::parse_processes(
-                        &self.command(cmd, 5)?,
-                        std::slice::from_ref(&profile),
-                    )?
-                    .is_empty()
-                    {
+                    if !self.engines(std::slice::from_ref(&profile))?.is_empty() {
                         return Err("Máy tạo dở đang chạy; dừng máy trước khi recovery".into());
                     }
                     self.ensure_stopped(&profile)?;

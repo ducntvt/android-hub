@@ -73,7 +73,7 @@ impl NavigationLayout {
 
     // AppKit composites the phone above Iced overlays. Keep hints entirely
     // below the bar, including when the hovered button is in the upper row.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     pub fn phone(width: f32) -> Self {
         Self {
             hints: Position::Bottom,
@@ -136,7 +136,7 @@ pub(super) fn initial_size(value: Option<&str>) -> Size {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     #[test]
     fn usb_hints_clear_both_rows_and_fit_at_the_bottom_of_the_window() {
         for width in [189., 287., 288., 750.] {

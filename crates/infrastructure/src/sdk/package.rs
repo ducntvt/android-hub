@@ -1,11 +1,16 @@
 //! Read-only package layout/revision checks after verified archive extraction.
 //! These checks do not establish executable compatibility or Java availability.
 use crate::err;
+#[cfg(windows)]
+use crate::windows_fs as fs;
+use android_hub_domain::AndroidVersion;
+#[cfg(unix)]
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
 use std::{
     collections::BTreeMap,
-    fs,
     io::Read,
-    os::unix::fs::{MetadataExt, PermissionsExt},
     path::{Path, PathBuf},
 };
 
@@ -22,7 +27,7 @@ impl SdkPackage {
             Self::CommandLineTools => "cmdline-tools",
             Self::PlatformTools => "platform-tools",
             Self::Emulator => "emulator",
-            Self::PlayImage(_) => "arm64-v8a",
+            Self::PlayImage(_) => AndroidVersion::ABI,
         }
     }
     pub fn destination(self) -> &'static str {
@@ -93,7 +98,8 @@ pub(crate) fn properties(path: &Path) -> Result<BTreeMap<String, String>, String
         let (key, value) = (key.trim(), value.trim());
         if key.is_empty()
             || key.contains('\\')
-            || value.contains('\\')
+            || (value.contains('\\')
+                && !(cfg!(windows) && path.file_name().is_some_and(|n| n == "config.ini")))
             || result.insert(key.into(), value.into()).is_some()
         {
             return Err("source.properties có key trùng hoặc escape không hỗ trợ".into());
@@ -106,7 +112,7 @@ fn regular(path: &Path, executable: bool) -> Result<(), String> {
     if !metadata.is_file()
         || metadata.nlink() != 1
         || metadata.len() == 0
-        || (executable && metadata.permissions().mode() & 0o111 == 0)
+        || (executable && !crate::executable(&metadata))
     {
         return Err(format!(
             "SDK thiếu file thường độc lập, không rỗng{}: {}",
@@ -189,16 +195,30 @@ pub(crate) fn verify_sdk_package_root(
                 "Pkg.Path",
                 &format!("cmdline-tools;{}.{}", actual[0], actual[1]),
             )?;
-            for name in ["bin/avdmanager", "bin/sdkmanager", "bin/android"] {
+            for name in if cfg!(windows) {
+                [
+                    "bin/avdmanager.bat",
+                    "bin/sdkmanager.bat",
+                    "bin/android.bat",
+                ]
+            } else {
+                ["bin/avdmanager", "bin/sdkmanager", "bin/android"]
+            } {
                 required(root, name, true)?;
             }
             required(root, "lib/avdmanager-classpath.jar", false)?;
         }
-        SdkPackage::PlatformTools => required(root, "adb", true)?,
+        SdkPackage::PlatformTools => {
+            required(root, if cfg!(windows) { "adb.exe" } else { "adb" }, true)?
+        }
         SdkPackage::Emulator => {
             expect(&props, "Pkg.Path", "emulator")?;
             required(root, "lib/hardware-properties.ini", false)?;
-            for name in ["emulator", "qemu/darwin-aarch64/qemu-system-aarch64"] {
+            for name in if cfg!(windows) {
+                ["emulator.exe", "qemu/windows-x86_64/qemu-system-x86_64.exe"]
+            } else {
+                ["emulator", "qemu/darwin-aarch64/qemu-system-aarch64"]
+            } {
                 required(root, name, true)?;
             }
         }
@@ -206,7 +226,7 @@ pub(crate) fn verify_sdk_package_root(
             let api = version.api().to_string();
             for (key, value) in [
                 ("AndroidVersion.ApiLevel", api.as_str()),
-                ("SystemImage.Abi", "arm64-v8a"),
+                ("SystemImage.Abi", AndroidVersion::ABI),
                 ("SystemImage.TagId", "google_apis_playstore"),
                 ("Addon.VendorId", "google"),
             ] {
@@ -270,6 +290,8 @@ pub fn verify_sdk_package_set(packages: &[VerifiedSdkPackage]) -> Result<(), Str
     Ok(())
 }
 
+#[cfg(test)]
+use std::os::unix::fs::PermissionsExt;
 #[cfg(test)]
 mod tests {
     use super::*;

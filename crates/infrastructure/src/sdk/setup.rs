@@ -1,21 +1,35 @@
 //! Read-only prerequisites. Never installs SDK packages or accepts licenses.
 use crate::Backend;
+#[cfg(all(test, unix))]
+use std::os::unix::fs::PermissionsExt;
 use std::{
     fs,
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
 };
 
 pub(super) fn usable(path: &Path, executable: bool) -> bool {
-    fs::metadata(path).is_ok_and(|m| {
-        m.is_file() && m.len() > 0 && (!executable || m.permissions().mode() & 0o111 != 0)
-    })
+    fs::metadata(path)
+        .is_ok_and(|m| m.is_file() && m.len() > 0 && (!executable || crate::executable(&m)))
 }
 fn missing(sdk: &Path, java: Option<&Path>) -> Vec<String> {
     let mut result = vec![];
     for (relative, label) in [
-        ("emulator/emulator", "Android Emulator"),
-        ("platform-tools/adb", "Android SDK Platform-Tools"),
+        (
+            if cfg!(windows) {
+                "emulator/emulator.exe"
+            } else {
+                "emulator/emulator"
+            },
+            "Android Emulator",
+        ),
+        (
+            if cfg!(windows) {
+                "platform-tools/adb.exe"
+            } else {
+                "platform-tools/adb"
+            },
+            "Android SDK Platform-Tools",
+        ),
     ] {
         let path = sdk.join(relative);
         if !usable(&path, true) {
@@ -31,11 +45,19 @@ fn missing(sdk: &Path, java: Option<&Path>) -> Vec<String> {
         }
         for (path, label) in [
             (
-                sdk.join("cmdline-tools/latest/bin/avdmanager"),
+                sdk.join(if cfg!(windows) {
+                    "cmdline-tools/latest/bin/avdmanager.bat"
+                } else {
+                    "cmdline-tools/latest/bin/avdmanager"
+                }),
                 "Android SDK Command-line Tools (latest)",
             ),
             (
-                java.join("bin/java"),
+                java.join(if cfg!(windows) {
+                    "bin/java.exe"
+                } else {
+                    "bin/java"
+                }),
                 "Java của Android Studio (hoặc ANDROID_HUB_JAVA_HOME)",
             ),
         ] {
@@ -159,7 +181,11 @@ impl Backend {
         self.write_sdk_settings(sdk, java.as_deref())
     }
     fn write_sdk_settings(&self, sdk: &Path, java: Option<&Path>) -> Result<(), String> {
-        use std::{io::Write, os::unix::fs::OpenOptionsExt};
+        #[cfg(windows)]
+        use crate::windows_fs::PrivateMode;
+        use std::io::Write;
+        #[cfg(unix)]
+        use std::os::unix::fs::OpenOptionsExt;
         let target = self.runtime().join("hub-settings.json");
         match fs::symlink_metadata(&target) {
             Ok(meta) if !meta.is_file() || meta.file_type().is_symlink() => {
@@ -200,6 +226,19 @@ impl Backend {
         std::env::var_os("ANDROID_HUB_JAVA_HOME")
     }
     fn default_java_home() -> PathBuf {
+        #[cfg(windows)]
+        {
+            std::env::var_os("JAVA_HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| {
+                    PathBuf::from(
+                        std::env::var_os("ProgramFiles")
+                            .unwrap_or_else(|| r"C:\Program Files".into()),
+                    )
+                    .join("Android/Android Studio/jbr")
+                })
+        }
+        #[cfg(unix)]
         PathBuf::from("/Applications/Android Studio.app/Contents/jbr/Contents/Home")
     }
     pub fn java_home(&self) -> Result<PathBuf, String> {

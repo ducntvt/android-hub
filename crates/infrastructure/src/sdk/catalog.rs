@@ -61,7 +61,9 @@ fn entry(path: &Path, id: &str) -> Result<ManagedSdkEntry, String> {
     let java_home = PathBuf::from(string(&receipt, "java_home")?);
     if !java_home.is_absolute()
         || receipt["java_major"].as_u64().is_none_or(|v| v < 17)
-        || !matches!(receipt["java_arch"].as_str(), Some("aarch64" | "arm64"))
+        || !receipt["java_arch"]
+            .as_str()
+            .is_some_and(super::probe::compatible_arch)
     {
         return Err("SDK receipt Java không hợp lệ".into());
     }

@@ -1,5 +1,7 @@
 //! Device archival and restoration; permanent deletion is isolated in `purge`.
 mod purge;
+#[cfg(windows)]
+use crate::windows_fs as fs;
 use crate::{
     Backend, Snapshot, err,
     restore::{sync_dir, write_json},
@@ -7,9 +9,11 @@ use crate::{
 use android_hub_domain::Profile;
 pub use purge::{DeletePlan, PurgePlan};
 use serde_json::{Value, json};
+#[cfg(unix)]
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::{
-    fs,
-    os::unix::fs::{MetadataExt, PermissionsExt},
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -100,6 +104,7 @@ impl Backend {
             .to_string();
         let archive = self.removal_archive(&profile.id, &token);
         fs::create_dir(&archive).map_err(err)?;
+        #[cfg(unix)]
         fs::set_permissions(&archive, fs::Permissions::from_mode(0o700)).map_err(err)?;
         let mut journal = json!({"schema":1,"state":"pending","profile":profile,"before":before,"after":after,
             "token":token,"data_identity":data_identity,"ini_identity":ini_identity,"archive_identity":identity(&archive,true)?});

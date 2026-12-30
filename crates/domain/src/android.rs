@@ -46,6 +46,19 @@ impl AndroidVersion {
         }
     }
 
+    pub const ABI: &'static str = if cfg!(windows) { "x86_64" } else { "arm64-v8a" };
+    #[cfg(windows)]
+    pub const fn directory(self) -> &'static str {
+        match self {
+            Self::Android12 => "system-images/android-31/google_apis_playstore/x86_64",
+            Self::Android13 => "system-images/android-33/google_apis_playstore/x86_64",
+            Self::Android14 => "system-images/android-34/google_apis_playstore/x86_64",
+            Self::Android15 => "system-images/android-35/google_apis_playstore/x86_64",
+            Self::Android16 => "system-images/android-36/google_apis_playstore/x86_64",
+        }
+    }
+
+    #[cfg(not(windows))]
     pub const fn directory(self) -> &'static str {
         match self {
             Self::Android12 => "system-images/android-31/google_apis_playstore/arm64-v8a",

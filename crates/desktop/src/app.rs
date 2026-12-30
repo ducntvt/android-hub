@@ -10,7 +10,7 @@ mod logs;
 mod message;
 #[cfg(target_os = "macos")]
 mod minimization;
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "macos"))]
 mod mirror;
 mod releases;
 mod resources;
@@ -144,7 +144,7 @@ struct DisplayState {
     input_generation: Option<u64>,
 }
 struct Hub {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     mirror: mirror::State,
     release: releases::State,
     release_hidden: bool,
@@ -269,17 +269,35 @@ struct Hub {
 }
 impl Hub {
     fn new() -> (Self, Task<Message>) {
-        let home = PathBuf::from(std::env::var_os("HOME").expect("macOS home directory"));
+        let home = PathBuf::from(
+            std::env::var_os(if cfg!(windows) {
+                "LOCALAPPDATA"
+            } else {
+                "HOME"
+            })
+            .expect("User data directory"),
+        );
         let root = data_root::resolve(
             std::env::var_os("ANDROID_HUB_ROOT").map(PathBuf::from),
             &home,
         );
+        #[cfg(windows)]
+        let smoke =
+            std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--windows-smoke"));
+        #[cfg(windows)]
+        if smoke
+            && (std::env::var_os("ANDROID_HUB_ROOT").is_none()
+                || !root.is_absolute()
+                || std::fs::create_dir(&root).is_err())
+        {
+            std::process::exit(2);
+        }
         let mut location_notice = None;
         let backend = Backend::new(root.clone()).unwrap_or_else(|error| {
             location_notice = Some(format!(
                 "Không đọc được cấu hình SDK: {error}. Mở Thiết lập SDK để sửa."
             ));
-            Backend::environment_sdk(root).expect("macOS home directory")
+            Backend::environment_sdk(root.clone()).expect("SDK directory")
         });
         let task = Self::task(backend.clone(), Work::Initialize);
         let (release, check) = if std::env::args_os().nth(1).as_deref()
@@ -289,9 +307,11 @@ impl Hub {
         } else {
             (releases::State::Checking, releases::State::check())
         };
+        #[cfg(windows)]
+        let check = if smoke { runtime::smoke(root) } else { check };
         (
             Self {
-                #[cfg(target_os = "macos")]
+                #[cfg(any(windows, target_os = "macos"))]
                 mirror: mirror::State::default(),
                 release,
                 release_hidden: false,
@@ -543,7 +563,7 @@ impl Hub {
         self.select_metadata(id);
     }
     fn release_inputs(&mut self) {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         if self.mirror.active.is_some() {
             self.mirror.release();
         }
@@ -610,9 +630,9 @@ impl Hub {
         if let Some(state) = &self.state {
             self.slots.retain(&state.profiles);
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         let usb = self.usb_phone().is_some();
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(windows, target_os = "macos")))]
         let usb = false;
         let visible = if usb && !self.split {
             Vec::new()

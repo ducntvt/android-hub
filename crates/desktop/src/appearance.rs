@@ -89,7 +89,26 @@ pub fn system_dark() -> Option<bool> {
             .map(|name| &*name == NSAppearanceNameDarkAqua)
     }
 }
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+pub fn system_dark() -> Option<bool> {
+    use windows_sys::Win32::System::Registry::*;
+    let mut value = 0u32;
+    let mut size = size_of::<u32>() as u32;
+    // SAFETY: both strings are static and terminated. Only a DWORD can be returned.
+    let code = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            windows_sys::w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"),
+            windows_sys::w!("AppsUseLightTheme"),
+            RRF_RT_REG_DWORD,
+            std::ptr::null_mut(),
+            (&raw mut value).cast(),
+            &mut size,
+        )
+    };
+    (code == 0).then_some(value == 0)
+}
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn system_dark() -> Option<bool> {
     None
 }

@@ -89,7 +89,7 @@ impl Backend {
         if !transfer.advance(ApkStage::Installing) {
             return Err("Đã hủy".into());
         }
-        let adb = self.sdk.join("platform-tools/adb");
+        let adb = self.sdk.join(crate::ADB);
         let serial = format!("emulator-{}", p.port);
         let mut identity = Command::new(&adb);
         identity.args(["-s", &serial, "emu", "avd", "name"]);

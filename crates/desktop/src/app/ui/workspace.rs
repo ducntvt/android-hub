@@ -44,7 +44,7 @@ pub(super) fn view<'a>(hub: &'a Hub, labels: DeviceLabels<'a>) -> Element<'a, Me
             ((size.width - STAGE_PADDING * 2. - SLOT_GAP * (columns - 1.)) / columns).max(1.),
             (size.height - STAGE_PADDING * 2.).max(1.),
         );
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         if let Some(phone) = hub.usb_phone() {
             let mut cards = row![phones::card(hub, phone, slot_size)]
                 .spacing(SLOT_GAP)
@@ -376,11 +376,11 @@ fn card<'a>(
         let control = |input| {
             generation.map(|g| Message::DeviceInput(p.id.clone(), hub.input_epoch, Some(g), input))
         };
-        #[cfg(target_os = "macos")]
+        #[cfg(any(windows, target_os = "macos"))]
         let capture = d
             .filter(|d| d.image.is_some())
             .map(|d| Message::UsbTool(crate::app::mirror::Tool::Emulator(p.id.clone(), d.pid)));
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(windows, target_os = "macos")))]
         let capture = None;
         content = content.push(navigation(
             lang,

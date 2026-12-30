@@ -109,7 +109,7 @@ pub(crate) fn run() -> iced::Result {
                 hub.resource_subscription(),
                 hub.connectivity_subscription(),
                 hub.log_subscription(),
-                #[cfg(target_os = "macos")]
+                #[cfg(any(windows, target_os = "macos"))]
                 hub.mirror_subscription(),
                 #[cfg(target_os = "macos")]
                 if super::minimization::enabled() {
@@ -169,4 +169,33 @@ pub(crate) fn run() -> iced::Result {
             ..Default::default()
         })
         .run_with(Hub::new)
+}
+
+/// Exercise the actual renderer and normal shutdown in a fresh QA root.
+/// Only the application window is sampled. No pixels are written to disk.
+#[cfg(windows)]
+pub(super) fn smoke(root: std::path::PathBuf) -> iced::Task<Message> {
+    use iced::{Task, window};
+    Task::perform(
+        async { tokio::time::sleep(Duration::from_secs(4)).await },
+        |_| (),
+    )
+    .then(|()| window::get_oldest())
+    .then(|id| window::screenshot(id.expect("QA window missing")))
+    .map(move |frame| {
+        let size = frame.size;
+        let mut colors = std::collections::HashSet::new();
+        for pixel in frame.bytes.chunks_exact(4) {
+            colors.insert(pixel);
+            if colors.len() > 32 {
+                break;
+            }
+        }
+        if colors.len() <= 32 || !root.join("hub-profiles.json").is_file() {
+            std::process::exit(3);
+        }
+        let report = format!("{}x{} RGBA, registry initialized", size.width, size.height);
+        std::fs::write(root.join("windows-smoke.txt"), report).expect("QA report");
+        Message::RequestQuit
+    })
 }

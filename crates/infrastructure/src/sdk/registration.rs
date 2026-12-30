@@ -1,6 +1,10 @@
 //! SDK local-package metadata for private assembled SDKs, not license acceptance.
+#[cfg(windows)]
+use crate::windows_fs::PrivateMode;
 use crate::{err, sdk::download::file_size, sdk::package::required};
-use std::{fs, io::Write, os::unix::fs::OpenOptionsExt, path::Path};
+#[cfg(unix)]
+use std::os::unix::fs::OpenOptionsExt;
+use std::{fs, io::Write, path::Path};
 
 pub(super) fn register_emulator(sdk: &Path, version: [u32; 3]) -> Result<(), String> {
     let root = sdk.join("emulator");

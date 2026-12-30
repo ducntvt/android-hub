@@ -9,16 +9,18 @@ use std::path::PathBuf;
 
 #[derive(Clone, Debug)]
 pub(super) enum Message {
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     Mirror(super::mirror::Event),
-    #[cfg(target_os = "macos")]
+    #[cfg(any(windows, target_os = "macos"))]
     UsbTool(super::mirror::Tool),
     ReleaseAction,
     DismissRelease,
     ReleaseFinished(super::releases::State),
     OpenUninstall,
     UninstallPrepared(Result<android_hub_infrastructure::UninstallPlan, String>),
+    #[cfg_attr(windows, allow(dead_code))]
     UninstallKeepBackups(bool),
+    #[cfg_attr(windows, allow(dead_code))]
     UninstallText(String),
     ConfirmUninstall,
     UninstallHandoff(Result<(), String>),

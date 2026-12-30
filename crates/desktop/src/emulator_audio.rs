@@ -1,4 +1,5 @@
 //! Opt-in audio route for one running Android Hub emulator on macOS.
+#[cfg_attr(windows, path = "emulator_audio/windows_output.rs")]
 mod output;
 
 use android_hub_infrastructure::Backend;
@@ -81,7 +82,14 @@ pub async fn run() -> Result<(), String> {
         }
     }
     let port = port(serial).ok_or("Expected emulator-<port>")?;
-    let home = PathBuf::from(env::var_os("HOME").ok_or("Missing HOME")?);
+    let home = PathBuf::from(
+        env::var_os(if cfg!(windows) {
+            "LOCALAPPDATA"
+        } else {
+            "HOME"
+        })
+        .ok_or("Missing HOME")?,
+    );
     let root = crate::data_root::resolve(env::var_os("ANDROID_HUB_ROOT").map(PathBuf::from), &home);
     let backend = Backend::new(root)?;
     tokio::select! {

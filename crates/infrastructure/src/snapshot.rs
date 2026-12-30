@@ -1,7 +1,10 @@
 //! Parse engine observations and configured Android versions without side effects.
+#[cfg(unix)]
 use crate::err;
 use android_hub_domain::{Profile, Runtime};
-use std::{collections::BTreeMap, path::Path};
+use std::collections::BTreeMap;
+#[cfg(unix)]
+use std::path::Path;
 
 #[derive(Clone, Debug)]
 pub struct Snapshot {
@@ -9,6 +12,7 @@ pub struct Snapshot {
     pub profiles: Vec<Profile>,
     pub runtime: BTreeMap<String, Runtime>,
 }
+#[cfg(unix)]
 pub(super) fn parse_processes(
     text: &str,
     profiles: &[Profile],

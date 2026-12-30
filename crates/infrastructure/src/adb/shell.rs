@@ -10,17 +10,20 @@ use tokio::{
 
 pub(crate) enum Shell {
     Native(ShellV2Session),
-    Cli(Child),
+    Cli(Box<Child>),
 }
 
 impl Shell {
     pub(crate) fn spawn(mut command: Command) -> Result<Self, String> {
+        #[cfg(windows)]
+        command.creation_flags(0x08000000);
         command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .kill_on_drop(true)
             .spawn()
+            .map(Box::new)
             .map(Self::Cli)
             .map_err(|_| FAILED.into())
     }
@@ -38,7 +41,7 @@ impl Shell {
                 .map(Self::Native)
                 .map_err(|_| FAILED.into());
         }
-        let mut cmd = Command::new(backend.sdk.join("platform-tools/adb"));
+        let mut cmd = Command::new(backend.sdk.join(crate::ADB));
         cmd.args(["-t", transport, "shell", "-T", script]);
         Self::spawn(cmd)
     }

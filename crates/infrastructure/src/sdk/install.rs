@@ -1,4 +1,8 @@
 //! Assemble verified cached archives into a new SDK. Never changes active preferences.
+#[cfg(windows)]
+use crate::windows_fs as fs;
+#[cfg(windows)]
+use crate::windows_fs::PrivateMode;
 use crate::{
     Backend, SEQUENCE, SdkArchive, SdkExtractionControl, SdkPackage, err,
     restore::{sync_dir, write_json},
@@ -8,10 +12,12 @@ use crate::{
 #[cfg(test)]
 use fs2::FileExt;
 use serde_json::json;
+#[cfg(unix)]
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use std::{
     collections::BTreeSet,
-    fs,
-    os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt},
     path::{Path, PathBuf},
     sync::{
         Arc,
@@ -104,7 +110,7 @@ pub(super) fn sync_tree(
     } else if !metadata.is_file() || metadata.nlink() != 1 {
         return Err("SDK sau probe chứa link/file đặc biệt".into());
     }
-    fs::File::open(path).map_err(err)?.sync_all().map_err(err)
+    crate::sync_path(path)
 }
 
 impl Backend {

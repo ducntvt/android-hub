@@ -6,6 +6,8 @@ pub(super) fn review(hub: &Hub) -> Element<'_, Message> {
     let image = hub.sdk_plan.as_ref().and_then(|p| p.image_version());
     let mut content = column![
         text(match image {
+            Some(version) if cfg!(windows) => format!("Windows x64 · Google Play · {version}"),
+            None if cfg!(windows) => "Android SDK · Windows x64".into(),
             Some(version) => format!("macOS Apple Silicon · Google Play · {version}"),
             None => lang
                 .tr("Công cụ SDK dùng chung · macOS Apple Silicon")
@@ -92,9 +94,11 @@ pub(super) fn review(hub: &Hub) -> Element<'_, Message> {
         }
         if image.is_none() {
             content = content
-                .push(muted(
-                    lang.tr("Java home (Java 17+ ARM64, đã cài trên máy)"),
-                ))
+                .push(muted(if cfg!(windows) {
+                    "Java home (Java 17+ x64)"
+                } else {
+                    lang.tr("Java home (Java 17+ ARM64, đã cài trên máy)")
+                }))
                 .push(path_field(
                     &hub.java_draft,
                     "/…/Contents/Home",
@@ -212,6 +216,12 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
         Message::ToggleSdkPaths,
     )]
     .spacing(14);
+    if cfg!(all(windows, target_arch = "aarch64")) {
+        content = content.push(text(localized_format!(lang,
+            "Windows ARM64 chưa hỗ trợ giả lập Android cục bộ. Hãy kết nối thiết bị thật qua ADB.",
+            "Local Android Emulator is unavailable on Windows ARM64. Connect a physical device via ADB."
+        )).size(CAPTION));
+    }
     if hub.creation_draft.is_some() {
         content = content.push(
             tool(lang.tr("Quay lại tạo máy"), Message::Create)
@@ -354,7 +364,11 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
                 muted(lang.tr("Đường dẫn Android SDK đã cài")),
                 path_field(
                     &hub.sdk_draft,
-                    "/Users/…/Library/Android/sdk",
+                    if cfg!(windows) {
+                        r"C:\Users\…\AppData\Local\Android\Sdk"
+                    } else {
+                        "/Users/…/Library/Android/sdk"
+                    },
                     editable,
                     Message::SdkPath
                 ),
@@ -396,7 +410,11 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     let mut java = column![
         if details_open {
             column![
-                muted("Java 17+ · ARM64"),
+                muted(if cfg!(windows) {
+                    "Java 17+ · x64"
+                } else {
+                    "Java 17+ · ARM64"
+                }),
                 path_field(
                     &hub.java_draft,
                     "/…/Contents/Home",
@@ -509,7 +527,7 @@ pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
     );
     if hub.sdk_details {
         content = content.push(section(lang.tr("Thông tin thiết lập"), column![
-            muted(lang.tr("Cần Emulator, Platform-Tools, Command-line Tools và Java. Cài riêng image Google Play ARM64 cho phiên bản Android muốn dùng.")),
+            text(lang.tr("Cần Emulator, Platform-Tools, Command-line Tools và Java. Cài riêng image Google Play ARM64 cho phiên bản Android muốn dùng.").replace("ARM64",if cfg!(windows){"x86_64"}else{"ARM64"})).size(LABEL).style(secondary_text),
             muted(lang.tr("Đường dẫn được lưu cho những lần mở Hub sau.")),
             muted(lang.tr("Chọn thư mục chứa bin/java. Kiểm tra Java và công cụ SDK hiện tại trước khi lưu; có thể mất khoảng một phút.")),
         ].spacing(10)));

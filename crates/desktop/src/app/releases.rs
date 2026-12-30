@@ -51,7 +51,15 @@ fn latest(json: &[u8], current: &str) -> Option<State> {
         return Some(State::Current);
     }
     let target = Target::current().ok();
+    #[cfg(unix)]
     let extension = if target.is_some() { "app.zip" } else { "dmg" };
+    #[cfg(windows)]
+    let name = if cfg!(target_arch = "aarch64") {
+        format!("Android-Hub-v{version}-windows-arm64.exe")
+    } else {
+        format!("Android-Hub-v{version}-windows.exe")
+    };
+    #[cfg(unix)]
     let name = format!("Android-Hub-v{version}-macos-arm64.{extension}");
     let asset = data.assets.into_iter().find(|a| a.name == name)?;
     let digest = asset.digest?.strip_prefix("sha256:")?.to_owned();
@@ -70,8 +78,8 @@ fn latest(json: &[u8], current: &str) -> Option<State> {
     }))
 }
 
-fn curl(url: &str, limit: u64, seconds: &str) -> Command {
-    let mut cmd = Command::new("/usr/bin/curl");
+fn curl(url: &str, limit: u64, seconds: &str) -> io::Result<Command> {
+    let mut cmd = android_hub_infrastructure::curl().map_err(io::Error::other)?;
     cmd.args([
         "-q",
         "--fail",
@@ -91,11 +99,11 @@ fn curl(url: &str, limit: u64, seconds: &str) -> Command {
         concat!("Android-Hub/", env!("CARGO_PKG_VERSION")),
         url,
     ]);
-    cmd
+    Ok(cmd)
 }
 
 fn check(current: &str) -> Option<State> {
-    let output = curl(LATEST, 1024 * 1024, "15").output().ok()?;
+    let output = curl(LATEST, 1024 * 1024, "15").ok()?.output().ok()?;
     if !output.status.success() {
         return None;
     }
@@ -134,7 +142,7 @@ impl Release {
             "https://github.com/ducntvt/android-hub/releases/download/v{}/{}",
             self.version, self.name
         );
-        let mut child = curl(&url, self.size, "300")
+        let mut child = curl(&url, self.size, "300")?
             .stdout(Stdio::piped())
             .spawn()?;
         let transfer = (|| -> io::Result<()> {
@@ -192,6 +200,9 @@ impl Release {
         if let Some(target) = &self.target {
             let stage = target.staging()?;
             let zip = self.download(stage.path(), progress)?;
+            #[cfg(windows)]
+            let pending = target.prepare(stage, &zip, &self.digest)?;
+            #[cfg(unix)]
             let pending = target.prepare(stage, &zip, &self.version)?;
             Ok(State::Prepared(Arc::new(pending)))
         } else {

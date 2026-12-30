@@ -2,13 +2,15 @@
 use crate::{Backend, err};
 use android_hub_domain::Profile;
 use serde_json::{Value, json};
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
+#[cfg(unix)]
+use std::process::Command;
 use std::{
     collections::BTreeMap,
     fs,
     io::Write,
-    os::unix::fs::PermissionsExt,
     path::{Component, Path, PathBuf},
-    process::Command,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -25,6 +27,11 @@ pub(super) fn files(root: &Path) -> Result<Vec<PathBuf>, String> {
         for entry in fs::read_dir(here).map_err(err)? {
             let entry = entry.map_err(err)?;
             let path = entry.path();
+            #[cfg(windows)]
+            let kind = crate::windows_fs::symlink_metadata(&path)
+                .map_err(err)?
+                .file_type();
+            #[cfg(unix)]
             let kind = entry.file_type().map_err(err)?;
             if kind.is_dir() {
                 visit(root, &path, out)?;
@@ -78,9 +85,14 @@ pub(crate) fn image_fingerprint(inventory: &Value) -> Result<String, String> {
 
 impl Backend {
     fn image_directory(&self, avd: &Path) -> Result<PathBuf, String> {
-        let mut read = Command::new("/bin/cat");
-        read.arg(avd.join("config.ini"));
-        let config = self.command(read, 5)?;
+        #[cfg(windows)]
+        let config = fs::read_to_string(avd.join("config.ini")).map_err(err)?;
+        #[cfg(unix)]
+        let config = {
+            let mut read = Command::new("/bin/cat");
+            read.arg(avd.join("config.ini"));
+            self.command(read, 5)?
+        };
         let value = config
             .lines()
             .filter_map(|line| line.split_once('='))
@@ -169,6 +181,11 @@ impl Backend {
         }
         Ok(profile)
     }
+    #[cfg(windows)]
+    pub(super) fn file_digest(&self, path: &Path) -> Result<String, String> {
+        crate::windows_fs::checksum(path, false)
+    }
+    #[cfg(unix)]
     pub(super) fn file_digest(&self, path: &Path) -> Result<String, String> {
         let mut cmd = Command::new("/usr/bin/shasum");
         cmd.args(["-a", "256"]).arg(path);
@@ -236,12 +253,9 @@ impl Backend {
     }
     pub(super) fn sync_payload(&self, root: &Path) -> Result<(), String> {
         for path in files(root)? {
-            fs::File::open(root.join(path))
-                .map_err(err)?
-                .sync_all()
-                .map_err(err)?;
+            crate::sync_path(root.join(path))?;
         }
-        fs::File::open(root).map_err(err)?.sync_all().map_err(err)
+        crate::restore::sync_dir(root)
     }
     pub fn backup(&self, id: &str) -> Result<PathBuf, String> {
         let _guard = self.lock()?;
@@ -283,11 +297,17 @@ impl Backend {
         let pending = base.join(format!(".{name}.partial"));
         let complete = base.join(&name);
         fs::create_dir(&pending).map_err(err)?;
+        #[cfg(unix)]
         fs::set_permissions(&pending, fs::Permissions::from_mode(0o700)).map_err(err)?;
         let result = (|| {
-            let mut copy = Command::new("/bin/cp");
-            copy.arg("-R").arg(&source).arg(pending.join("payload"));
-            self.command(copy, 600)?;
+            #[cfg(windows)]
+            crate::windows_fs::copy_tree(&source, &pending.join("payload"))?;
+            #[cfg(unix)]
+            {
+                let mut copy = Command::new("/bin/cp");
+                copy.arg("-R").arg(&source).arg(pending.join("payload"));
+                self.command(copy, 600)?;
+            }
             let manifest = json!({"schema":2,"complete":true,"profile":profile,
                 "created_unix_nanos":stamp.to_string(),"sdk_root":self.sdk.canonicalize().map_err(err)?,
                 "avd_path":source.canonicalize().map_err(err)?,"image":image,
@@ -298,10 +318,7 @@ impl Backend {
             file.sync_all().map_err(err)?;
             self.verify_backup(&pending)?;
             for path in files(&pending.join("payload"))? {
-                fs::File::open(pending.join("payload").join(path))
-                    .map_err(err)?
-                    .sync_all()
-                    .map_err(err)?;
+                crate::sync_path(pending.join("payload").join(path))?;
             }
             self.ensure_stopped(&profile)?;
             if self.inventory(&source)? != baseline || self.image_identity(&source)? != image {

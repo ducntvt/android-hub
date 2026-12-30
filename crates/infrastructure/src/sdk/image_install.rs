@@ -5,6 +5,10 @@ use super::{
     download::file_size,
     install::{private_directory, sync_tree},
 };
+#[cfg(windows)]
+use crate::windows_fs as fs;
+#[cfg(windows)]
+use crate::windows_fs::PrivateMode;
 use crate::{
     Backend, SdkInstallControl, SdkInstallPackage, SdkPackage, err,
     file_lock::FileLock,
@@ -14,15 +18,11 @@ use crate::{
 };
 use android_hub_domain::{AndroidVersion, ImageIdentity};
 use serde_json::json;
-use std::{
-    ffi::CString,
-    fs,
-    os::unix::{
-        ffi::OsStrExt,
-        fs::{MetadataExt, OpenOptionsExt},
-    },
-    path::Path,
-};
+#[cfg(unix)]
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+use std::path::Path;
 
 const ESTIMATED_EXTRACTION: u64 = 6 * 1024 * 1024 * 1024;
 const RESERVE: u64 = 256 * 1024 * 1024;
@@ -63,7 +63,22 @@ pub(crate) fn image_lock(sdk: &Path) -> Result<FileLock, String> {
 }
 
 // Atomic no-clobber publication, including an empty destination created by an external SDK tool.
+#[cfg(windows)]
 fn publish(source: &Path, destination: &Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    let wide = |p: &Path| p.as_os_str().encode_wide().chain([0]).collect::<Vec<_>>();
+    let (src, dst) = (wide(source), wide(destination));
+    // SAFETY: both buffers are live, NUL-terminated paths. No replacement flag.
+    if unsafe { windows_sys::Win32::Storage::FileSystem::MoveFileW(src.as_ptr(), dst.as_ptr()) }
+        == 0
+    {
+        return Err(err(std::io::Error::last_os_error()));
+    }
+    Ok(())
+}
+#[cfg(unix)]
+fn publish(source: &Path, destination: &Path) -> Result<(), String> {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt};
     let source = CString::new(source.as_os_str().as_bytes()).map_err(err)?;
     let destination = CString::new(destination.as_os_str().as_bytes()).map_err(err)?;
     // SAFETY: NUL-terminated paths live through the call; RENAME_EXCL forbids replacement.

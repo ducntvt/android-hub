@@ -1,4 +1,6 @@
 //! Explicit image removal. SDK lock precedes Hub lock, matching image installation.
+#[cfg(windows)]
+use crate::windows_fs as fs;
 use crate::{
     Backend, err,
     restore::{sync_dir, write_json},
@@ -7,11 +9,11 @@ use crate::{
 use android_hub_domain::{AndroidVersion, ImageIdentity};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{
-    fs,
-    os::unix::fs::MetadataExt,
-    path::{Path, PathBuf},
-};
+#[cfg(unix)]
+use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::MetadataExt;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, Default)]
 pub struct ImageUsage {
@@ -67,7 +69,7 @@ impl Backend {
     fn removal_payload(&self, version: AndroidVersion) -> PathBuf {
         self.sdk
             .join(version.directory())
-            .with_file_name(".hub-removing-arm64-v8a")
+            .with_file_name(format!(".hub-removing-{}", AndroidVersion::ABI))
     }
     pub(crate) fn ensure_no_image_removal(&self, version: AndroidVersion) -> Result<(), String> {
         for path in [

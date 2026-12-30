@@ -13,7 +13,7 @@ pub(super) struct Dialog {
 impl Dialog {
     pub fn can_confirm(&self) -> bool {
         self.plan.is_some()
-            && self.confirmation == "DELETE"
+            && (cfg!(windows) || self.confirmation == "DELETE")
             && !self.confirmed
             && self.error.is_none()
     }

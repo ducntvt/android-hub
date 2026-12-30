@@ -160,7 +160,7 @@ impl Backend {
                 .await
                 .map_err(|_| TIMEOUT.to_owned())?;
         }
-        let mut cmd = tokio::process::Command::new(self.sdk.join("platform-tools/adb"));
+        let mut cmd = tokio::process::Command::new(self.sdk.join(crate::ADB));
         cmd.args(["-t", transport, "shell", command]);
         crate::lifecycle::output_bounded(cmd, timeout).await
     }

@@ -1,6 +1,42 @@
 use super::*;
 use iced::widget::column;
 
+#[cfg(windows)]
+pub(super) fn dialog(hub: &Hub) -> Element<'_, Message> {
+    let lang = hub.language;
+    let state = hub.uninstall.as_ref().unwrap();
+    let message = match lang {
+        crate::i18n::Language::Vi => {
+            "Hub sẽ dừng máy ảo và mở trình gỡ cài đặt Windows. Máy ảo, bản sao lưu, SDK và cài đặt của bạn sẽ được giữ lại."
+        }
+        crate::i18n::Language::En => {
+            "Hub will stop its emulators and open the Windows uninstaller. Your devices, backups, SDK and settings will be kept."
+        }
+    };
+    let body = column![
+        heading_text(lang.tr("Gỡ cài đặt Android Hub"), DIALOG_TITLE),
+        text(message).size(BODY),
+        text(state.error.as_deref().unwrap_or_default()).style(error_text),
+        row![
+            tool(lang.tr("Hủy"), Message::CancelModal)
+                .on_press_maybe((!state.confirmed).then_some(Message::CancelModal)),
+            Space::with_width(Length::Fill),
+            tool(lang.tr("Gỡ cài đặt Android Hub"), Message::ConfirmUninstall)
+                .style(danger)
+                .on_press_maybe(
+                    (!hub.busy && !hub.stale && state.can_confirm())
+                        .then_some(Message::ConfirmUninstall)
+                )
+        ]
+    ]
+    .spacing(12);
+    container(body)
+        .width(510)
+        .padding(24)
+        .style(|theme| surface(theme, Surface::Base, 16.))
+        .into()
+}
+#[cfg(unix)]
 pub(super) fn dialog(hub: &Hub) -> Element<'_, Message> {
     let lang = hub.language;
     let state = hub.uninstall.as_ref().unwrap();
