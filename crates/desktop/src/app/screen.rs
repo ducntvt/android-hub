@@ -8,7 +8,28 @@ use iced::{
         image,
     },
 };
-pub(super) use texture::display;
+pub(super) use texture::{display, frame_image};
+
+pub(super) fn radius(width: f32, height: f32) -> f32 {
+    width.min(height) * 0.018
+}
+
+pub(super) fn focus_ring(
+    theme: &Theme,
+    focused: bool,
+    size: iced::Size,
+) -> iced::widget::container::Style {
+    let inset = super::workspace::FRAME / 2.;
+    iced::widget::container::Style {
+        border: iced::Border {
+            color: theme.palette().primary,
+            width: if focused { inset } else { 0. },
+            radius: (radius(size.width, size.height) + inset).into(),
+        },
+        ..Default::default()
+    }
+}
+
 pub struct Screen<'a> {
     pub focused: bool,
     pub epoch: u64,
@@ -230,7 +251,12 @@ impl Program<Message> for Screen<'_> {
         _: mouse::Cursor,
     ) -> Vec<Geometry> {
         let mut frame = Frame::new(renderer, bounds.size());
-        frame.fill_rectangle(Point::ORIGIN, bounds.size(), Color::BLACK);
+        let backing = canvas::Path::rounded_rectangle(
+            Point::ORIGIN,
+            bounds.size(),
+            radius(bounds.width, bounds.height).into(),
+        );
+        frame.fill(&backing, Color::BLACK);
         frame.draw_image(Rectangle::with_size(bounds.size()), self.image);
         vec![frame.into_geometry()]
     }

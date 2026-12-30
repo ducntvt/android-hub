@@ -816,6 +816,9 @@ impl Language {
                 "Display disconnected · Reconnecting…"
             }
             "Android đang khởi động…" => "Android is booting…",
+            "Chưa xác định được image máy cũ. Kiểm tra SDK/cấu hình AVD rồi mở lại Hub; không đổi image hoặc tạo đè máy." => {
+                "Could not identify the existing device’s system image. Check the SDK and AVD configuration, then reopen Hub. Keep the original image and avoid overwriting the device."
+            }
             "Đang mở Android…" => "Starting Android…",
             "Đang kết nối lại…" => "Reconnecting…",
             "Chưa xác minh được Android" => "Android status unavailable",
@@ -830,6 +833,9 @@ impl Language {
                 "Save settings before starting the device."
             }
             "Chưa có máy Android" => "No Android devices yet",
+            "Chọn cấu hình và phiên bản Android cho máy ảo." => {
+                "Choose a profile and Android version for your virtual device."
+            }
             "Tạo máy đầu tiên để bắt đầu." => {
                 "Create your first device to get started."
             }

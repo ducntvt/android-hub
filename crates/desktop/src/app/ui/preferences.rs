@@ -28,58 +28,139 @@ fn option(label: &str, message: Message, selected: bool) -> Element<'static, Mes
     .into()
 }
 
-pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
-    let lang = hub.language;
-    let mut themes = row![].spacing(4);
-    for preference in Preference::ALL {
-        themes = themes.push(option(
-            lang.tr(preference.label()),
-            Message::SetAppearance(preference),
-            hub.appearance == preference,
-        ));
+fn group<'a>(hub: &Hub, body: impl Into<Element<'a, Message>>) -> Element<'a, Message> {
+    if smooth::enabled(hub) {
+        container(body)
+            .width(Length::Fill)
+            .padding(10)
+            .style(smooth::card)
+            .into()
+    } else {
+        body.into()
     }
-    let mut content = column![
-        section(
-            lang.tr("Ngôn ngữ"),
-            row![
-                option(
-                    "Tiếng Việt",
-                    Message::SetLanguage(Language::Vi),
-                    lang == Language::Vi
-                ),
-                option(
-                    "English",
-                    Message::SetLanguage(Language::En),
-                    lang == Language::En
-                ),
-            ]
-            .spacing(4)
-        ),
-        section(lang.tr("Giao diện"), themes.wrap()),
-        horizontal_rule(1),
-        updates(hub, false),
-        horizontal_rule(1),
+}
+
+fn theme_tile(hub: &Hub, preference: Preference) -> Element<'static, Message> {
+    use iced::{
+        ContentFit,
+        widget::{image, stack},
+    };
+    let palette = preference.theme(hub.system_dark).palette();
+    let selected = hub.appearance == preference;
+    let background: Element<'static, Message> = match preference {
+        Preference::Glass(preset) => image(smooth::preview(preset))
+            .width(Length::Fill)
+            .height(36)
+            .content_fit(ContentFit::Fill)
+            .into(),
+        _ => container(Space::new(Length::Fill, 36))
+            .style(move |_| container::Style {
+                border: iced::border::rounded(smooth::PREVIEW_RADIUS),
+                background: Some(palette.background.into()),
+                ..Default::default()
+            })
+            .into(),
+    };
+    let bar = |width: u16, height: u16, color: Color| {
+        container(Space::new(width, height)).style(move |_| container::Style {
+            background: Some(color.into()),
+            border: iced::border::rounded(3),
+            ..Default::default()
+        })
+    };
+    let sample = container(
         column![
-            destination(lang.tr("Thiết lập SDK"), Message::OpenSdk, !hub.busy),
-            destination(
-                lang.tr("Dung lượng dữ liệu"),
-                Message::MeasureStorage,
-                !hub.busy && !hub.stale && !hub.storage_loading
-            ),
-            destination(
-                lang.tr("Máy đã lưu trữ"),
-                Message::OpenRemoved,
-                !hub.busy && !hub.stale
-            )
+            bar(46, 4, palette.text),
+            bar(32, 3, palette.text.scale_alpha(0.58)),
+            row![
+                bar(60, 8, palette.text.scale_alpha(0.14)),
+                bar(24, 8, palette.primary)
+            ]
+            .spacing(6),
         ]
         .spacing(4),
-        settings::disclosure(
+    )
+    .padding([6, 8]);
+    let caption = row![
+        text(hub.language.tr(preference.label())).size(LABEL),
+        Space::with_width(Length::Fill),
+        text(if selected { "✓" } else { "" }).size(LABEL),
+    ]
+    .align_y(Alignment::Center);
+    button(
+        column![
+            stack![background, sample],
+            container(caption).padding([0, 3])
+        ]
+        .spacing(4),
+    )
+    .width(122)
+    .padding(5)
+    .style(if selected { selected_option } else { pill })
+    .on_press(Message::SetAppearance(preference))
+    .into()
+}
+
+pub(super) fn view(hub: &Hub) -> Element<'_, Message> {
+    let lang = hub.language;
+    let themes = Preference::ALL
+        .into_iter()
+        .fold(row![].spacing(6), |tiles, preference| {
+            tiles.push(theme_tile(hub, preference))
+        });
+    let mut content = column![
+        group(
+            hub,
+            section(
+                lang.tr("Ngôn ngữ"),
+                row![
+                    option(
+                        "Tiếng Việt",
+                        Message::SetLanguage(Language::Vi),
+                        lang == Language::Vi
+                    ),
+                    option(
+                        "English",
+                        Message::SetLanguage(Language::En),
+                        lang == Language::En
+                    ),
+                ]
+                .spacing(4)
+            )
+        ),
+        group(hub, section(lang.tr("Giao diện"), themes.wrap())),
+    ]
+    .spacing(if smooth::enabled(hub) { 10 } else { 14 });
+    if !smooth::enabled(hub) {
+        content = content.push(horizontal_rule(1));
+    }
+    content = content.push(group(hub, updates(hub, false)));
+    if !smooth::enabled(hub) {
+        content = content.push(horizontal_rule(1));
+    }
+    content = content
+        .push(group(
+            hub,
+            column![
+                destination(lang.tr("Thiết lập SDK"), Message::OpenSdk, !hub.busy),
+                destination(
+                    lang.tr("Dung lượng dữ liệu"),
+                    Message::MeasureStorage,
+                    !hub.busy && !hub.stale && !hub.storage_loading
+                ),
+                destination(
+                    lang.tr("Máy đã lưu trữ"),
+                    Message::OpenRemoved,
+                    !hub.busy && !hub.stale
+                )
+            ]
+            .spacing(4),
+        ))
+        .push(settings::disclosure(
             lang.tr("Phím tắt Hub"),
             hub.shortcuts_open,
-            Message::ToggleShortcuts
-        ),
-    ]
-    .spacing(14);
+            Message::ToggleShortcuts,
+        ));
     if hub.shortcuts_open {
         content = content.push(column![
             text(lang.tr("⌘, Cài đặt Hub · ⌘F Tìm máy

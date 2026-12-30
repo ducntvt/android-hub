@@ -9,15 +9,29 @@ pub enum Preference {
     Light,
     Dark,
     Gundam,
+    Glass(Preset),
 }
 impl Preference {
-    pub const ALL: [Self; 4] = [Self::System, Self::Light, Self::Dark, Self::Gundam];
+    pub const ALL: [Self; 8] = [
+        Self::System,
+        Self::Light,
+        Self::Dark,
+        Self::Gundam,
+        Self::Glass(Preset::Smooth),
+        Self::Glass(Preset::Lagoon),
+        Self::Glass(Preset::Dusk),
+        Self::Glass(Preset::Graphite),
+    ];
+    pub fn is_glass(self) -> bool {
+        matches!(self, Self::Glass(_))
+    }
     pub fn label(self) -> &'static str {
         match self {
             Self::System => "Hệ thống",
             Self::Light => "Sáng",
             Self::Dark => "Tối",
             Self::Gundam => "Gundam",
+            Self::Glass(preset) => preset.label(),
         }
     }
     fn key(self) -> &'static str {
@@ -26,6 +40,7 @@ impl Preference {
             Self::Light => "light",
             Self::Dark => "dark",
             Self::Gundam => "gundam",
+            Self::Glass(preset) => preset.key(),
         }
     }
     pub fn theme(self, system_dark: bool) -> Theme {
@@ -33,6 +48,7 @@ impl Preference {
             Self::System => theme(system_dark),
             Self::Light => theme(false),
             Self::Dark => theme(true),
+            Self::Glass(preset) => preset.theme(),
             Self::Gundam => GUNDAM
                 .get_or_init(|| {
                     Theme::custom(
@@ -71,6 +87,51 @@ impl Preference {
     }
 }
 
+/// Match only the Hub window chrome. Keep application appearance inherited
+/// so System continues to follow macOS even while Smooth is selected.
+#[cfg(target_os = "macos")]
+pub fn smooth_window(preference: Preference) {
+    use objc2::MainThreadMarker;
+    use objc2_app_kit::{
+        NSAppearance, NSAppearanceCustomization, NSAppearanceNameDarkAqua, NSApplication, NSColor,
+        NSTitlebarSeparatorStyle, NSWindowStyleMask,
+    };
+    let Some(main) = MainThreadMarker::new() else {
+        return;
+    };
+    // mainWindow is nil on background launch. Avoid styling transient panels.
+    let windows = NSApplication::sharedApplication(main).windows();
+    let mut candidates = (0..windows.count())
+        .map(|i| windows.objectAtIndex(i))
+        .filter(|w| w.styleMask().contains(NSWindowStyleMask::Miniaturizable));
+    let (Some(window), None) = (candidates.next(), candidates.next()) else {
+        return;
+    };
+    let Preference::Glass(preset) = preference else {
+        window.setTitlebarAppearsTransparent(false);
+        window.setTitlebarSeparatorStyle(NSTitlebarSeparatorStyle::Automatic);
+        window.setBackgroundColor(Some(&NSColor::windowBackgroundColor()));
+        window.setAppearance(None);
+        return;
+    };
+    // SAFETY: AppKit exports this immutable name for the process lifetime.
+    let dark = unsafe { NSAppearanceNameDarkAqua };
+    if window.appearance().is_none_or(|a| &*a.name() != dark) {
+        window.setAppearance(NSAppearance::appearanceNamed(dark).as_deref());
+    }
+    // Tint the native title bar without changing the content rect or drag region.
+    let tint = preset.theme().palette().background;
+    let color =
+        NSColor::colorWithSRGBRed_green_blue_alpha(tint.r.into(), tint.g.into(), tint.b.into(), 1.);
+    if window.backgroundColor() != color {
+        window.setBackgroundColor(Some(&color));
+    }
+    if !window.titlebarAppearsTransparent() {
+        window.setTitlebarAppearsTransparent(true);
+        window.setTitlebarSeparatorStyle(NSTitlebarSeparatorStyle::None);
+    }
+}
+
 /// Called on Iced's main thread at startup and the existing 3-second refresh.
 /// MainThreadMarker keeps AppKit off worker threads (including unit tests).
 #[cfg(target_os = "macos")]
@@ -92,6 +153,73 @@ pub fn system_dark() -> Option<bool> {
 #[cfg(not(target_os = "macos"))]
 pub fn system_dark() -> Option<bool> {
     None
+}
+
+/// Immutable glass presets share UI behavior. Keys are persisted independently
+/// of the displayed names, including the original "smooth" preference.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Preset {
+    Smooth,
+    Lagoon,
+    Dusk,
+    Graphite,
+}
+
+static GLASS: [OnceLock<Theme>; Preset::COUNT] = [const { OnceLock::new() }; Preset::COUNT];
+
+impl Preset {
+    pub const COUNT: usize = 4;
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Smooth => "Smooth",
+            Self::Lagoon => "Lagoon",
+            Self::Dusk => "Dusk",
+            Self::Graphite => "Graphite",
+        }
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::Smooth => "smooth",
+            Self::Lagoon => "lagoon",
+            Self::Dusk => "dusk",
+            Self::Graphite => "graphite",
+        }
+    }
+
+    fn theme(self) -> Theme {
+        use iced::color;
+        GLASS[self as usize]
+            .get_or_init(|| {
+                let (background, primary) = match self {
+                    Self::Smooth => (color!(0x1D273B), color!(0xAFD6FF)),
+                    Self::Lagoon => (color!(0x102F32), color!(0x86E8D1)),
+                    Self::Dusk => (color!(0x362134), color!(0xFFB9CD)),
+                    Self::Graphite => (color!(0x232529), color!(0xE2E6EF)),
+                };
+                Theme::custom_with_fn(
+                    format!("Android Hub {}", self.label()),
+                    Palette {
+                        background,
+                        primary,
+                        text: color!(0xF6F9FF),
+                        success: color!(0x79E7BC),
+                        danger: color!(0xFFA0AF),
+                    },
+                    |palette| {
+                        let mut extended = iced::theme::palette::Extended::generate(palette);
+                        extended.background.strong.color = palette.text.scale_alpha(0.13);
+                        extended
+                    },
+                )
+            })
+            .clone()
+    }
+}
+
+pub fn is_smooth(theme: &Theme) -> bool {
+    GLASS.iter().any(|slot| slot.get() == Some(theme))
 }
 
 static GUNDAM: OnceLock<Theme> = OnceLock::new();
@@ -164,6 +292,10 @@ mod tests {
             assert_eq!(Preference::System.theme(dark), theme(dark));
             assert_eq!(Preference::Light.theme(dark), theme(false));
             assert_eq!(Preference::Dark.theme(dark), theme(true));
+            for p in Preference::ALL {
+                assert_eq!(is_smooth(&p.theme(dark)), p.is_glass());
+            }
+            assert!(!is_smooth(&theme(dark)));
             assert!(is_gundam(&Preference::Gundam.theme(dark)));
             assert!(!is_gundam(&theme(dark)));
         }

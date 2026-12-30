@@ -205,6 +205,6 @@ pub(super) fn view<'a>(hub: &'a Hub, w: &'a Wizard) -> Element<'a, Message> {
         .padding(24)
         .width(Length::Fill)
         .max_width(560)
-        .style(|t| surface(t, Surface::Base, 16.))
+        .style(dialog_surface)
         .into()
 }
